@@ -16,7 +16,9 @@ interface SidebarProps {
   startResize: () => void;
   activeFile: FileTab | undefined;
   workspaceRoot: WorkspaceRoot | null;
-  setWorkspaceRoot: (root: WorkspaceRoot) => void;
+  setWorkspaceRoot: (root: WorkspaceRoot | null) => void;
+  openDirs: string[];
+  onOpenDirsChange: (openDirs: string[]) => void;
   openFile: (file: FileTab, revealLine?: number) => void;
   openPathByString: (path: string, line?: number) => void;
   onOpenSettingsTab: () => void;
@@ -33,6 +35,8 @@ export default function Sidebar({
   activeFile,
   workspaceRoot,
   setWorkspaceRoot,
+  openDirs,
+  onOpenDirsChange,
   openFile,
   openPathByString,
   onOpenSettingsTab,
@@ -60,6 +64,8 @@ export default function Sidebar({
                 activeFile={activeFile ? { ...activeFile, isDir: false } : null}
                 onFileOpen={openFile}
                 onRootChange={setWorkspaceRoot}
+                restoredOpenDirs={openDirs}
+                onOpenDirsChange={onOpenDirsChange}
               />
             ) : activeTab === "search" ? (
               <SearchPanel

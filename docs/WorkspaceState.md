@@ -1,103 +1,99 @@
-# Workspace & Settings Persistence
+# Workspace & Project State
 
-MervCode persists everything about "what you had open" and "how the editor
-is configured" in the **webview's `localStorage`**, keyed by plain string
-constants. There is no Go/SQLite/file-based store for this - it all lives in
-the frontend, scoped to the Wails webview instance for this installation of
-the app (on Windows, WebView2's per-user-data-folder profile).
+MervCode stores project UI state in a small repo-local JSON registry and keeps
+only the last opened root path in the webview's `localStorage`.
 
-## Storage keys
+## Storage locations
 
-| Key                          | Written by                                   | Contents |
-|-------------------------------|-----------------------------------------------|----------|
-| `mervcode.workspace-state`    | `frontend/src/lib/persistence.ts`             | `{ activePath, tabs, rootPath }` - the open tabs, which one is active, and the last opened project folder. |
-| `mervcode:editorSettings`     | `frontend/src/hooks/useEditorSettings.ts`     | The full `EditorSettings` object (editor and terminal settings) shown in the Settings panel. Saved settings are deep-merged with defaults. |
-| `mervcode:theme`              | `frontend/src/contexts/ThemeContext.tsx`      | `"dark"` or `"light"`. |
+| Store | Written by | Contents |
+| --- | --- | --- |
+| `.mervcode/workspaces.json` | Go `workspace_state.go` via Wails bindings | Per-project tabs, active tab, Explorer expansion state, recent projects, and toolchain assignments. |
+| `localStorage["mervcode.last-root-path"]` | `frontend/src/lib/persistence.ts` | The last opened project root for fast startup seeding. |
+| `localStorage["mervcode:editorSettings"]` | `frontend/src/hooks/useEditorSettings.ts` | Editor and terminal settings, deep-merged with defaults. |
+| `localStorage["mervcode:theme"]` | `frontend/src/contexts/ThemeContext.tsx` | `"dark"` or `"light"`. |
 
-All three are read/written directly via `window.localStorage` - see
-`lib/persistence.ts` for the workspace state helpers
-(`loadWorkspaceState`/`saveWorkspaceState`), which are just thin
-`JSON.parse`/`JSON.stringify` wrappers with try/catch (localStorage can throw
-in locked-down webviews, in which case MervCode silently falls back to
-in-memory defaults for that session).
+The old `localStorage["mervcode.workspace-state"]` key is read only as a
+legacy fallback for the last root path. New project state is written to
+`.mervcode/workspaces.json`.
 
-## How MervCode knows which project was open last
+## Registry shape
 
-1. **`ExplorerPanel`** (`components/editor/ExplorerPanel.tsx`) is the source
-   of truth for the file tree. On mount it reads `rootPath` out of
-   `mervcode.workspace-state` and calls `loadRoot(rootPath)`, which lists the
-   directory via the Go `ReadDir` binding, starts the file watcher
-   (`StartWatcher`), and reports the resolved root up to `Home` via
-   `onRootChange`.
-2. Every time `root` changes, `ExplorerPanel` re-persists
-   `{ ...state, rootPath: root.path }` back into the same
-   `mervcode.workspace-state` blob, so opening a *different* folder updates
-   what gets restored next launch.
-3. **`Home`** (`pages/Home.tsx`) *also* seeds its own `workspaceRoot` React
-   state synchronously from the same persisted `rootPath` the moment the
-   component is created (not only once `ExplorerPanel`'s async `ReadDir`
-   round-trip finishes). This closes a startup race: restored tabs mount
-   their `Editor`/LSP connections on the very same render as the initial
-   tab restore, and without this synchronous seed, `rootPath` would briefly
-   be `undefined` for those files - long enough for a language server (e.g.
-   Kotlin) to be spawned rooted at the wrong directory. `ExplorerPanel`'s own
-   `loadRoot` call still runs afterwards and reconfirms/refreshes the same
-   value once the real directory listing comes back.
-4. Similarly, `activePath` and `tabs` (the full list of open file tabs, with
-   their last-saved `content` inlined for text files) are restored
-   synchronously from the same blob in `Home`'s mount effect, so all
-   previously open tabs reappear immediately without waiting on any Go call.
+The registry is versioned and keyed by absolute project root:
 
-In short: **`localStorage["mervcode.workspace-state"].rootPath` is the single
-value that determines "which project MervCode reopens on launch"**, and it's
-kept in sync any time you open a different folder through the Explorer's
-"Open Folder" action or the `mervcode:open-folder` window event (Header's
-"Open Folder" button / `Ctrl+O`-style flows dispatch this).
-
-## Inspecting or resetting workspace state
-
-Open MervCode's Dev Tools (the LSP Inspector's underlying webview devtools,
-or attach an external one) and run in the console:
-
-```js
-JSON.parse(localStorage.getItem("mervcode.workspace-state"))
+```json
+{
+  "version": 1,
+  "lastOpenedRoot": "C:\\path\\to\\project",
+  "projects": {
+    "C:\\path\\to\\project": {
+      "rootPath": "C:\\path\\to\\project",
+      "name": "project",
+      "activePath": "C:\\path\\to\\project\\src\\main.go",
+      "tabs": [],
+      "openDirs": [],
+      "toolchains": {},
+      "updatedAt": "2026-08-07T00:00:00Z"
+    }
+  }
+}
 ```
 
-To force MervCode to forget the last project/tabs (e.g. after moving/deleting
-a folder that no longer exists), clear just that key:
+`toolchains` is populated from `toolchain.go` and records each language's
+configured LSP, formatter, linter, and project markers. It is a snapshot of
+what MervCode expects to use for that project, not a replacement for the
+central runtime/toolchain registry.
 
-```js
-localStorage.removeItem("mervcode.workspace-state")
+## Project Switching
+
+`Home.tsx` owns the active workspace root and editor tabs. When the root
+changes, it clears the current editor surface immediately, then loads only that
+root's saved project state through `LoadProjectWorkspaceState(rootPath)`.
+
+This prevents tabs from one folder appearing in another folder. Before changing
+roots, `Home` flushes the current project's latest tab/tree state to the
+registry.
+
+## Explorer State
+
+`ExplorerPanel` owns the live tree cache and open-folder map. It receives a
+project's saved `openDirs` from `Home` and reports changes back as the user
+expands/collapses directories.
+
+Workspace refresh is event-driven:
+
+- `StartWatcher(rootPath)` emits `workspace-changed` for filesystem changes.
+- Explorer debounces those events and refreshes the changed directory when it is already visible.
+- Manual refresh still rereads the current root.
+- There is no background 30-second polling loop.
+
+Explorer also exposes:
+
+- Open Folder.
+- Open Recent project list from `ListRecentProjects()`.
+- Close Folder, which clears the active root and stops the watcher.
+
+## Tabs
+
+Open tabs are persisted per project. When saved, each tab includes its latest
+live editor content snapshot so restore/dirty tracking can come back without
+mixing state across projects.
+
+Actual file contents are still read from and written to disk via Go bindings
+such as `InspectAndReadFile` and `WriteFile`; the registry is only UI/session
+state.
+
+## Resetting State
+
+To reset project state, close MervCode and delete:
+
+```text
+.mervcode/workspaces.json
 ```
 
-This does not touch editor/terminal settings or theme, which are stored under their
-own separate keys listed above.
-
-## Inspecting or resetting editor and terminal settings
-
-Settings are stored together under:
+To reset only the last opened root pointer, clear:
 
 ```js
-JSON.parse(localStorage.getItem("mervcode:editorSettings"))
+localStorage.removeItem("mervcode.last-root-path")
 ```
 
-The Settings UI has a **Reset Defaults** button. To reset manually in DevTools:
-
-```js
-localStorage.removeItem("mervcode:editorSettings")
-```
-
-Restart or reload the app after manual edits. Defaults are defined in
-`frontend/src/hooks/useEditorSettings.ts` and deep-merged with saved settings so
-new nested fields are added without deleting existing preferences.
-
-## Why this is `localStorage` and not a Go-side file
-
-Wails' webview keeps `localStorage` scoped per-app already, and using it
-avoids adding a second, Go-owned persistence format (with its own migration
-concerns) for what is, in practice, pure UI state - which files are open, not
-project data. Actual file contents are always read from and written back to
-disk directly via the Go `ReadFile`/`WriteFile`/`InspectAndReadFile` bindings
-in `func.go`; nothing about a file's real content ever lives in
-`localStorage` beyond the short-lived "last known saved snapshot" used to
-restore tabs before their real content is (optionally) re-read.
+Editor settings and theme are independent and use their own localStorage keys.

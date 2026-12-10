@@ -18,7 +18,12 @@ import { Quit, StopLSPBridge } from "../../wailsjs/go/main/App";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
 import { detectLang } from "../editor/detectLang.js";
 import { disposeAllConnections } from "../editor/lsp/connectionRegistry";
-import { loadWorkspaceState, saveWorkspaceState } from "../lib/persistence.js";
+import {
+  loadLastRootPath,
+  loadProjectState,
+  projectNameFromPath,
+  saveProjectState,
+} from "../lib/persistence.js";
 import type { FileTab, WorkspaceRoot } from "../types";
 
 // Elements where the user is actively typing plain text (rename dialogs,
@@ -55,10 +60,9 @@ export default function Home() {
   // refreshing this value - it never regresses it to null.
   const [workspaceRoot, setWorkspaceRoot] = useState<WorkspaceRoot | null>(
     () => {
-      const saved = loadWorkspaceState();
-      if (!saved.rootPath) return null;
-      const name = saved.rootPath.split(/[\\/]/).pop() || saved.rootPath;
-      return { path: saved.rootPath, name };
+      const rootPath = loadLastRootPath();
+      if (!rootPath) return null;
+      return { path: rootPath, name: projectNameFromPath(rootPath) };
     },
   );
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -70,9 +74,24 @@ export default function Home() {
   const [activePath, setActivePath] = useState<string | null>(null);
   const [savedContent, setSavedContent] = useState<Record<string, string>>({});
   const [liveContent, setLiveContent] = useState<Record<string, string>>({});
+  const [explorerOpenDirs, setExplorerOpenDirs] = useState<string[]>([]);
+  const [loadedProjectPath, setLoadedProjectPath] = useState<string | null>(null);
   const editorRefs = useRef<
     Record<string, monaco.editor.IStandaloneCodeEditor>
   >({});
+  const workspaceRootRef = useRef<WorkspaceRoot | null>(null);
+  const tabsRef = useRef<FileTab[]>([]);
+  const activePathRef = useRef<string | null>(null);
+  const liveContentRef = useRef<Record<string, string>>({});
+  const explorerOpenDirsRef = useRef<string[]>([]);
+  const loadedProjectPathRef = useRef<string | null>(null);
+
+  workspaceRootRef.current = workspaceRoot;
+  tabsRef.current = tabs;
+  activePathRef.current = activePath;
+  liveContentRef.current = liveContent;
+  explorerOpenDirsRef.current = explorerOpenDirs;
+  loadedProjectPathRef.current = loadedProjectPath;
 
   const tab = useTabManager({
     tabs,
@@ -120,29 +139,73 @@ export default function Home() {
     return detectLang(tab.activeFile.name);
   }, [tab.activeFile]);
 
-  // Restore workspace state on mount
+  // Restore the active project's own editor/tree state whenever the workspace
+  // root changes. Tabs are scoped by project, so a new folder never inherits
+  // the previous folder's open files.
   useEffect(() => {
-    const saved = loadWorkspaceState();
-    if (saved.activePath) setActivePath(saved.activePath);
-    if (saved.tabs) {
-      setTabs(saved.tabs);
-      const initialSaved: Record<string, string> = {};
-      saved.tabs.forEach((t: FileTab) => {
-        if (typeof t.content === "string") initialSaved[t.path] = t.content;
-      });
-      setSavedContent(initialSaved);
-      setLiveContent(initialSaved);
+    const rootPath = workspaceRoot?.path;
+    if (!rootPath) {
+      setTabs([]);
+      setActivePath(null);
+      setSavedContent({});
+      setLiveContent({});
+      setExplorerOpenDirs([]);
+      editorRefs.current = {};
+      setLoadedProjectPath(null);
+      return;
     }
-  }, []);
 
-  // Save workspace state on changes
+    let cancelled = false;
+    setLoadedProjectPath(null);
+    setTabs([]);
+    setActivePath(null);
+    setSavedContent({});
+    setLiveContent({});
+    setExplorerOpenDirs([]);
+    editorRefs.current = {};
+
+    loadProjectState(rootPath)
+      .then((state) => {
+        if (cancelled) return;
+        const restoredTabs = state.tabs ?? [];
+        const restoredSaved: Record<string, string> = {};
+        restoredTabs.forEach((tab) => {
+          if (typeof tab.content === "string") restoredSaved[tab.path] = tab.content;
+        });
+        const restoredActivePath =
+          state.activePath && restoredTabs.some((tab) => tab.path === state.activePath)
+            ? state.activePath
+            : restoredTabs[0]?.path ?? null;
+
+        setTabs(restoredTabs);
+        setActivePath(restoredActivePath);
+        setSavedContent(restoredSaved);
+        setLiveContent(restoredSaved);
+        setExplorerOpenDirs(state.openDirs ?? []);
+        setLoadedProjectPath(rootPath);
+      })
+      .catch((error) => {
+        console.warn("Failed to load project workspace state", error);
+        if (!cancelled) setLoadedProjectPath(rootPath);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [workspaceRoot?.path]);
+
+  // Persist the active project's tabs and Explorer expansion state into the
+  // repo-local workspace registry.
   useEffect(() => {
-    saveWorkspaceState({
-      activePath,
-      tabs,
-      rootPath: workspaceRoot?.path || null,
-    });
-  }, [activePath, tabs, workspaceRoot]);
+    const rootPath = workspaceRoot?.path;
+    if (!rootPath || loadedProjectPath !== rootPath) return;
+
+    const timer = setTimeout(() => {
+      void persistCurrentProjectState();
+    }, 250);
+
+    return () => clearTimeout(timer);
+  }, [workspaceRoot, loadedProjectPath, activePath, tabs, liveContent, explorerOpenDirs]);
 
   // Warn before closing with unsaved changes
   useEffect(() => {
@@ -267,6 +330,7 @@ export default function Home() {
 
   useEffect(() => {
     function disposeLanguageSessions() {
+      void persistCurrentProjectState();
       disposeAllConnections();
       void StopLSPBridge().catch((err) => {
         console.warn("[lsp] bridge shutdown during page unload failed:", err);
@@ -278,6 +342,36 @@ export default function Home() {
       window.removeEventListener("pagehide", disposeLanguageSessions);
     };
   }, []);
+
+  async function persistCurrentProjectState() {
+    const root = workspaceRootRef.current;
+    if (!root || loadedProjectPathRef.current !== root.path) return;
+
+    const currentLiveContent = liveContentRef.current;
+    const tabsForSave = tabsRef.current.map((tab) => ({
+      ...tab,
+      content: currentLiveContent[tab.path] ?? tab.content ?? "",
+    }));
+
+    const state = {
+      rootPath: root.path,
+      name: root.name,
+      tabs: tabsForSave,
+      openDirs: explorerOpenDirsRef.current,
+    };
+    if (activePathRef.current) {
+      Object.assign(state, { activePath: activePathRef.current });
+    }
+
+    await saveProjectState(state).catch((error) => {
+      console.warn("Failed to save project workspace state", error);
+    });
+  }
+
+  function handleWorkspaceRootChange(root: WorkspaceRoot | null) {
+    void persistCurrentProjectState();
+    setWorkspaceRoot(root);
+  }
 
   function requestQuit() {
     if (tab.dirtyCount > 0) {
@@ -357,7 +451,9 @@ export default function Home() {
           startResize={startResize}
           activeFile={tab.activeFile}
           workspaceRoot={workspaceRoot}
-          setWorkspaceRoot={setWorkspaceRoot}
+          setWorkspaceRoot={handleWorkspaceRootChange}
+          openDirs={explorerOpenDirs}
+          onOpenDirsChange={setExplorerOpenDirs}
           openFile={openFile}
           openPathByString={openPathByString}
           onOpenSettingsTab={openSettingsTab}

@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { loadWorkspaceState, saveWorkspaceState } from "../../lib/persistence";
+import {
+  listRecentProjects,
+  loadLastRootPath,
+  saveLastRootPath,
+  type RecentProject,
+} from "../../lib/persistence";
 import iconRegistry from "../../vars/icon.json";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import {
@@ -10,6 +15,7 @@ import {
   Rename,
   Delete,
   StartWatcher,
+  StopWatcher,
 } from "../../../wailsjs/go/main/App";
 
 // ⚡ Optimization: Extract lookup tables outside the component scope
@@ -39,7 +45,9 @@ interface ExplorerProps {
   activeFile?: FileItem | null;
   // Made content optional so cloud-files don't break the type contract
   onFileOpen?: (file: FileItem & { content?: string }) => void;
-  onRootChange?: (root: RootNode) => void;
+  onRootChange?: (root: RootNode | null) => void;
+  restoredOpenDirs?: string[];
+  onOpenDirsChange?: (openDirs: string[]) => void;
 }
 
 function dirname(path: string) {
@@ -56,6 +64,16 @@ function sortItems(items: FileItem[]): FileItem[] {
       numeric: true,
     });
   });
+}
+
+function sameOpenDirState(
+  a: Record<string, boolean>,
+  b: Record<string, boolean>,
+) {
+  const aKeys = Object.keys(a).filter((key) => a[key]);
+  const bKeys = Object.keys(b).filter((key) => b[key]);
+  if (aKeys.length !== bKeys.length) return false;
+  return aKeys.every((key) => b[key]);
 }
 
 // ⚡ Optimized SafeIcon: Resolves assets statically via public/ with fallback state handling
@@ -130,10 +148,13 @@ export default function ExplorerPanel({
   activeFile,
   onFileOpen,
   onRootChange,
+  restoredOpenDirs = [],
+  onOpenDirsChange,
 }: ExplorerProps) {
   const [root, setRoot] = useState<RootNode | null>(null);
   const [openDirs, setOpenDirs] = useState<Record<string, boolean>>({});
   const [cache, setCache] = useState<Record<string, FileItem[]>>({});
+  const [recentProjects, setRecentProjects] = useState<RecentProject[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [dragOverItem, setDragOverItem] = useState<string | null>(null);
   const [contextMenu, setContextMenu] = useState<{
@@ -163,16 +184,32 @@ export default function ExplorerPanel({
   }, [cache]);
 
   useEffect(() => {
-    const saved = loadWorkspaceState();
-    if (saved.rootPath) {
-      void loadRoot(saved.rootPath);
+    void refreshRecentProjects();
+    const rootPath = loadLastRootPath();
+    if (rootPath) {
+      void loadRoot(rootPath);
     }
   }, []);
 
   useEffect(() => {
-    const state = loadWorkspaceState();
-    saveWorkspaceState({ ...state, rootPath: root?.path || null });
-  }, [root]);
+    if (!root) {
+      setOpenDirs({});
+      return;
+    }
+    const next: Record<string, boolean> = {};
+    restoredOpenDirs.forEach((path) => {
+      next[path] = true;
+    });
+    setOpenDirs((current) => (sameOpenDirState(current, next) ? current : next));
+  }, [root?.path, restoredOpenDirs]);
+
+  useEffect(() => {
+    onOpenDirsChange?.(
+      Object.entries(openDirs)
+        .filter(([, isOpen]) => isOpen)
+        .map(([path]) => path),
+    );
+  }, [openDirs, onOpenDirsChange]);
 
   useEffect(() => {
     const close = () => setContextMenu(null);
@@ -368,6 +405,15 @@ export default function ExplorerPanel({
     }
   }
 
+  async function refreshRecentProjects() {
+    try {
+      const projects = await listRecentProjects();
+      setRecentProjects(projects);
+    } catch (error) {
+      console.warn("Failed to load recent projects", error);
+    }
+  }
+
   async function loadRoot(path: string) {
     try {
       const items = await ReadDir(path);
@@ -381,11 +427,27 @@ export default function ExplorerPanel({
       };
       setRoot(nextRoot);
       setCache((prev) => ({ ...prev, [path]: sortedItems }));
+      saveLastRootPath(path);
       onRootChange?.(nextRoot);
 
       await StartWatcher(path);
+      await refreshRecentProjects();
     } catch (error) {
       console.error("Failed to load workspace root", error);
+    }
+  }
+
+  async function closeFolder() {
+    setRoot(null);
+    setCache({});
+    setOpenDirs({});
+    setMenuOpen(false);
+    saveLastRootPath(null);
+    onRootChange?.(null);
+    try {
+      await StopWatcher();
+    } catch (error) {
+      console.warn("Failed to stop workspace watcher", error);
     }
   }
 
@@ -558,6 +620,15 @@ export default function ExplorerPanel({
         <span>Explorer</span>
 
         <div className='flex items-center gap-1'>
+          {root && (
+            <button
+              className='rounded-md p-1 hover-bg'
+              onClick={() => void closeFolder()}
+              title='Close Folder'
+            >
+              <i className='bi bi-folder-x' />
+            </button>
+          )}
           <button
             className='rounded-md p-1 hover-bg'
             onClick={() => void refreshExplorer()}
@@ -612,6 +683,12 @@ export default function ExplorerPanel({
                     >
                       <i className='bi bi-arrows-collapse' /> Collapse All
                     </button>
+                    <button
+                      className='flex w-full items-center gap-2 rounded px-2 py-2 text-left text-[12px] text-secondary hover:text-primary hover:bg-(--bg-hover)'
+                      onClick={() => void closeFolder()}
+                    >
+                      <i className='bi bi-folder-x' /> Close Folder
+                    </button>
                     <div className='my-1 border-t border-subtle' />
                   </>
                 )}
@@ -621,6 +698,25 @@ export default function ExplorerPanel({
                 >
                   <i className='bi bi-folder2-open' /> Open Folder
                 </button>
+                {recentProjects.length > 0 && (
+                  <>
+                    <div className='my-1 border-t border-subtle' />
+                    {recentProjects.slice(0, 5).map((project) => (
+                      <button
+                        key={project.rootPath}
+                        className='flex w-full min-w-0 items-center gap-2 rounded px-2 py-2 text-left text-[12px] text-secondary hover:text-primary hover:bg-(--bg-hover)'
+                        onClick={() => {
+                          setMenuOpen(false);
+                          void loadRoot(project.rootPath);
+                        }}
+                        title={project.rootPath}
+                      >
+                        <i className='bi bi-clock-history' />
+                        <span className='truncate'>{project.name}</span>
+                      </button>
+                    ))}
+                  </>
+                )}
               </div>
             )}
           </div>
@@ -642,6 +738,26 @@ export default function ExplorerPanel({
             >
               Open Folder
             </button>
+            {recentProjects.length > 0 && (
+              <div className='mt-3 w-full max-w-56 text-left'>
+                <p className='mb-1 text-[11px] uppercase tracking-wider text-tertiary'>
+                  Recent
+                </p>
+                <div className='space-y-1'>
+                  {recentProjects.slice(0, 5).map((project) => (
+                    <button
+                      key={project.rootPath}
+                      className='flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] text-secondary hover:text-primary hover:bg-(--bg-hover)'
+                      onClick={() => void loadRoot(project.rootPath)}
+                      title={project.rootPath}
+                    >
+                      <i className='bi bi-folder2' />
+                      <span className='truncate'>{project.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
         {root && <Node item={root} />}

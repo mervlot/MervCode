@@ -254,12 +254,12 @@ func (a *App) handleLSPWebSocket(w http.ResponseWriter, r *http.Request) {
 	// before the server imports it. ensureKPMJVMProjectModel is a no-op for
 	// non-KPM roots and never overwrites user-owned Maven/Gradle/Eclipse
 	// files, so it is safe to call unconditionally here for the JVM langs.
-	switch sess.lang {
-	case "java", "kotlin":
-		if err := ensureKPMJVMProjectModel(sess.root); err != nil {
-			log.Printf("[LSP bridge] KPM project model generation for %s at %s failed (continuing): %v", sess.lang, sess.root, err)
-		}
-	}
+	// switch sess.lang {
+	// case "java", "kotlin":
+	// 	if err := ensureKPMJVMProjectModel(sess.root); err != nil {
+	// 		log.Printf("[LSP bridge] KPM project model generation for %s at %s failed (continuing): %v", sess.lang, sess.root, err)
+	// 	}
+	// }
 
 	var resolvedCmd string
 	var resolvedArgs []string

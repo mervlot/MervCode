@@ -1,23 +1,101 @@
-const STORAGE_KEY = "mervcode.workspace-state";
+import {
+  ListRecentProjects,
+  LoadProjectWorkspaceState,
+  SaveProjectWorkspaceState,
+} from "../../wailsjs/go/main/App";
+import { main } from "../../wailsjs/go/models";
+import type { FileTab } from "../types";
 
-export function loadWorkspaceState() {
-  if (typeof window === "undefined") return {};
+const LAST_ROOT_KEY = "mervcode.last-root-path";
+const LEGACY_STORAGE_KEY = "mervcode.workspace-state";
+
+export interface ProjectWorkspaceState {
+  rootPath: string;
+  name: string;
+  activePath?: string;
+  tabs: FileTab[];
+  openDirs: string[];
+  toolchains?: Record<
+    string,
+    {
+      language: string;
+      lsp?: string;
+      formatter?: string;
+      linter?: string;
+      markers?: string[];
+    }
+  >;
+  updatedAt?: string;
+}
+
+export interface RecentProject {
+  rootPath: string;
+  name: string;
+  updatedAt: string;
+}
+
+export function loadLastRootPath(): string | null {
+  if (typeof window === "undefined") return null;
 
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : {};
+    const rootPath = window.localStorage.getItem(LAST_ROOT_KEY);
+    if (rootPath) return rootPath;
+
+    const legacyRaw = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (!legacyRaw) return null;
+    const legacy = JSON.parse(legacyRaw);
+    return typeof legacy.rootPath === "string" ? legacy.rootPath : null;
   } catch (error) {
-    console.warn("Failed to restore workspace state", error);
-    return {};
+    console.warn("Failed to restore last workspace root", error);
+    return null;
   }
 }
 
-export function saveWorkspaceState(state: any) {
+export function saveLastRootPath(rootPath: string | null) {
   if (typeof window === "undefined") return;
 
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    if (rootPath) {
+      window.localStorage.setItem(LAST_ROOT_KEY, rootPath);
+    } else {
+      window.localStorage.removeItem(LAST_ROOT_KEY);
+    }
   } catch (error) {
-    console.warn("Failed to persist workspace state", error);
+    console.warn("Failed to persist last workspace root", error);
   }
+}
+
+export async function loadProjectState(rootPath: string): Promise<ProjectWorkspaceState> {
+  const state = (await LoadProjectWorkspaceState(rootPath)) as ProjectWorkspaceState;
+  const normalized: ProjectWorkspaceState = {
+    rootPath: state.rootPath,
+    name: state.name || projectNameFromPath(state.rootPath),
+    tabs: Array.isArray(state.tabs) ? state.tabs : [],
+    openDirs: Array.isArray(state.openDirs) ? state.openDirs : [],
+    toolchains: state.toolchains || {},
+  };
+  if (state.activePath) normalized.activePath = state.activePath;
+  if (state.updatedAt) normalized.updatedAt = state.updatedAt;
+  return normalized;
+}
+
+export async function saveProjectState(state: ProjectWorkspaceState) {
+  saveLastRootPath(state.rootPath);
+  await SaveProjectWorkspaceState(
+    new main.ProjectWorkspaceState({
+      ...state,
+      name: state.name || projectNameFromPath(state.rootPath),
+      tabs: state.tabs ?? [],
+      openDirs: state.openDirs ?? [],
+    }),
+  );
+}
+
+export async function listRecentProjects(): Promise<RecentProject[]> {
+  const projects = (await ListRecentProjects()) as RecentProject[];
+  return Array.isArray(projects) ? projects : [];
+}
+
+export function projectNameFromPath(path: string): string {
+  return path.split(/[\\/]/).filter(Boolean).at(-1) || path;
 }

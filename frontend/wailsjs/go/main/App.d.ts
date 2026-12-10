@@ -39,6 +39,12 @@ export function LintDocument(arg1:string,arg2:string,arg3:string):Promise<Array<
 
 export function ListLSPServers():Promise<Array<main.LSPServerInfo>>;
 
+export function ListRecentProjects():Promise<Array<main.RecentProject>>;
+
+export function LoadProjectWorkspaceState(arg1:string):Promise<main.ProjectWorkspaceState>;
+
+export function LoadWorkspaceRegistry():Promise<main.WorkspaceRegistry>;
+
 export function OpenSettingsWindow():Promise<void>;
 
 export function Quit():Promise<void>;
@@ -60,6 +66,8 @@ export function ResizeTerminal(arg1:string,arg2:number,arg3:number):Promise<void
 export function ResolveFileReference(arg1:string,arg2:string):Promise<main.ResolvedReference>;
 
 export function ResolveProjectRoot(arg1:string,arg2:string,arg3:string):Promise<string>;
+
+export function SaveProjectWorkspaceState(arg1:main.ProjectWorkspaceState):Promise<void>;
 
 export function SearchInWorkspace(arg1:string,arg2:string):Promise<Array<types.SearchMatch>>;
 

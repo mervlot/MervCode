@@ -74,6 +74,18 @@ export function ListLSPServers() {
   return window['go']['main']['App']['ListLSPServers']();
 }
 
+export function ListRecentProjects() {
+  return window['go']['main']['App']['ListRecentProjects']();
+}
+
+export function LoadProjectWorkspaceState(arg1) {
+  return window['go']['main']['App']['LoadProjectWorkspaceState'](arg1);
+}
+
+export function LoadWorkspaceRegistry() {
+  return window['go']['main']['App']['LoadWorkspaceRegistry']();
+}
+
 export function OpenSettingsWindow() {
   return window['go']['main']['App']['OpenSettingsWindow']();
 }
@@ -116,6 +128,10 @@ export function ResolveFileReference(arg1, arg2) {
 
 export function ResolveProjectRoot(arg1, arg2, arg3) {
   return window['go']['main']['App']['ResolveProjectRoot'](arg1, arg2, arg3);
+}
+
+export function SaveProjectWorkspaceState(arg1) {
+  return window['go']['main']['App']['SaveProjectWorkspaceState'](arg1);
 }
 
 export function SearchInWorkspace(arg1, arg2) {

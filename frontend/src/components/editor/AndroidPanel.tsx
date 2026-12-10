@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AdbDevices } from "../../../wailsjs/go/main/App";
 
 interface Device {
@@ -21,20 +21,25 @@ interface AndroidPanelProps {
 export default function AndroidPanel({ onBack }: AndroidPanelProps) {
   const [devices, setDevices] = useState<Device[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  async function loadDevices() {
+  const loadDevices = useCallback(async () => {
+    setLoading(true);
+    setError(null);
     try {
-      setLoading(true);
       const res = await AdbDevices();
       setDevices(res);
+    } catch (error) {
+      setDevices([]);
+      setError(error instanceof Error ? error.message : String(error));
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
-    loadDevices();
-  }, []);
+    void loadDevices();
+  }, [loadDevices]);
 
   return (
     <div className='h-full bg-panel flex flex-col'>
@@ -45,6 +50,7 @@ export default function AndroidPanel({ onBack }: AndroidPanelProps) {
 
         <div className='flex gap-1'>
           <button
+            type="button"
             onClick={onBack}
             className='text-xs px-2 py-1 rounded hover:bg-hover'
           >
@@ -61,6 +67,7 @@ export default function AndroidPanel({ onBack }: AndroidPanelProps) {
 
         <div className='flex gap-1'>
           <button
+            type="button"
             onClick={loadDevices}
             className='text-xs px-2 py-1 rounded hover:bg-hover'
           >
@@ -72,6 +79,10 @@ export default function AndroidPanel({ onBack }: AndroidPanelProps) {
       <div className='flex-1 overflow-auto'>
         {loading ? (
           <div className='p-4 text-sm text-tertiary'>Detecting devices...</div>
+        ) : error ? (
+          <div className='p-4 text-sm text-red-400' role="alert">
+            Unable to detect ADB devices: {error}
+          </div>
         ) : devices.length === 0 ? (
           <div className='p-4 text-sm text-tertiary'>
             No ADB devices connected.
@@ -79,6 +90,7 @@ export default function AndroidPanel({ onBack }: AndroidPanelProps) {
         ) : (
           devices.map((device) => (
             <button
+              type="button"
               key={device.serial}
               className='w-full text-left px-4 py-3 border-b border-subtle hover:bg-hover transition'
             >

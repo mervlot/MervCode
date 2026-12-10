@@ -60,17 +60,17 @@ func findToolBinary(name string) (string, error) {
 	// stays in sync with where each distribution actually lives nested
 	// under runtime/java and runtime/kotlin (jdtls/ and kotlin-lsp/
 	// respectively - see jdtls.go/kotlin.go).
-	for _, resolve := range []func() (string, error){resolveJDTLSRuntimeDir, resolveKotlinRuntimeDir} {
-		runtimeDir, err := resolve()
-		if err != nil {
-			continue
-		}
+	// for _, resolve := range []func() (string, error){resolveJDTLSRuntimeDir, resolveKotlinRuntimeDir} {
+	// 	runtimeDir, err := resolve()
+	// 	if err != nil {
+	// 		continue
+	// 	}
 
-		candidates = append(candidates,
-			filepath.Join(runtimeDir, "bin", exeName),
-			filepath.Join(runtimeDir, exeName),
-		)
-	}
+	// 	candidates = append(candidates,
+	// 		filepath.Join(runtimeDir, "bin", exeName),
+	// 		filepath.Join(runtimeDir, exeName),
+	// 	)
+	// }
 
 	for _, candidate := range candidates {
 		candidate = filepath.Clean(candidate)
