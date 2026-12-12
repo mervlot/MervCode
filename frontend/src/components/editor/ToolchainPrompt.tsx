@@ -79,8 +79,8 @@ export default function ToolchainPrompt({
 
   return (
     <div className='fixed inset-0 bg-black/50 flex items-center justify-center z-50'>
-      <div className='bg-[#1e1e1e] border border-[#3e3e42] rounded-lg p-6 max-w-md w-full mx-4'>
-        <h3 className='text-xl font-semibold mb-4 text-white'>
+      <div className='bg-surface border border-subtle-strong rounded-lg p-6 max-w-md w-full mx-4 shadow-app'>
+        <h3 className='text-xl font-semibold mb-4 text-primary'>
           {state.missingType === "language"
             ? `${language} Runtime Required`
             : "Install Missing Tools"}
@@ -88,46 +88,46 @@ export default function ToolchainPrompt({
 
         {state.missingType === "language" ? (
           <div className='space-y-3'>
-            <p className='text-gray-300'>
+            <p className='text-secondary'>
               To work with {language} files, you need to install the {language}{" "}
               runtime first.
             </p>
-            <div className='bg-[#2d2d30] p-3 rounded text-sm'>
-              <p className='text-gray-400 mb-1'>Install command:</p>
-              <code className='text-green-400 break-all'>
+            <div className='bg-surface-2 border border-subtle p-3 rounded text-sm'>
+              <p className='text-tertiary mb-1'>Install command:</p>
+              <code className='text-success break-all'>
                 {state.installCommand}
               </code>
             </div>
-            <p className='text-sm text-gray-400'>
+            <p className='text-sm text-tertiary'>
               Install {language}, restart MervCode, then try again.
             </p>
           </div>
         ) : (
           <div className='space-y-3'>
-            <p className='text-gray-300'>
+            <p className='text-secondary'>
               The following tools are required for {language} support:
             </p>
-            <ul className='bg-[#2d2d30] p-3 rounded space-y-1'>
+            <ul className='bg-surface-2 border border-subtle p-3 rounded space-y-1'>
               {state.missingTools?.map((tool) => (
-                <li key={tool} className='text-yellow-400'>
+                <li key={tool} className='text-warning'>
                   • {tool}
                 </li>
               ))}
             </ul>
-            <p className='text-sm text-gray-400'>
+            <p className='text-sm text-tertiary'>
               MervCode can install these tools automatically.
             </p>
           </div>
         )}
 
         {progress && (
-          <div className='mt-3 p-2 bg-blue-900/30 border border-blue-700 rounded text-sm text-blue-300'>
+          <div className='mt-3 p-2 bg-surface-2 border border-subtle rounded text-sm text-secondary'>
             {progress}
           </div>
         )}
 
         {error && (
-          <div className='mt-3 p-2 bg-red-900/30 border border-red-700 rounded text-sm text-red-300 whitespace-pre-wrap'>
+          <div className='mt-3 p-2 bg-danger-soft border border-danger/30 rounded text-sm text-danger whitespace-pre-wrap'>
             {error}
           </div>
         )}
@@ -137,7 +137,7 @@ export default function ToolchainPrompt({
             <button
               onClick={handleInstall}
               disabled={installing}
-              className='flex-1 bg-[#0e639c] hover:bg-[#1177bb] disabled:bg-gray-600 disabled:cursor-not-allowed text-white px-4 py-2 rounded font-medium transition'
+              className='flex-1 bg-accent hover:bg-accent-strong disabled:opacity-50 disabled:cursor-not-allowed text-white px-4 py-2 rounded font-medium transition'
             >
               {installing ? "Installing..." : "Install Tools"}
             </button>
@@ -145,7 +145,7 @@ export default function ToolchainPrompt({
           <button
             onClick={onDismiss}
             disabled={installing}
-            className='flex-1 bg-[#3e3e42] hover:bg-[#4e4e52] disabled:cursor-not-allowed text-white px-4 py-2 rounded font-medium transition'
+            className='flex-1 bg-surface-2 hover:bg-hover border border-subtle-strong disabled:cursor-not-allowed text-secondary hover:text-primary px-4 py-2 rounded font-medium transition'
           >
             {state.missingType === "language" ? "Close" : "Skip"}
           </button>

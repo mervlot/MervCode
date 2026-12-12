@@ -1,5 +1,50 @@
 @import "tailwindcss";
 
+/* ============================================================
+   DESIGN TOKEN → TAILWIND BRIDGE
+   The palette lives as plain CSS custom properties in :root (below) so
+   data-theme can swap it at runtime. Registering the tokens here as
+   `inline` theme colors is what makes every Tailwind utility that
+   references a token name actually exist: bg-surface, hover:bg-hover,
+   text-primary, hover:bg-hover, placeholder:text-tertiary,
+   text-success... Without this block those class names silently compile
+   to nothing. `inline` keeps the var() reference inside each utility so
+   the light/dark override resolves at usage time.
+   ============================================================ */
+@theme inline {
+    --shadow-app: 0 8px 24px var(--shadow-color);
+
+    --color-app-surface: var(--bg-app);
+    --color-canvas: var(--bg-canvas);
+    --color-panel: var(--bg-panel);
+    --color-panel-alt: var(--bg-panel-alt);
+    --color-surface: var(--bg-surface);
+    --color-surface-2: var(--bg-surface-2);
+    --color-chip: var(--bg-chip);
+    --color-tab: var(--bg-tab);
+    --color-tab-active: var(--bg-tab-active);
+    --color-hover: var(--bg-hover);
+    --color-active: var(--bg-active);
+
+    --color-subtle: var(--border);
+    --color-subtle-strong: var(--border-strong);
+
+    --color-primary: var(--text-primary);
+    --color-secondary: var(--text-secondary);
+    --color-tertiary: var(--text-tertiary);
+    --color-faint: var(--text-faint);
+
+    --color-accent: var(--accent);
+    --color-accent-strong: var(--accent-strong);
+    --color-accent-soft: var(--accent-soft);
+    --color-accent-soft-strong: var(--accent-soft-strong);
+
+    --color-danger: var(--danger);
+    --color-danger-soft: var(--danger-soft);
+    --color-success: var(--success);
+    --color-warning: var(--warning);
+}
+
 /* Every Monaspace variant actually shipped under assets/fonts/ gets its
    own @font-face here, matching the family names EditorSettings.fontFamily
    can reference. Previously only "Monaspace" (Krypton) was declared while
@@ -93,6 +138,10 @@
     --scrollbar-thumb-hover: #3a3a3a;
 
     --shadow-color: rgba(0, 0, 0, 0.6);
+
+    /* Film-grain strength for the body::after noise overlay (below).
+       Tunable in one place per theme. */
+    --noise-opacity: 0.07;
 }
 
 :root[data-theme="light"] {
@@ -143,85 +192,17 @@
     --scrollbar-thumb-hover: #a0a0a0;
 
     --shadow-color: rgba(0, 0, 0, 0.1);
+
+    --noise-opacity: 0.06;
 }
 
-.bg-app-surface {
-    background-color: var(--bg-app);
-}
-.bg-canvas {
-    background-color: var(--bg-canvas);
-}
-.bg-panel {
-    background-color: var(--bg-panel);
-}
-.bg-panel-alt {
-    background-color: var(--bg-panel-alt);
-}
-.bg-surface {
-    background-color: var(--bg-surface);
-}
-.bg-surface-2 {
-    background-color: var(--bg-surface-2);
-}
-.bg-chip {
-    background-color: var(--bg-chip);
-}
-.bg-tab {
-    background-color: var(--bg-tab);
-}
-.bg-tab-active {
-    background-color: var(--bg-tab-active);
-}
-.hover-bg:hover {
-    background-color: var(--bg-hover);
-}
-.active-bg {
-    background-color: var(--bg-active);
-}
-
-.border-subtle {
-    border-color: var(--border);
-}
-.border-subtle-strong {
-    border-color: var(--border-strong);
-}
-
-.text-primary {
-    color: var(--text-primary);
-}
-.text-secondary {
-    color: var(--text-secondary);
-}
-.text-tertiary {
-    color: var(--text-tertiary);
-}
-.text-faint {
-    color: var(--text-faint);
-}
-.text-accent {
-    color: var(--accent);
-}
-
-.bg-accent-soft {
-    background-color: var(--accent-soft);
-}
-.bg-accent-soft-strong {
-    background-color: var(--accent-soft-strong);
-}
-.border-accent {
-    border-color: var(--accent-border);
-}
-
-.text-danger {
-    color: var(--danger);
-}
-.bg-danger-soft {
-    background-color: var(--danger-soft);
-}
-
-.shadow-app {
-    box-shadow: 0 8px 24px var(--shadow-color);
-}
+/* The hand-written token utilities that used to live here (bg-surface,
+   text-primary, border-subtle, hover-bg, shadow-app, ...) are gone on
+   purpose: they are generated from the @theme block at the top of this
+   file (plus standard Tailwind at the call sites), so every hover /
+   focus / placeholder / group-hover variant of a token actually
+   compiles — hand-written classes sat unlayered and silently beat
+   those variants out of the cascade. One source of truth. */
 
 html,
 body,
@@ -236,6 +217,25 @@ body,
 
 body {
     transition: background-color 0.15s ease;
+}
+
+/* ============================================================
+   NOISE — Zen-style film grain over the entire app.
+   A single fixed layer above every surface (chrome, dropdowns,
+   editor, terminal, modals) so the whole UI reads as ONE material —
+   this is what keeps popups visually in sync with the background.
+   pointer-events:none keeps it purely visual; strength is themed
+   via --noise-opacity (dark/light). Tune it there, not here.
+   ============================================================ */
+body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    pointer-events: none;
+    opacity: var(--noise-opacity);
+    background-repeat: repeat;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 /* No font-family override here anymore - Monaco is given fontFamily as an
