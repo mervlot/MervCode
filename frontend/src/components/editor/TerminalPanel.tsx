@@ -582,7 +582,7 @@ export default function TerminalPanel({
                     e.stopPropagation();
                     reconnectTab(tab);
                   }}
-                  className="opacity-0 group-hover:opacity-100 hover:bg-white/10 rounded p-0.5 shrink-0"
+                  className="opacity-0 group-hover:opacity-100 hover:bg-hover rounded p-0.5 shrink-0"
                   title="Reconnect ADB shell"
                 >
                   <RotateCw size={11} />
@@ -594,7 +594,7 @@ export default function TerminalPanel({
                   e.stopPropagation();
                   closeTab(tab.id);
                 }}
-                className="opacity-0 group-hover:opacity-100 hover:bg-white/10 rounded p-0.5 shrink-0"
+                className="opacity-0 group-hover:opacity-100 hover:bg-hover rounded p-0.5 shrink-0"
                 title="Close terminal"
               >
                 <X size={11} />
@@ -630,7 +630,7 @@ export default function TerminalPanel({
           {menuOpen && (
             <div
               role="menu"
-              className="absolute bottom-full right-0 mb-1 w-64 max-h-80 overflow-auto rounded border border-subtle bg-panel shadow-xl py-1 z-50"
+              className="absolute bottom-full right-0 mb-1 w-64 max-h-80 overflow-auto rounded-lg border border-subtle-strong bg-surface shadow-app py-1 z-50"
             >
               {(["shell", "adb"] as const).map((kind) => {
                 const items = profiles.filter((p) => p.kind === kind && p.available);

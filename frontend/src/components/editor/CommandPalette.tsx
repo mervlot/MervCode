@@ -106,7 +106,7 @@ export default function CommandPalette({
                 }
               }}
               placeholder='Type a command...'
-              className='flex-1 bg-transparent text-[13px] text-primary placeholder-faint outline-none'
+              className='flex-1 bg-transparent text-[13px] text-primary placeholder:text-faint outline-none'
             />
             <kbd className='rounded border border-subtle-strong px-1.5 py-0.5 text-[10px] text-tertiary'>
               Esc

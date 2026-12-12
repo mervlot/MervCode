@@ -71,7 +71,7 @@ export default function SearchPanel({
               rootPath ? "Search in workspace..." : "Open a folder to search"
             }
             disabled={!rootPath}
-            className='w-full h-7 bg-surface border border-subtle-strong rounded pl-7 pr-2 text-[12px] text-primary placeholder-faint outline-none focus:border-accent transition-colors disabled:opacity-40'
+            className='w-full h-7 bg-surface border border-subtle-strong rounded pl-7 pr-2 text-[12px] text-primary placeholder:text-faint outline-none focus:border-(--border-focus) transition-colors disabled:opacity-40'
           />
         </div>
       </div>

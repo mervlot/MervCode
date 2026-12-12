@@ -65,7 +65,7 @@ export default function TabBar({
                 isActive
                   ? "bg-canvas text-primary"
                   : "bg-tab text-secondary hover:bg-hover hover:text-primary border-b border-subtle-strong"
-              } ${isDragging ? "opacity-70" : ""} ${isDropTarget ? "bg-accent-soft" : ""}`}
+              } ${isDragging ? "opacity-70" : ""} ${isDropTarget ? "bg-accent-soft!" : ""}`}
             >
               <div
                 title={t.name}

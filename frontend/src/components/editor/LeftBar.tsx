@@ -28,7 +28,7 @@ export default function LeftBar({ activeTab, onTabChange, onOpenSettingsTab }: L
               className={`relative w-9 h-9 flex items-center justify-center rounded transition-all duration-100 ${
                 isActive
                   ? "text-primary bg-active"
-                  : "text-tertiary hover:text-secondary hover:bg-(--bg-hover)"
+                  : "text-tertiary hover:text-secondary hover:bg-hover"
               }`}
             >
               <AppIcon
@@ -50,7 +50,7 @@ export default function LeftBar({ activeTab, onTabChange, onOpenSettingsTab }: L
           onClick={onOpenSettingsTab}
           title="Settings"
           aria-label="Settings"
-          className="relative w-9 h-9 flex items-center justify-center rounded transition-all duration-100 text-tertiary hover:text-secondary hover:bg-(--bg-hover)"
+          className="relative w-9 h-9 flex items-center justify-center rounded transition-all duration-100 text-tertiary hover:text-secondary hover:bg-hover"
         >
           <AppIcon icon={navigationIcons.settings} size={22} />
         </button>

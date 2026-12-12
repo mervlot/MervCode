@@ -25,7 +25,7 @@ export function formatKB(kb: number): string {
 }
 
 export const inputClass =
-  "w-full rounded border border-subtle bg-surface px-2 py-1 text-xs text-primary outline-none placeholder:text-tertiary focus:border-accent disabled:opacity-50";
+  "w-full rounded border border-subtle bg-surface px-2 py-1 text-xs text-primary outline-none placeholder:text-tertiary focus:border-(--border-focus) disabled:opacity-50";
 
 export const buttonClass =
   "rounded border border-subtle px-2 py-1 text-xs text-secondary transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-40";

@@ -46,7 +46,7 @@ export default function Select({
       <div ref={ref} className='relative shrink-0'>
         <button
           onClick={() => setOpen(!open)}
-          className='flex items-center gap-2 px-3 py-1.5 min-w-36 text-[12.5px] text-primary bg-surface-2 border border-subtle rounded-lg hover:bg-(--bg-hover) hover:border-(--accent-border) transition-colors'
+          className='flex items-center gap-2 px-3 py-1.5 min-w-36 text-[12.5px] text-primary bg-surface-2 border border-subtle rounded-lg hover:bg-hover hover:border-(--accent-border) transition-colors'
         >
           <span className='flex-1 text-left truncate'>{selected?.label ?? value}</span>
           <i
@@ -65,7 +65,7 @@ export default function Select({
                 className={`block w-full text-left px-3 py-1.5 text-[12.5px] transition-colors whitespace-nowrap ${
                   opt.value === value
                     ? "text-accent bg-accent-soft"
-                    : "text-secondary hover:text-primary hover:bg-(--bg-hover)"
+                    : "text-secondary hover:text-primary hover:bg-hover"
                 }`}
               >
                 {opt.label}

@@ -103,7 +103,7 @@ export default function Sidebar({
           <div
             onMouseDown={startResize}
             className={`absolute top-0 right-0 w-1 h-full cursor-col-resize transition-colors ${
-              dragging ? "bg-accent-soft-strong" : "hover:bg-(--bg-hover)"
+              dragging ? "bg-accent-soft-strong" : "hover:bg-hover"
             }`}
           />
         </div>

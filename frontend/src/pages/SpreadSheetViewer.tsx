@@ -53,7 +53,7 @@ export default function SpreadsheetViewer({
   }
 
   return (
-    <div className='w-full h-full bg-canvas flex flex-col text-white/80 select-text'>
+    <div className='w-full h-full bg-canvas flex flex-col text-secondary select-text'>
       <div className='h-10 border-b border-subtle bg-panel flex items-center justify-between px-3 shrink-0'>
         <div className='flex items-center gap-2 text-[11px] text-tertiary'>
           <i className='bi bi-table text-[13px] text-success' />
@@ -72,7 +72,7 @@ export default function SpreadsheetViewer({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder='Filter...'
-            className='h-6 w-48 bg-surface border border-subtle-strong rounded px-2 pl-7 text-[11px] text-primary placeholder-faint outline-none focus:border-accent transition-colors'
+            className='h-6 w-48 bg-surface border border-subtle-strong rounded px-2 pl-7 text-[11px] text-primary placeholder:text-faint outline-none focus:border-(--border-focus) transition-colors'
           />
         </div>
       </div>

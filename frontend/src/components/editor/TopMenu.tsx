@@ -164,7 +164,7 @@ export default function TopMenu({
         <div className="absolute top-full left-1 mt-0.5 w-52 py-1 rounded-lg border border-subtle-strong bg-surface shadow-app z-50">
           {sections.map((section, si) => (
             <div key={si}>
-              {si > 0 && <div className="mx-2 my-1 h-px bg-white/8" />}
+              {si > 0 && <div className="mx-2 my-1 h-px bg-subtle" />}
               {section.items.map((item) => (
                 <button
                   type="button"

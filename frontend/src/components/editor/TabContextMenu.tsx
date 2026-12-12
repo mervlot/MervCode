@@ -30,48 +30,48 @@ export default function TabContextMenu({
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.96, y: -4 }}
         transition={{ duration: 0.1 }}
-        className='fixed z-40 min-w-44 rounded-lg border border-subtle-strong bg-surface p-1 shadow-app'
+        className='fixed z-50 min-w-44 rounded-lg border border-subtle-strong bg-surface p-1 shadow-app'
         style={{ top: y, left: x }}
       >
         <button
           onClick={onCloseTab}
-          className='flex w-full items-center gap-2 rounded px-3 py-1.5 text-left text-[12px] text-secondary transition-colors hover-bg'
+          className='flex w-full items-center gap-2 rounded px-3 py-1.5 text-left text-[12px] text-secondary transition-colors hover:bg-hover'
         >
           <i className='bi bi-x-lg text-[11px] text-tertiary w-4 text-center' />
           <span>Close</span>
         </button>
         <button
           onClick={onCloseOthers}
-          className='flex w-full items-center gap-2 rounded px-3 py-1.5 text-left text-[12px] text-secondary transition-colors hover-bg'
+          className='flex w-full items-center gap-2 rounded px-3 py-1.5 text-left text-[12px] text-secondary transition-colors hover:bg-hover'
         >
           <i className='bi bi-x text-[11px] text-tertiary w-4 text-center' />
           <span>Close Others</span>
         </button>
         <button
           onClick={onCloseToRight}
-          className='flex w-full items-center gap-2 rounded px-3 py-1.5 text-left text-[12px] text-secondary transition-colors hover-bg'
+          className='flex w-full items-center gap-2 rounded px-3 py-1.5 text-left text-[12px] text-secondary transition-colors hover:bg-hover'
         >
           <i className='bi bi-arrow-right-from-line text-[11px] text-tertiary w-4 text-center' />
           <span>Close to the Right</span>
         </button>
         <button
           onClick={onCloseAll}
-          className='flex w-full items-center gap-2 rounded px-3 py-1.5 text-left text-[12px] text-secondary transition-colors hover-bg'
+          className='flex w-full items-center gap-2 rounded px-3 py-1.5 text-left text-[12px] text-secondary transition-colors hover:bg-hover'
         >
           <i className='bi bi-x-lg text-[11px] text-tertiary w-4 text-center' />
           <span>Close All</span>
         </button>
-        <div className='my-1 h-px bg-white/8' />
+        <div className='my-1 h-px bg-subtle' />
         <button
           onClick={onRevealInExplorer}
-          className='flex w-full items-center gap-2 rounded px-3 py-1.5 text-left text-[12px] text-secondary transition-colors hover-bg'
+          className='flex w-full items-center gap-2 rounded px-3 py-1.5 text-left text-[12px] text-secondary transition-colors hover:bg-hover'
         >
           <i className='bi bi-folder2-open text-[11px] text-tertiary w-4 text-center' />
           <span>Reveal in Explorer</span>
         </button>
         <button
           onClick={onCopyPath}
-          className='flex w-full items-center gap-2 rounded px-3 py-1.5 text-left text-[12px] text-secondary transition-colors hover-bg'
+          className='flex w-full items-center gap-2 rounded px-3 py-1.5 text-left text-[12px] text-secondary transition-colors hover:bg-hover'
         >
           <i className='bi bi-clipboard text-[11px] text-tertiary w-4 text-center' />
           <span>Copy Path</span>

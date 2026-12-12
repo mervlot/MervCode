@@ -226,7 +226,7 @@ export default function SettingsPanel({
           <button
             type="button"
             onClick={onSettingsReset}
-            className="rounded-md border border-subtle px-2 py-1 text-[11px] text-tertiary transition-colors hover:border-(--accent-border) hover:bg-(--bg-hover) hover:text-primary"
+            className="rounded-md border border-subtle px-2 py-1 text-[11px] text-tertiary transition-colors hover:border-(--accent-border) hover:bg-hover hover:text-primary"
             title="Restore editor and terminal settings to defaults"
           >
             Reset Defaults
@@ -243,7 +243,7 @@ export default function SettingsPanel({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search settings"
-            className="w-full rounded-lg border border-subtle bg-surface py-1.5 pl-8 pr-8 text-[12.5px] text-primary outline-none transition-colors placeholder:text-tertiary focus:border-(--accent-border)"
+            className="w-full rounded-lg border border-subtle bg-surface py-1.5 pl-8 pr-8 text-[12.5px] text-primary outline-none transition-colors placeholder:text-tertiary focus:border-(--border-focus)"
           />
           {searchQuery && (
             <button
@@ -266,7 +266,7 @@ export default function SettingsPanel({
               className={`mx-2 mb-0.5 flex w-[calc(100%-1rem)] items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[12.5px] font-medium transition-colors ${
                 !isSearching && activeSectionId === section.id
                   ? "bg-accent-soft text-accent"
-                  : "text-secondary hover:bg-(--bg-hover) hover:text-primary"
+                  : "text-secondary hover:bg-hover hover:text-primary"
               }`}
             >
               <AppIcon icon={uiIcons[section.icon]} size={13} />
@@ -279,7 +279,7 @@ export default function SettingsPanel({
             className={`mx-2 mb-0.5 flex w-[calc(100%-1rem)] items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[12.5px] font-medium transition-colors ${
               !isSearching && activeSectionId === SHORTCUTS_ID
                 ? "bg-accent-soft text-accent"
-                : "text-secondary hover:bg-(--bg-hover) hover:text-primary"
+                : "text-secondary hover:bg-hover hover:text-primary"
             }`}
           >
             <AppIcon icon={uiIcons.keyboard} size={13} />
