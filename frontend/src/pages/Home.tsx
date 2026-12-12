@@ -14,7 +14,7 @@ import useFileOps from "../hooks/useFileOps";
 import { useEditorSettings } from "../hooks/useEditorSettings";
 
 // Utilities
-import { Quit, StopLSPBridge } from "../../wailsjs/go/main/App";
+import { StopLSPBridge } from "../../wailsjs/go/main/App";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
 import { detectLang } from "../editor/detectLang.js";
 import { disposeAllConnections } from "../editor/lsp/connectionRegistry";
@@ -307,6 +307,15 @@ export default function Home() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [activePath, tabs, tab, saveActiveFile, setTerminalOpen]);
 
+  // The Android panel requests a device shell; reveal the terminal so the new
+  // tab is visible. TerminalPanel owns the tab and the actual PTY start.
+  useEffect(() => {
+    const openTerminal = () => setTerminalOpen(true);
+    window.addEventListener("mervcode:terminal:open", openTerminal);
+    return () =>
+      window.removeEventListener("mervcode:terminal:open", openTerminal);
+  }, [setTerminalOpen]);
+
   // Listen for backend toolchain events
   useEffect(() => {
     const unsubs: (() => void)[] = [];
@@ -373,16 +382,6 @@ export default function Home() {
     setWorkspaceRoot(root);
   }
 
-  function requestQuit() {
-    if (tab.dirtyCount > 0) {
-      const proceed = confirm(
-        `You have ${tab.dirtyCount} unsaved file${tab.dirtyCount > 1 ? "s" : ""}. Quit anyway?`,
-      );
-      if (!proceed) return;
-    }
-    Quit();
-  }
-
   const startResize = () => {
     setDragging(true);
     const onMove = (e: MouseEvent) => {
@@ -418,7 +417,6 @@ export default function Home() {
     <div className="w-full h-screen flex flex-col bg-app-surface overflow-hidden select-none">
       {}
       <Header
-        onRequestQuit={requestQuit}
         terminalOpen={terminalOpen}
         setTerminalOpen={setTerminalOpen}
         sidebarCollapsed={sidebarCollapsed}

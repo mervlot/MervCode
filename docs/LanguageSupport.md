@@ -106,6 +106,32 @@ Monaco format providers are registered once per concrete language ID and route t
 
 The frontend linter runner is generic and debounced. It calls `LintDocument(lang, filePath, content)` and maps normalized diagnostics to Monaco markers.
 
+## JVM project model (Java / Kotlin)
+
+Java and Kotlin are not just "another LSP": they need a real project model.
+
+- **JDTLS** imports Gradle via its embedded Buildship (official Gradle Tooling
+  API) and Maven via embedded m2e. That is what resolves real dependencies.
+- **JetBrains Kotlin LSP** imports the Gradle project itself and understands
+  mixed Java/Kotlin source sets.
+- **KPM projects** have no Gradle/Maven model, so `kpm_lsp.go` generates a
+  marked Gradle + Eclipse bridge from `kpm.json`/`kpm.lock`/`libs/` without
+  replacing the user's tooling.
+- **JDK separation:** the JDK that runs the server is resolved independently
+  from the project JDK. `org.gradle.java.home` → configured `JDKPath` →
+  `JAVA_HOME` → PATH → discovered JDKs; JDTLS prefers majors 17–25.
+- **Gradle actions** (build/test/clean/sync/tasks/install/cancel/offline) live
+  in `gradle.go` and always prefer the project's `./gradlew`.
+
+Detailed documents:
+
+- [`LANGUAGES/LANGUAGE_ARCHITECTURE.md`](LANGUAGES/LANGUAGE_ARCHITECTURE.md)
+- [`LANGUAGES/JAVA.md`](LANGUAGES/JAVA.md)
+- [`LANGUAGES/KOTLIN.md`](LANGUAGES/KOTLIN.md)
+- [`LANGUAGES/GRADLE.md`](LANGUAGES/GRADLE.md)
+- [`LANGUAGES/TYPESCRIPT_REACT.md`](LANGUAGES/TYPESCRIPT_REACT.md)
+- [`LANGUAGES/JAVA_KOTLIN_AUDIT.md`](LANGUAGES/JAVA_KOTLIN_AUDIT.md)
+
 ## Adding a language
 
 1. Add backend `LanguageToolchain` entry in `toolchain.go`.

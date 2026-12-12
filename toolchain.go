@@ -260,90 +260,91 @@ func init() {
 				},
 			},
 		},
-		// "java": {
-		// 	ID:   "java",
-		// 	Name: "Java",
-		// 	LSP: &LSPConfig{
-		// 		// JDTLS is bundled with MervCode under runtime/java (see
-		// 		// jdtls.go) and launched directly via `java -jar
-		// 		// <equinox launcher>`, not through the jdtls/jdtls.bat
-		// 		// wrapper scripts. Command/Args are placeholders -
-		// 		// Resolve computes the real invocation per project.
-		// 		Command:     "java",
-		// 		Args:        nil,
-		// 		IsAvailable: jdtlsAvailable,
-		// 		Resolve:     ResolveJDTLS,
-		// 	},
-		// 	// google-java-format has no configurability, so there's no
-		// 	// config file to manage - see google_java_format.go.
-		// 	Formatter: &FormatterConfig{
-		// 		Command:     "google-java-format",
-		// 		Stdin:       true,
-		// 		IsAvailable: googleJavaFormatAvailable,
-		// 		Resolve:     ResolveGoogleJavaFormat,
-		// 	},
-		// 	// Checkstyle has no stdin mode, so this always lints the file's
-		// 	// last-saved contents on disk - see checkstyle.go.
-		// 	Linter: &LinterConfig{
-		// 		Command:     "checkstyle",
-		// 		IsAvailable: checkstyleAvailable,
-		// 		Resolve:     ResolveCheckstyle,
-		// 		Parse:       parseCheckstyleXML,
-		// 	},
-		// 	Markers: []string{
-		// 		"pom.xml",
-		// 		"build.gradle",
-		// 		"build.gradle.kts",
-		// 		"settings.gradle",
-		// 		"settings.gradle.kts",
-		// 		"kpm.json",
-		// 		"kpm.lock",
-		// 		"kpm.run",
-		// 	},
-		// 	RuntimeBinary:     "java",
-		// 	RuntimeInstallURL: "https://adoptium.net/",
-		// 	ManualInstallHints: map[string]string{
-		// 		"java": "JDTLS is bundled with MervCode, but it needs a JDK to run. Install one from https://adoptium.net/ and make sure `java` is on PATH.",
-		// 	},
-		// },
-		// "kotlin": {
-		// 	ID:   "kotlin",
-		// 	Name: "Kotlin",
-		// 	LSP: &LSPConfig{
-		// 		Command:     "kotlin-lsp",
-		// 		Args:        nil,
-		// 		IsAvailable: kotlinLSAvailable,
-		// 		Resolve:     ResolveKotlinLS,
-		// 	},
-		// 	// Runs on the Kotlin LSP's own bundled JBR, not a system JDK -
-		// 	// see ktfmt.go.
-		// 	Formatter: &FormatterConfig{
-		// 		Command:     "ktfmt",
-		// 		Stdin:       true,
-		// 		IsAvailable: ktfmtAvailable,
-		// 		Resolve:     ResolveKtfmt,
-		// 	},
-		// 	// ktlint can autoformat too, but ktfmt is the designated
-		// 	// formatter here - ktlint is used purely for lint diagnostics.
-		// 	// See ktlint.go.
-		// 	Linter: &LinterConfig{
-		// 		Command:     "ktlint",
-		// 		Stdin:       true,
-		// 		IsAvailable: ktlintAvailable,
-		// 		Resolve:     ResolveKtlint,
-		// 		Parse:       parseKtlintJSON,
-		// 	},
-		// 	Markers: []string{
-		// 		"build.gradle.kts",
-		// 		"build.gradle",
-		// 		"settings.gradle.kts",
-		// 		"settings.gradle",
-		// 		"kpm.json",
-		// 		"kpm.lock",
-		// 		"kpm.run",
-		// 	},
-		// 	RuntimeBinary: "intellij-server", // do not remove this line
-		// },
+		"java": {
+			ID:   "java",
+			Name: "Java",
+			LSP: &LSPConfig{
+				// JDTLS is bundled with MervCode under runtime/java and
+				// launched directly through java -jar <equinox launcher>
+				// (see jdtls.go); Command/Args are placeholders because
+				// Resolve computes the real invocation per project.
+				Command:               "java",
+				IsAvailable:           jdtlsAvailable,
+				Resolve:               ResolveJDTLS,
+				InitializationOptions: jdtlsInitializationOptions(),
+			},
+			// google-java-format has no configuration, so there is no
+			// config file to manage - see google_java_format.go.
+			Formatter: &FormatterConfig{
+				Command:     "google-java-format",
+				Stdin:       true,
+				IsAvailable: googleJavaFormatAvailable,
+				Resolve:     ResolveGoogleJavaFormat,
+			},
+			// Checkstyle has no stdin mode, so this lints the file's
+			// last-saved contents on disk - see checkstyle.go.
+			Linter: &LinterConfig{
+				Command:     "checkstyle",
+				IsAvailable: checkstyleAvailable,
+				Resolve:     ResolveCheckstyle,
+				Parse:       parseCheckstyleXML,
+			},
+			Markers: []string{
+				"pom.xml",
+				"build.gradle",
+				"build.gradle.kts",
+				"settings.gradle",
+				"settings.gradle.kts",
+				"kpm.json",
+				"kpm.lock",
+				"kpm.run",
+			},
+			RuntimeBinary:     "java",
+			RuntimeInstallURL: "https://adoptium.net/",
+			ManualInstallHints: map[string]string{
+				"java": "JDTLS is bundled with MervCode, but it needs a JDK 17+ to run. Install one from https://adoptium.net/ and make sure `java` is on PATH, or choose it in Settings → Languages → Java.",
+			},
+		},
+		"kotlin": {
+			ID:   "kotlin",
+			Name: "Kotlin",
+			LSP: &LSPConfig{
+				Command:     "intellij-server",
+				IsAvailable: kotlinLSAvailable,
+				Resolve:     ResolveKotlinLS,
+			},
+			// Runs on the Kotlin LSP's own bundled JBR when present, with a
+			// fallback to a discovered JDK - see ktfmt.go.
+			Formatter: &FormatterConfig{
+				Command:     "ktfmt",
+				Stdin:       true,
+				IsAvailable: ktfmtAvailable,
+				Resolve:     ResolveKtfmt,
+			},
+			// ktlint can autoformat too, but ktfmt is the designated
+			// formatter here; ktlint is used purely for diagnostics.
+			Linter: &LinterConfig{
+				Command:     "ktlint",
+				Stdin:       true,
+				IsAvailable: ktlintAvailable,
+				Resolve:     ResolveKtlint,
+				Parse:       parseKtlintJSON,
+			},
+			Markers: []string{
+				"build.gradle.kts",
+				"build.gradle",
+				"settings.gradle.kts",
+				"settings.gradle",
+				"kpm.json",
+				"kpm.lock",
+				"kpm.run",
+			},
+			RuntimeBinary:     "intellij-server",
+			RuntimeInstallURL: "https://github.com/Kotlin/kotlin-lsp",
+			ManualInstallHints: map[string]string{
+				"intellij-server": "The Kotlin language server is bundled with MervCode under runtime/kotlin/kotlin-lsp-<platform>. Install the official distribution from https://github.com/Kotlin/kotlin-lsp if it is missing.",
+			},
+		},
 	}
 }
 

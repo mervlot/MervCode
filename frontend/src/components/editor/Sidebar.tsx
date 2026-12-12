@@ -1,11 +1,13 @@
-import LeftBar from "./LeftBar";
-import ExplorerPanel from "./ExplorerPanel";
-import SearchPanel from "./SearchPanel";
-import SourceControlPanel from "./SourceControlPanel";
-import PlaceholderPanel from "./PlaceHolderPanel";
-import ErrorBoundary from "./ErrorBoundary";
 import type { FileTab, WorkspaceRoot } from "../../types";
 import AndroidPanel from "./AndroidPanel";
+import ErrorBoundary from "./ErrorBoundary";
+import ExplorerPanel from "./ExplorerPanel";
+import JvmPanel from "./JvmPanel";
+import LeftBar from "./LeftBar";
+import PlaceholderPanel from "./PlaceHolderPanel";
+import SearchPanel from "./SearchPanel";
+import SourceControlPanel from "./SourceControlPanel";
+
 interface SidebarProps {
   activeTab: string;
   setActiveTab: React.Dispatch<React.SetStateAction<string>>;
@@ -54,10 +56,17 @@ export default function Sidebar({
 
   return (
     <>
-      <LeftBar activeTab={activeTab} onTabChange={handleTabChange} onOpenSettingsTab={onOpenSettingsTab} />
+      <LeftBar
+        activeTab={activeTab}
+        onTabChange={handleTabChange}
+        onOpenSettingsTab={onOpenSettingsTab}
+      />
 
       {!sidebarCollapsed && (
-        <div style={{ width: sidebarWidth }} className='h-full shrink-0 relative border-r border-subtle'>
+        <div
+          style={{ width: sidebarWidth }}
+          className="h-full shrink-0 relative border-r border-subtle"
+        >
           <ErrorBoundary label={`${activeTab} panel`} resetKey={activeTab}>
             {activeTab === "explorer" ? (
               <ExplorerPanel
@@ -79,13 +88,16 @@ export default function Sidebar({
               />
             ) : activeTab === "android" ? (
               <AndroidPanel
+                rootPath={workspaceRoot?.path ?? null}
+                onBack={() => setActiveTab("explorer")}
+              />
+            ) : activeTab === "jvm" ? (
+              <JvmPanel
+                rootPath={workspaceRoot?.path ?? null}
                 onBack={() => setActiveTab("explorer")}
               />
             ) : (
-              <PlaceholderPanel
-                activeTab={activeTab}
-                onBack={() => setActiveTab("explorer")}
-              />
+              <PlaceholderPanel activeTab={activeTab} onBack={() => setActiveTab("explorer")} />
             )}
           </ErrorBoundary>
           <div

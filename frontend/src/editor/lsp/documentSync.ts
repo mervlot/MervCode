@@ -1,6 +1,6 @@
 import type * as monaco from "monaco-editor";
 import type { LSPConnection } from "./connection";
-import { TextDocumentSyncKind, type ContentChange } from "./protocol";
+import { type ContentChange, TextDocumentSyncKind } from "./protocol";
 
 // ============================================================================
 // Bridges Monaco's own change-tracking to LSP's `didChange` notifications.

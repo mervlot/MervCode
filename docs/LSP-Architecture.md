@@ -166,3 +166,8 @@ See `FeatureMatrix.md` for the roadmap. Notable missing pieces:
 - Document/workspace symbols.
 - Dynamic capability registration.
 - Progress UI.
+
+> **Reconciliation note (2026-12-10):** this legacy document is preserved for
+> reference. The authoritative, source-verified LSP documentation now lives in
+> [`LSP/README.md`](LSP/README.md) (inventory, architecture, lifecycle,
+> protocol, testing, performance, external references, known limitations).

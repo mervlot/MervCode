@@ -1,0 +1,9 @@
+{
+  "name": "kpm-demo",
+  "group": "com.example",
+  "version": "1.0.0",
+  "sourceDir": "src",
+  "buildDir": "build",
+  "testDir": "src/test",
+  "dependencies": {}
+}

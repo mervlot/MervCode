@@ -1,16 +1,32 @@
-import type * as monaco from "monaco-editor";
+import * as monaco from "monaco-editor";
 import { GetLanguageProfile } from "../../../wailsjs/go/main/App";
+import { reportFrontend } from "../../lib/logging";
 import { EMPTY_CAPABILITIES, ServerCapabilities } from "./capabilities";
 import { toMarker } from "./diagnostics";
 import { lspLogger } from "./logger";
 import type {
+  CodeAction,
+  CompletionItem,
   ContentChange,
+  DocumentSymbol,
   JSONRPCMessage,
   JSONValue,
+  LSPDiagnostic,
+  LSPLocation,
+  LSPRange,
   PublishDiagnosticsParams,
   RawServerCapabilities,
+  SemanticTokens,
+  TextEdit,
+  WorkspaceEdit,
 } from "./protocol";
 import { priorityForMethod, type RequestPriority, RequestScheduler } from "./requestScheduler";
+import {
+  buildLegendMapping,
+  CANONICAL_TOKEN_MODIFIERS,
+  CANONICAL_TOKEN_TYPES,
+  type SemanticLegendMapping,
+} from "./semanticTokens";
 import { type Transport, WebSocketTransport } from "./transport";
 import { toFileUri } from "./uri";
 
@@ -34,8 +50,7 @@ const DEFAULT_REQUEST_TIMEOUT_MS = 10000;
 // resolution can easily take longer than 10s on its own). Using the
 // default timeout for them meant every hover/completion sent during that
 // window silently resolved to null - looking exactly like "hover doesn't
-// work at all" even though the server would have answered given more
-// time.
+// work at all" even though the server would have answered given more time.
 const SLOW_SERVER_TIMEOUT_MS = 60000;
 const SLOW_SERVER_LANGS = new Set(["java", "kotlin"]);
 
@@ -43,18 +58,14 @@ function requestTimeoutFor(lang: string): number {
   return SLOW_SERVER_LANGS.has(lang) ? SLOW_SERVER_TIMEOUT_MS : DEFAULT_REQUEST_TIMEOUT_MS;
 }
 
-interface OpenDoc {
+export interface OpenDoc {
   languageId: string;
   model: monaco.editor.ITextModel;
   version: number;
 }
 
 interface PendingEntry {
-  complete: (
-    status: "resolved" | "error",
-    value: JSONValue,
-    errorMessage?: string,
-  ) => void;
+  complete: (status: "resolved" | "error", value: JSONValue, errorMessage?: string) => void;
 }
 
 export interface ConnectionSnapshot {
@@ -68,6 +79,19 @@ export interface ConnectionSnapshot {
   capabilities: ServerCapabilities;
 }
 
+export interface SemanticTokensResult {
+  data: Uint32Array;
+  resultId?: string;
+}
+
+/** Progress and status notifications surfaced to the editor UI. */
+export interface LSPProgressEvent {
+  kind: "begin" | "report" | "end" | "message" | "log";
+  title?: string | undefined;
+  message?: string | undefined;
+  percentage?: number | undefined;
+}
+
 export class LSPConnection {
   private transport: Transport | null = null;
   private seq = 1;
@@ -78,11 +102,14 @@ export class LSPConnection {
   private diagnosticsListeners = new Set<
     (uri: string, diagnostics: monaco.editor.IMarkerData[]) => void
   >();
+  private progressListeners = new Set<(event: LSPProgressEvent) => void>();
   private restartCount = 0;
   private disposed = false;
   private _status: ConnectionStatus = "connecting";
   private _capabilities: ServerCapabilities = EMPTY_CAPABILITIES;
   private readyPromise: Promise<void>;
+  private initializationOptions: Record<string, unknown> = {};
+  private legendMapping: SemanticLegendMapping = { typeMap: [], modifierMap: [] };
 
   constructor(
     public readonly lang: string,
@@ -101,6 +128,10 @@ export class LSPConnection {
 
   get capabilities(): ServerCapabilities {
     return this._capabilities;
+  }
+
+  get semanticLegendMapping(): SemanticLegendMapping {
+    return this.legendMapping;
   }
 
   async waitUntilReady(): Promise<void> {
@@ -137,6 +168,17 @@ export class LSPConnection {
       entry.complete("error", null, "connection disposed");
     });
     this.pending.clear();
+  }
+
+  onProgress(fn: (event: LSPProgressEvent) => void): () => void {
+    this.progressListeners.add(fn);
+    return () => this.progressListeners.delete(fn);
+  }
+
+  private emitProgress(event: LSPProgressEvent) {
+    this.progressListeners.forEach((fn) => {
+      fn(event);
+    });
   }
 
   // ── connection lifecycle ────────────────────────────────────────────
@@ -204,6 +246,12 @@ export class LSPConnection {
         `Gave up after ${MAX_RESTARTS} crashes (${reason}). Restart manually from the LSP Inspector.`,
       );
       console.error(`[lsp] (${this.lang}) disabled after ${MAX_RESTARTS} crashes: ${reason}`);
+      reportFrontend(
+        "error",
+        "lsp",
+        `LSP disabled after ${MAX_RESTARTS} crashes`,
+        `${this.lang} @ ${this.root}: ${reason}`,
+      );
       return;
     }
 
@@ -217,6 +265,12 @@ export class LSPConnection {
       "crashed",
       "warn",
       `${reason} - reconnecting in ${backoffMs}ms (attempt ${this.restartCount}/${MAX_RESTARTS})`,
+    );
+    reportFrontend(
+      "warn",
+      "lsp",
+      `LSP crash, reconnecting (attempt ${this.restartCount}/${MAX_RESTARTS})`,
+      `${this.lang} @ ${this.root}: ${reason}`,
     );
     console.warn(
       `[lsp] (${this.lang}) crashed: ${reason} - reconnecting in ${backoffMs}ms (attempt ${this.restartCount}/${MAX_RESTARTS})`,
@@ -232,32 +286,14 @@ export class LSPConnection {
   private async initialize() {
     const rootUri = this.root ? toFileUri(this.root) : null;
     const profile = await GetLanguageProfile(this.lang).catch(() => null);
+    this.initializationOptions = (profile?.initializationOptions ?? {}) as Record<string, unknown>;
 
     const result = await this.request("initialize", {
       processId: null,
       rootUri,
       workspaceFolders: rootUri ? [{ uri: rootUri, name: this.root.split(/[\\/]/).pop() }] : null,
-      initializationOptions: profile?.initializationOptions ?? {},
-      capabilities: {
-        textDocument: {
-          hover: { contentFormat: ["markdown", "plaintext"] },
-          completion: {
-            completionItem: {
-              snippetSupport: false,
-              documentationFormat: ["markdown", "plaintext"],
-            },
-          },
-          definition: {},
-          references: {},
-          synchronization: { didSave: true },
-          publishDiagnostics: {},
-        },
-        workspace: {
-          didChangeConfiguration: {},
-          workspaceFolders: true,
-          configuration: true,
-        },
-      },
+      initializationOptions: this.initializationOptions,
+      capabilities: clientCapabilities(),
     });
 
     const capabilities = (result as { capabilities?: RawServerCapabilities } | null)?.capabilities;
@@ -270,7 +306,15 @@ export class LSPConnection {
     }
 
     this._capabilities = new ServerCapabilities(capabilities);
+    this.legendMapping = buildLegendMapping(this._capabilities.semanticTokensLegend);
     this.notify("initialized", {});
+
+    // Some servers (JDTLS in particular) expect an explicit settings push
+    // after `initialized`; the initialize result's settings are also returned
+    // through workspace/configuration below.
+    if (this.lang === "java" || this.lang === "kotlin") {
+      this.notify("workspace/didChangeConfiguration", { settings: this.initializationOptions });
+    }
   }
 
   // ── request / notification plumbing ─────────────────────────────────
@@ -385,9 +429,7 @@ export class LSPConnection {
         this.pending.delete(msg.id);
         if (msg.error) {
           const message = `${msg.error.code}: ${msg.error.message}`;
-          console.warn(
-            `[lsp] (${this.lang}) request #${msg.id} failed from server: ${message}`,
-          );
+          console.warn(`[lsp] (${this.lang}) request #${msg.id} failed from server: ${message}`);
           entry.complete("error", null, message);
         } else {
           entry.complete("resolved", msg.result ?? null);
@@ -398,10 +440,7 @@ export class LSPConnection {
         // during hover/completion churn, so keep those at debug level; anything
         // else remains a warning because it may indicate a protocol mismatch.
         const log = msg.error?.code === -32800 ? console.debug : console.warn;
-        log(
-          `[lsp] (${this.lang}) received response for unknown/stale request #${msg.id}`,
-          msg,
-        );
+        log(`[lsp] (${this.lang}) received response for unknown/stale request #${msg.id}`, msg);
       }
       return;
     }
@@ -409,21 +448,91 @@ export class LSPConnection {
     if (!msg.method) return;
     lspLogger.notification(this.connectionId, this.lang, "incoming", msg.method, msg.params);
 
-    if (msg.method === "textDocument/publishDiagnostics") {
-      const params = msg.params as PublishDiagnosticsParams;
-      const markers = params.diagnostics.map(toMarker);
-      this.diagnosticsListeners.forEach((fn) => {
-        fn(params.uri, markers);
-      });
+    switch (msg.method) {
+      case "textDocument/publishDiagnostics": {
+        const params = msg.params as PublishDiagnosticsParams;
+        const markers = params.diagnostics.map(toMarker);
+        this.diagnosticsListeners.forEach((fn) => {
+          fn(params.uri, markers);
+        });
+        break;
+      }
+      case "window/showMessage": {
+        const params = msg.params as { type?: number; message?: string };
+        if (params?.message) {
+          this.emitProgress({ kind: "message", message: params.message });
+          console.log(`[lsp] (${this.lang}) message: ${params.message}`);
+        }
+        break;
+      }
+      case "window/logMessage": {
+        const params = msg.params as { type?: number; message?: string };
+        if (params?.message) {
+          console.log(`[lsp] (${this.lang}) log: ${params.message}`);
+        }
+        break;
+      }
+      case "$/progress": {
+        const params = msg.params as {
+          token?: string | number;
+          value?: { kind?: string; title?: string; message?: string; percentage?: number };
+        };
+        const value = params?.value;
+        if (value?.kind === "begin") {
+          this.emitProgress({ kind: "begin", title: value.title, message: value.message, percentage: value.percentage });
+        } else if (value?.kind === "report") {
+          this.emitProgress({ kind: "report", message: value.message, percentage: value.percentage });
+        } else if (value?.kind === "end") {
+          this.emitProgress({ kind: "end", message: value.message });
+        }
+        break;
+      }
+      default:
+        break;
     }
   }
 
   private handleServerRequest(msg: JSONRPCMessage) {
     let result: JSONValue = null;
 
-    if (msg.method === "workspace/configuration") {
-      const params = msg.params as { items?: unknown[] };
-      result = (params?.items ?? []).map(() => ({}));
+    switch (msg.method) {
+      case "workspace/configuration": {
+        const params = msg.params as { items?: Array<{ section?: string }> };
+        result = (params?.items ?? []).map((item) => this.configurationForSection(item?.section));
+        break;
+      }
+      case "workspace/workspaceFolders": {
+        result = this.root
+          ? [{ uri: toFileUri(this.root), name: this.root.split(/[\\/]/).pop() }]
+          : null;
+        break;
+      }
+      case "workspace/applyEdit": {
+        const params = msg.params as { edit?: WorkspaceEdit };
+        result = this.applyWorkspaceEdit(params?.edit).then((applied) => ({
+          applied,
+        }));
+        break;
+      }
+      case "window/workDoneProgress/create":
+      case "client/registerCapability":
+      case "client/unregisterCapability":
+        result = null;
+        break;
+      case "window/showMessageRequest":
+        result = null;
+        break;
+      case "window/showDocument":
+        result = { success: false };
+        break;
+      case "workspace/codeLens/refresh":
+      case "workspace/inlayHint/refresh":
+      case "workspace/inlineValue/refresh":
+      case "workspace/semanticTokens/refresh":
+        result = null;
+        break;
+      default:
+        break;
     }
 
     lspLogger.notification(
@@ -433,7 +542,92 @@ export class LSPConnection {
       msg.method ?? "(request)",
       msg.params,
     );
-    this.sendRaw({ jsonrpc: "2.0", id: msg.id, result } as JSONRPCMessage);
+    Promise.resolve(result)
+      .then((resolved) => {
+        this.sendRaw({ jsonrpc: "2.0", id: msg.id, result: resolved } as JSONRPCMessage);
+      })
+      .catch((err) => {
+        this.sendRaw({
+          jsonrpc: "2.0",
+          id: msg.id,
+          error: { code: -32603, message: String(err) },
+        } as JSONRPCMessage);
+      });
+  }
+
+  /** Resolves a `workspace/configuration` item from the server-specific
+   * initializationOptions. JDTLS asks for the "java" section; we return the
+   * settings object the backend supplied so there is a single source of
+   * truth for Java settings. */
+  private configurationForSection(section: string | undefined): unknown {
+    if (!section) return {};
+    const parts = section.split(".");
+    let value: unknown = this.initializationOptions;
+    for (const part of parts) {
+      if (value && typeof value === "object" && part in (value as Record<string, unknown>)) {
+        value = (value as Record<string, unknown>)[part];
+      } else if (parts[0] && value && typeof value === "object") {
+        // JDTLS commonly asks for "java"; initializationOptions is
+        // { settings: { java: {...} } }.
+        const settings = (this.initializationOptions as { settings?: Record<string, unknown> }).settings;
+        if (settings && parts[0] in settings) {
+          let inner: unknown = settings;
+          for (const p of parts) {
+            if (inner && typeof inner === "object" && p in (inner as Record<string, unknown>)) {
+              inner = (inner as Record<string, unknown>)[p];
+            } else {
+              return {};
+            }
+          }
+          return inner;
+        }
+        return {};
+      } else {
+        return {};
+      }
+    }
+    return value ?? {};
+  }
+
+  /** Applies a server-initiated WorkspaceEdit to open Monaco models. Edits
+   * for files that are not open are skipped (reported, not silently lost):
+   * they will be reflected the next time the file is opened from disk. */
+  private async applyWorkspaceEdit(edit: WorkspaceEdit | undefined): Promise<boolean> {
+    if (!edit) return false;
+    const byUri = new Map<string, TextEdit[]>();
+
+    if (edit.changes) {
+      for (const [uri, edits] of Object.entries(edit.changes)) {
+        byUri.set(uri, [...(byUri.get(uri) ?? []), ...edits]);
+      }
+    }
+    for (const change of edit.documentChanges ?? []) {
+      const textDocumentChange = change as {
+        textDocument?: { uri?: string; version?: number | null };
+        edits?: TextEdit[];
+      };
+      if (textDocumentChange.textDocument?.uri && Array.isArray(textDocumentChange.edits)) {
+        const uri = textDocumentChange.textDocument.uri;
+        byUri.set(uri, [...(byUri.get(uri) ?? []), ...textDocumentChange.edits]);
+      }
+    }
+
+    let appliedAny = false;
+    for (const [uri, edits] of byUri) {
+      const model = monaco.editor.getModel(monaco.Uri.parse(uri));
+      if (!model) {
+        console.warn(`[lsp] (${this.lang}) skipping edits for unopened document ${uri}`);
+        continue;
+      }
+      const operations = edits.map((edit) => ({
+        range: toMonacoRange(edit.range),
+        text: edit.newText,
+        forceMoveMarkers: true,
+      }));
+      model.pushEditOperations([], operations, () => null);
+      appliedAny = true;
+    }
+    return appliedAny;
   }
 
   // ── document lifecycle ──────────────────────────────────────────────
@@ -461,6 +655,11 @@ export class LSPConnection {
     });
   }
 
+  saveDocument(uri: string) {
+    if (!this.openDocs.has(uri)) return;
+    this.notify("textDocument/didSave", { textDocument: { uri } });
+  }
+
   closeDocument(uri: string) {
     if (!this.openDocs.has(uri)) return;
     this.openDocs.delete(uri);
@@ -482,19 +681,36 @@ export class LSPConnection {
     );
   }
 
-  completionRequest(uri: string, position: monaco.Position) {
+  completionRequest(uri: string, position: monaco.Position, trigger?: string) {
     return this.requestCancellable(
       "textDocument/completion",
-      { textDocument: { uri }, position: toLspPosition(position) },
+      {
+        textDocument: { uri },
+        position: toLspPosition(position),
+        context: trigger ? { triggerKind: 2, triggerCharacter: trigger } : { triggerKind: 1 },
+      },
       { supersedeKey: `completion:${uri}` },
     );
   }
 
+  completionResolveRequest(item: CompletionItem) {
+    return this.requestCancellable("completionItem/resolve", item as JSONValue);
+  }
+
   definitionRequest(uri: string, position: monaco.Position) {
-    return this.requestCancellable("textDocument/definition", {
-      textDocument: { uri },
-      position: toLspPosition(position),
-    });
+    return this.requestPosition("textDocument/definition", uri, position);
+  }
+
+  declarationRequest(uri: string, position: monaco.Position) {
+    return this.requestPosition("textDocument/declaration", uri, position);
+  }
+
+  typeDefinitionRequest(uri: string, position: monaco.Position) {
+    return this.requestPosition("textDocument/typeDefinition", uri, position);
+  }
+
+  implementationRequest(uri: string, position: monaco.Position) {
+    return this.requestPosition("textDocument/implementation", uri, position);
   }
 
   referencesRequest(uri: string, position: monaco.Position) {
@@ -504,8 +720,249 @@ export class LSPConnection {
       context: { includeDeclaration: true },
     });
   }
+
+  documentHighlightRequest(uri: string, position: monaco.Position) {
+    return this.requestPosition("textDocument/documentHighlight", uri, position);
+  }
+
+  signatureHelpRequest(uri: string, position: monaco.Position) {
+    return this.requestPosition("textDocument/signatureHelp", uri, position);
+  }
+
+  documentSymbolRequest(uri: string) {
+    return this.requestCancellable("textDocument/documentSymbol", {
+      textDocument: { uri },
+    });
+  }
+
+  workspaceSymbolRequest(query: string) {
+    return this.requestCancellable("workspace/symbol", { query });
+  }
+
+  codeActionRequest(
+    uri: string,
+    range: monaco.IRange,
+    diagnostics: LSPDiagnostic[],
+  ) {
+    return this.requestCancellable("textDocument/codeAction", {
+      textDocument: { uri },
+      range: toLspRange(range),
+      context: { diagnostics, only: undefined },
+    });
+  }
+
+  resolveCodeAction(action: CodeAction) {
+    return this.requestCancellable("codeAction/resolve", action as JSONValue);
+  }
+
+  formattingRequest(uri: string, options: monaco.languages.FormattingOptions) {
+    return this.requestCancellable("textDocument/formatting", {
+      textDocument: { uri },
+      options: { tabSize: options.tabSize, insertSpaces: options.insertSpaces },
+    });
+  }
+
+  rangeFormattingRequest(
+    uri: string,
+    range: monaco.IRange,
+    options: monaco.languages.FormattingOptions,
+  ) {
+    return this.requestCancellable("textDocument/rangeFormatting", {
+      textDocument: { uri },
+      range: toLspRange(range),
+      options: { tabSize: options.tabSize, insertSpaces: options.insertSpaces },
+    });
+  }
+
+  prepareRenameRequest(uri: string, position: monaco.Position) {
+    return this.requestPosition("textDocument/prepareRename", uri, position);
+  }
+
+  renameRequest(uri: string, position: monaco.Position, newName: string) {
+    return this.requestCancellable("textDocument/rename", {
+      textDocument: { uri },
+      position: toLspPosition(position),
+      newName,
+    });
+  }
+
+  foldingRangeRequest(uri: string) {
+    return this.requestCancellable("textDocument/foldingRange", {
+      textDocument: { uri },
+    });
+  }
+
+  semanticTokensRequest(uri: string) {
+    return this.requestCancellable("textDocument/semanticTokens/full", {
+      textDocument: { uri },
+    });
+  }
+
+  inlayHintsRequest(uri: string, range: monaco.Range) {
+    return this.requestCancellable("textDocument/inlayHint", {
+      textDocument: { uri },
+      range: toLspRange(range),
+    });
+  }
+
+  executeCommandRequest(command: string, args?: unknown[]) {
+    return this.requestCancellable("workspace/executeCommand", { command, arguments: args });
+  }
+
+  private requestPosition(method: string, uri: string, position: monaco.Position) {
+    return this.requestCancellable(method, {
+      textDocument: { uri },
+      position: toLspPosition(position),
+    });
+  }
 }
 
 function toLspPosition(position: monaco.Position) {
   return { line: position.lineNumber - 1, character: position.column - 1 };
 }
+
+export function toMonacoRange(r: LSPRange): monaco.IRange {
+  return {
+    startLineNumber: r.start.line + 1,
+    startColumn: r.start.character + 1,
+    endLineNumber: r.end.line + 1,
+    endColumn: r.end.character + 1,
+  };
+}
+
+function toLspRange(r: monaco.IRange): LSPRange {
+  return {
+    start: { line: r.startLineNumber - 1, character: r.startColumn - 1 },
+    end: { line: r.endLineNumber - 1, character: r.endColumn - 1 },
+  };
+}
+
+/** Client capabilities advertised during initialize. These are the LSP
+ * features MervCode's providers actually implement - do not advertise a
+ * feature here before there is UI for it. */
+function clientCapabilities() {
+  const symbolKinds = [
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
+  ];
+  return {
+    workspace: {
+      workspaceFolders: true,
+      configuration: true,
+      didChangeConfiguration: { dynamicRegistration: false },
+      didChangeWatchedFiles: { dynamicRegistration: false },
+      applyEdit: true,
+      workspaceEdit: {
+        documentChanges: true,
+        resourceOperations: ["create", "rename", "delete"],
+        failureHandling: "abort",
+      },
+      symbol: { symbolKind: { valueSet: symbolKinds } },
+      executeCommand: { dynamicRegistration: false },
+      semanticTokens: { refreshSupport: false },
+      inlayHint: { refreshSupport: false },
+    },
+    textDocument: {
+      synchronization: {
+        dynamicRegistration: false,
+        willSave: false,
+        didSave: true,
+        willSaveWaitUntil: false,
+      },
+      hover: { contentFormat: ["markdown", "plaintext"] },
+      completion: {
+        contextSupport: true,
+        completionItem: {
+          snippetSupport: true,
+          commitCharactersSupport: true,
+          documentationFormat: ["markdown", "plaintext"],
+          deprecatedSupport: true,
+          preselectSupport: true,
+          insertReplaceSupport: false,
+          resolveSupport: {
+            properties: ["documentation", "detail", "additionalTextEdits"],
+          },
+          labelDetailsSupport: false,
+        },
+        completionItemKind: {
+          valueSet: Array.from({ length: 25 }, (_, i) => i + 1),
+        },
+      },
+      signatureHelp: {
+        contextSupport: true,
+        signatureInformation: {
+          documentationFormat: ["markdown", "plaintext"],
+          parameterInformation: { labelOffsetSupport: true },
+          activeParameterSupport: true,
+        },
+      },
+      declaration: { linkSupport: true },
+      definition: { linkSupport: true },
+      typeDefinition: { linkSupport: true },
+      implementation: { linkSupport: true },
+      references: {},
+      documentHighlight: { dynamicRegistration: false },
+      documentSymbol: {
+        dynamicRegistration: false,
+        hierarchicalDocumentSymbolSupport: true,
+        symbolKind: { valueSet: symbolKinds },
+        labelSupport: true,
+      },
+      codeAction: {
+        dynamicRegistration: false,
+        codeActionLiteralSupport: {
+          codeActionKind: {
+            valueSet: [
+              "",
+              "quickfix",
+              "refactor",
+              "refactor.extract",
+              "refactor.inline",
+              "refactor.rewrite",
+              "source",
+              "source.organizeImports",
+              "source.fixAll",
+            ],
+          },
+        },
+        dataSupport: true,
+        resolveSupport: { properties: ["edit"] },
+        isPreferredSupport: true,
+        disabledSupport: true,
+        honorsChangeAnnotations: false,
+      },
+      formatting: { dynamicRegistration: false },
+      rangeFormatting: { dynamicRegistration: false },
+      rename: {
+        dynamicRegistration: false,
+        prepareSupport: true,
+        honorsChangeAnnotations: false,
+      },
+      foldingRange: { dynamicRegistration: false, lineFoldingOnly: true },
+      publishDiagnostics: {
+        relatedInformation: true,
+        versionSupport: true,
+        tagSupport: { valueSet: [1, 2] },
+      },
+      semanticTokens: {
+        dynamicRegistration: false,
+        requests: { range: false, full: { delta: false } },
+        tokenTypes: [...CANONICAL_TOKEN_TYPES],
+        tokenModifiers: [...CANONICAL_TOKEN_MODIFIERS],
+        formats: ["relative"],
+        overlappingTokenSupport: false,
+        multilineTokenSupport: false,
+      },
+      inlayHint: { dynamicRegistration: false },
+    },
+    window: {
+      workDoneProgress: true,
+      showMessage: { messageActionItem: { additionalPropertiesSupport: false } },
+      showDocument: { support: false },
+    },
+    general: {
+      positionEncodings: ["utf-16"],
+    },
+  };
+}
+
+export type { CodeAction, DocumentSymbol, LSPLocation, SemanticTokens };

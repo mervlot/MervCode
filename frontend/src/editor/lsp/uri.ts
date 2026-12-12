@@ -5,8 +5,8 @@ export function toFileUri(path: string): string {
     // use charAt to avoid possible undefined when indexing an empty string
     p = p.charAt(0).toLowerCase() + p.slice(1);
   }
-  if (!p.startsWith("/")) p = "/" + p;
-  return "file://" + p;
+  if (!p.startsWith("/")) p = `/${p}`;
+  return `file://${p}`;
 }
 
 /** Best-effort inverse of toFileUri, for display purposes only. */

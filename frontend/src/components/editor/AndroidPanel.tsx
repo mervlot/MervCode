@@ -1,140 +1,115 @@
 import { useCallback, useEffect, useState } from "react";
-import { AdbDevices } from "../../../wailsjs/go/main/App";
-
-interface Device {
-  serial: string;
-  state: string;
-  model: string;
-  manufacturer: string;
-  brand: string;
-  product: string;
-  device: string;
-  android: string;
-  sdk: string;
-  transportId: string;
-}
+import { AdbDevices, AndroidEnvironment } from "../../../wailsjs/go/main/App";
+import type { main } from "../../../wailsjs/go/models";
+import { EventsOn } from "../../../wailsjs/runtime/runtime";
+import AppsSection from "./android/AppsSection";
+import BuildSection from "./android/BuildSection";
+import DevicesSection from "./android/DevicesSection";
+import FilesSection from "./android/FilesSection";
+import MirrorSection from "./android/MirrorSection";
+import { errorText, sectionHeaderClass, sectionLabelClass } from "./android/shared";
+import ToolsSection from "./android/ToolsSection";
 
 interface AndroidPanelProps {
   onBack: () => void;
+  rootPath: string | null;
 }
 
-export default function AndroidPanel({ onBack }: AndroidPanelProps) {
-  const [devices, setDevices] = useState<Device[]>([]);
+export default function AndroidPanel({ onBack, rootPath }: AndroidPanelProps) {
+  const [devices, setDevices] = useState<main.AdbDevice[]>([]);
+  const [selectedSerial, setSelectedSerial] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [environment, setEnvironment] = useState<main.AndroidEnvironment | null>(null);
+
+  const applyDevices = useCallback((next: main.AdbDevice[]) => {
+    setDevices(next);
+    setSelectedSerial((current) => {
+      if (current && next.some((d) => d.serial === current)) return current;
+      const authorized = next.find((d) => d.state === "device");
+      return authorized?.serial ?? next[0]?.serial ?? null;
+    });
+  }, []);
 
   const loadDevices = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await AdbDevices();
-      setDevices(res);
-    } catch (error) {
-      setDevices([]);
-      setError(error instanceof Error ? error.message : String(error));
+      applyDevices(await AdbDevices());
+    } catch (err) {
+      applyDevices([]);
+      setError(errorText(err));
     } finally {
       setLoading(false);
+    }
+  }, [applyDevices]);
+
+  const loadEnvironment = useCallback(async () => {
+    try {
+      setEnvironment(await AndroidEnvironment());
+    } catch {
+      // detection failures are shown by ToolsSection guidance
     }
   }, []);
 
   useEffect(() => {
     void loadDevices();
-  }, [loadDevices]);
+    void loadEnvironment();
+
+    const off = EventsOn("android:devicesChanged", (event: { devices?: main.AdbDevice[] } = {}) => {
+      if (Array.isArray(event.devices)) {
+        applyDevices(event.devices);
+        setLoading(false);
+      } else {
+        void loadDevices();
+      }
+    });
+    return () => off();
+  }, [applyDevices, loadDevices, loadEnvironment]);
+
+  const selected = devices.find((d) => d.serial === selectedSerial);
+  const authorizedSerial = selected?.state === "device" ? selected.serial : null;
 
   return (
-    <div className='h-full bg-panel flex flex-col'>
-      <div className='flex items-center justify-between px-3 py-2 border-b border-subtle'>
-        <span className='text-[11px] uppercase tracking-wider text-tertiary'>
-          Android
-        </span>
-
-        <div className='flex gap-1'>
+    <div className="h-full bg-panel flex flex-col">
+      <div className={sectionHeaderClass}>
+        <span className={sectionLabelClass}>Android</span>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              void loadDevices();
+              void loadEnvironment();
+            }}
+            className="text-xs px-2 py-1 rounded hover:bg-hover"
+          >
+            Refresh
+          </button>
           <button
             type="button"
             onClick={onBack}
-            className='text-xs px-2 py-1 rounded hover:bg-hover'
+            className="text-xs px-2 py-1 rounded hover:bg-hover"
           >
             Back
           </button>
         </div>
       </div>
 
-{/*ADB*/}
-      <div className='flex items-center justify-between px-3 py-2 border-b border-subtle'>
-        <span className='text-[11px] uppercase tracking-wider text-tertiary'>
-          ADB
-        </span>
-
-        <div className='flex gap-1'>
-          <button
-            type="button"
-            onClick={loadDevices}
-            className='text-xs px-2 py-1 rounded hover:bg-hover'
-          >
-            Refresh
-          </button>
-
-        </div>
+      <div className="flex-1 overflow-auto divide-y divide-(--border)">
+        <ToolsSection environment={environment} onEnvironment={setEnvironment} />
+        <DevicesSection
+          devices={devices}
+          selectedSerial={selectedSerial}
+          onSelect={setSelectedSerial}
+          onRefresh={loadDevices}
+          loading={loading}
+          error={error}
+        />
+        <MirrorSection serial={authorizedSerial} available={Boolean(environment?.scrcpyPath)} />
+        <AppsSection serial={authorizedSerial} />
+        <FilesSection serial={authorizedSerial} />
+        <BuildSection rootPath={rootPath} serial={authorizedSerial} />
       </div>
-      <div className='flex-1 overflow-auto'>
-        {loading ? (
-          <div className='p-4 text-sm text-tertiary'>Detecting devices...</div>
-        ) : error ? (
-          <div className='p-4 text-sm text-red-400' role="alert">
-            Unable to detect ADB devices: {error}
-          </div>
-        ) : devices.length === 0 ? (
-          <div className='p-4 text-sm text-tertiary'>
-            No ADB devices connected.
-          </div>
-        ) : (
-          devices.map((device) => (
-            <button
-              type="button"
-              key={device.serial}
-              className='w-full text-left px-4 py-3 border-b border-subtle hover:bg-hover transition'
-            >
-              <div className='flex items-center justify-between'>
-                <div>
-                  <p className='text-sm text-primary font-medium'>
-                    {device.model}
-                  </p>
-
-                  <p className='text-xs text-tertiary'>
-                    {device.manufacturer} • Android {device.android}
-                  </p>
-
-                  <p className='text-[11px] text-tertiary mt-1'>
-                    {device.serial}
-                  </p>
-                </div>
-
-                <span
-                  className={`text-xs ${
-                    device.state === "device"
-                      ? "text-green-400"
-                      : "text-red-400"
-                  }`}
-                >
-                  {device.state}
-                </span>
-              </div>
-            </button>
-          ))
-        )}
-      </div>
-{/*Build*/}
-        <div className='flex items-center justify-between px-3 py-2 border-b border-subtle'>
-        <span className='text-[11px] uppercase tracking-wider text-tertiary'>
-          Build
-        </span>
-
-        <div className='flex gap-1'>
-         
-
-        </div>
-      </div>
-
     </div>
   );
 }

@@ -21,16 +21,16 @@ func TestEnsureKPMJVMProjectModelGeneratesBridgeFiles(t *testing.T) {
 	mustWrite(t, filepath.Join(root, "src", "main", "kotlin", "com", "example", "App.kt"), "package com.example\nclass AppKt")
 	mustWrite(t, filepath.Join(root, "libs", "org.example", "demo", "1.0", "demo-1.0.jar"), "jar")
 
-	// if err := ensureKPMJVMProjectModel(root); err != nil {
-	// 	t.Fatal(err)
-	// }
+	if err := ensureKPMJVMProjectModel(root); err != nil {
+		t.Fatal(err)
+	}
 
-	// for _, name := range []string{"settings.gradle.kts", "build.gradle.kts", ".project", ".classpath"} {
-	// 	content := mustRead(t, filepath.Join(root, name))
-	// 	if !strings.Contains(content, generatedKPMHeader) {
-	// 		t.Fatalf("%s does not contain generated header", name)
-	// 	}
-	// }
+	for _, name := range []string{"settings.gradle.kts", "build.gradle.kts", ".project", ".classpath"} {
+		content := mustRead(t, filepath.Join(root, name))
+		if !strings.Contains(content, generatedKPMHeader) {
+			t.Fatalf("%s does not contain generated header", name)
+		}
+	}
 
 	classpath := mustRead(t, filepath.Join(root, ".classpath"))
 	for _, expected := range []string{

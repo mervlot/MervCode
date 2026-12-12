@@ -4,11 +4,15 @@ import "bootstrap-icons/font/bootstrap-icons.css";
 import App from "./App";
 import "./index.css";
 import { installBackendTracing } from "./lib/backendLog";
+import { installFrontendLogging } from "./lib/logging";
 
 // Wrap every Wails Go binding so ALL frontend -> backend traffic is logged
 // to the browser console (method, args, result, latency) - see
 // lib/backendLog.ts. Must run before any component calls the backend.
 installBackendTracing();
+
+// Forward uncaught errors / unhandled rejections to logs/frontend.log.
+installFrontendLogging();
 
 import editorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
 import cssWorker from "monaco-editor/esm/vs/language/css/css.worker?worker";

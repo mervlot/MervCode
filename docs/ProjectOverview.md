@@ -1,6 +1,6 @@
 # MervCode Project Overview
 
-MervCode is a native desktop IDE built with Wails v2. The backend is Go and owns native capabilities such as filesystem access, Git commands, file watching, ConPTY terminals, toolchain execution, and LSP process management. The frontend is React/TypeScript and owns the IDE shell, Monaco editor, tabs, settings, LSP client, lint runner, and terminal UI.
+MervCode is a native desktop IDE built with Wails v2. The backend is Go and owns native capabilities such as filesystem access, Git commands, file watching, cross-platform terminal sessions, toolchain execution, and LSP process management. The frontend is React/TypeScript and owns the IDE shell, Monaco editor, tabs, settings, LSP client, lint runner, and terminal UI.
 
 ## Goals
 
@@ -35,7 +35,7 @@ flowchart TD
 
     Wails --> FileOps[func.go file/search/git/watchers]
     Wails --> Toolchain[toolchain.go]
-    Wails --> TerminalBackend[terminal.go ConPTY]
+    Wails --> TerminalBackend[terminal.go (go-pty)]
     Wails --> Workspace[workspace.go root resolver]
 ```
 
@@ -49,7 +49,7 @@ flowchart TD
 | `toolchain.go` | Central registry for languages, LSPs, formatters, linters, markers, installers. |
 | `toolchain_manager.go` | Tool availability checks and install helpers. |
 | `lsp_bridge.go` | Local WebSocket server that bridges JSON-RPC frames to stdio LSP servers. |
-| `terminal.go` | Integrated terminal sessions using Windows ConPTY. |
+| `terminal.go` | Integrated terminal sessions using go-pty (cross-platform). |
 | `typescript_lsp.go` | TypeScript `tsserver.js` fallback path for JS/JSX projects without local TypeScript. |
 | `jdtls.go` | Bundled Java/JDTLS resolution and launch helpers. |
 | `kotlin.go` | Bundled JetBrains Kotlin LSP resolution and launch helpers. |
@@ -145,11 +145,11 @@ Editor settings and terminal settings are kept isolated.
 
 ## Terminal model
 
-The backend uses ConPTY (`terminal.go`). The frontend uses xterm (`TerminalPanel.tsx`). Terminal sessions are keyed by tab id.
+The backend uses go-pty (`terminal.go`), which wraps the pseudo-console API on Windows and creack/pty on Unix. The frontend uses xterm (`TerminalPanel.tsx`). Terminal sessions are keyed by tab id.
 
 Exit flow:
 
-1. Backend waits for the ConPTY process with `Wait`.
+1. Backend waits for the shell process with `Wait`.
 2. Backend emits `terminal:exit:<id>` with `{ exitCode, ok, error? }`.
 3. Frontend marks the tab as exited and stops sending input to it.
 4. Backend treats input after exit as a no-op to avoid noisy race errors.

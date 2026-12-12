@@ -1,23 +1,36 @@
-const tabs = [
+import type { NavigationIconId } from "../components/icons";
+
+export interface SideBarTab {
+  id: string;
+  icon: NavigationIconId;
+  label: string;
+}
+
+const tabs: SideBarTab[] = [
   {
     id: "explorer",
-    iconClass: "bi bi-files",
+    icon: "explorer",
     label: "Explorer",
   },
   {
     id: "search",
-    iconClass: "bi bi-search",
+    icon: "search",
     label: "Search",
   },
   {
     id: "source-control",
-    iconClass: "bi bi-git",
+    icon: "source-control",
     label: "Source Control",
   },
   {
     id: "android",
-    iconClass: "bi bi-android",
-    label: "Source Control",
+    icon: "android",
+    label: "Android",
+  },
+  {
+    id: "jvm",
+    icon: "jvm",
+    label: "Java & Kotlin",
   },
 ];
 export default tabs;

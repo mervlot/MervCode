@@ -86,7 +86,9 @@ class LspLogger {
   }
 
   private notify() {
-    this.listeners.forEach((fn) => fn());
+    this.listeners.forEach((fn) => {
+      fn();
+    });
   }
 
   subscribe(fn: Listener): () => void {

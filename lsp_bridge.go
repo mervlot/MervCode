@@ -21,6 +21,8 @@ import (
 	"sync"
 	"time"
 
+	"merv-code/internal/logging"
+
 	"github.com/gorilla/websocket"
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
@@ -55,6 +57,8 @@ type lspBridge struct {
 	running  map[string]*LSPServerInfo // token -> live/recent server, for the Dev Tools inspector
 	ctx      context.Context
 }
+
+var lspLog = logging.For("lsp")
 
 var bridge = &lspBridge{
 	sessions: make(map[string]*lspSession),
@@ -143,11 +147,14 @@ func (a *App) startLSPBridge() error {
 	bridge.ctx = a.ctx
 
 	go func() {
+		defer logging.Recover("lsp-bridge-server")
 		if err := bridge.server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			lspLog.Errorf("bridge server error: %v", err)
 			log.Printf("[LSP bridge] server error: %v", err)
 		}
 	}()
 
+	lspLog.Infof("bridge listening on %s", listener.Addr())
 	log.Printf("[LSP bridge] listening on %s", listener.Addr())
 	return nil
 }
@@ -157,6 +164,7 @@ func (a *App) StopLSPBridge() {
 	bridge.mu.Lock()
 	for _, info := range bridge.running {
 		if info.Status == "running" {
+			lspLog.Infof("stopping %s server during bridge shutdown (root=%s pid=%d)", info.Lang, info.Root, info.Pid)
 			log.Printf("[LSP bridge] stopping %s server during bridge shutdown (root=%s pid=%d)", info.Lang, info.Root, info.Pid)
 			info.cancel()
 		}
@@ -254,12 +262,12 @@ func (a *App) handleLSPWebSocket(w http.ResponseWriter, r *http.Request) {
 	// before the server imports it. ensureKPMJVMProjectModel is a no-op for
 	// non-KPM roots and never overwrites user-owned Maven/Gradle/Eclipse
 	// files, so it is safe to call unconditionally here for the JVM langs.
-	// switch sess.lang {
-	// case "java", "kotlin":
-	// 	if err := ensureKPMJVMProjectModel(sess.root); err != nil {
-	// 		log.Printf("[LSP bridge] KPM project model generation for %s at %s failed (continuing): %v", sess.lang, sess.root, err)
-	// 	}
-	// }
+	switch sess.lang {
+	case "java", "kotlin":
+		if err := ensureKPMJVMProjectModel(sess.root); err != nil {
+			log.Printf("[LSP bridge] KPM project model generation for %s at %s failed (continuing): %v", sess.lang, sess.root, err)
+		}
+	}
 
 	var resolvedCmd string
 	var resolvedArgs []string
@@ -268,6 +276,7 @@ func (a *App) handleLSPWebSocket(w http.ResponseWriter, r *http.Request) {
 	if tc.LSP.Resolve != nil {
 		cmd, args, env, err := tc.LSP.Resolve(bridge.ctx, sess.root)
 		if err != nil {
+			lspLog.Errorf("resolve %s: %v", sess.lang, err)
 			http.Error(w, err.Error(), http.StatusFailedDependency)
 			log.Printf("[LSP bridge] resolve %s: %v", sess.lang, err)
 			return
@@ -276,6 +285,7 @@ func (a *App) handleLSPWebSocket(w http.ResponseWriter, r *http.Request) {
 	} else {
 		cmd, err := findToolBinary(tc.LSP.Command)
 		if err != nil {
+			lspLog.Errorf("LSP binary for %s unavailable: %v", sess.lang, err)
 			http.Error(w, err.Error(), http.StatusFailedDependency)
 			log.Printf("[LSP bridge] %s: %v", sess.lang, err)
 			return
@@ -285,6 +295,7 @@ func (a *App) handleLSPWebSocket(w http.ResponseWriter, r *http.Request) {
 
 	conn, err := wsUpgrader.Upgrade(w, r, nil)
 	if err != nil {
+		lspLog.Errorf("WebSocket upgrade failed: %v", err)
 		log.Printf("[LSP bridge] upgrade failed: %v", err)
 		return
 	}
@@ -300,7 +311,7 @@ func (a *App) handleLSPWebSocket(w http.ResponseWriter, r *http.Request) {
 		cmd.Dir = sess.root
 	}
 	if len(resolvedEnv) > 0 {
-		cmd.Env = append(os.Environ(), resolvedEnv...)
+		cmd.Env = mergeEnv(os.Environ(), resolvedEnv)
 	}
 
 	stdin, err := cmd.StdinPipe()
@@ -320,9 +331,11 @@ func (a *App) handleLSPWebSocket(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := cmd.Start(); err != nil {
+		lspLog.Errorf("start %s failed: %v", tc.LSP.Command, err)
 		log.Printf("[LSP bridge] start %s: %v", tc.LSP.Command, err)
 		return
 	}
+	lspLog.Infof("%s started (root=%s pid=%d)", sess.lang, sess.root, cmd.Process.Pid)
 	log.Printf("[LSP bridge] %s started (root=%s)", sess.lang, sess.root)
 
 	info := &LSPServerInfo{
@@ -344,16 +357,26 @@ func (a *App) handleLSPWebSocket(w http.ResponseWriter, r *http.Request) {
 	go drainLSPStderr(bridge.ctx, token, sess.lang, stderr)
 
 	transportErrs := make(chan error, 2)
-	go func() { transportErrs <- wsToStdio(conn, stdin) }()
-	go func() { transportErrs <- stdioToWS(stdout, conn) }()
+	go func() {
+		defer logging.Recover("lsp-ws-to-stdio")
+		transportErrs <- wsToStdio(conn, stdin)
+	}()
+	go func() {
+		defer logging.Recover("lsp-stdio-to-ws")
+		transportErrs <- stdioToWS(stdout, conn)
+	}()
 
 	exited := make(chan error, 1)
-	go func() { exited <- cmd.Wait() }()
+	go func() {
+		defer logging.Recover("lsp-wait")
+		exited <- cmd.Wait()
+	}()
 
 	var exitErr error
 	select {
 	case err := <-transportErrs:
 		if err != nil && !isNormalWSClose(err) {
+			lspLog.Warnf("transport error (%s): %v", sess.lang, err)
 			log.Printf("[LSP bridge] transport error (%s): %v", sess.lang, err)
 		}
 		cancel()
@@ -362,6 +385,7 @@ func (a *App) handleLSPWebSocket(w http.ResponseWriter, r *http.Request) {
 	case err := <-exited:
 		exitErr = err
 		if err != nil && procCtx.Err() == nil {
+			lspLog.Errorf("%s exited unexpectedly: %v", sess.lang, err)
 			log.Printf("[LSP bridge] %s exited: %v", sess.lang, err)
 		}
 	}
@@ -382,6 +406,11 @@ func (a *App) handleLSPWebSocket(w http.ResponseWriter, r *http.Request) {
 	info.Status = status
 	emitLSPServerEvent(bridge.ctx, "lsp:serverStopped", info)
 
+	if status == "crashed" {
+		lspLog.Errorf("%s session crashed (root=%s): %v", sess.lang, sess.root, exitErr)
+	} else {
+		lspLog.Infof("%s session ended (root=%s, status=%s)", sess.lang, sess.root, status)
+	}
 	log.Printf("[LSP bridge] %s session ended (root=%s, status=%s)", sess.lang, sess.root, status)
 }
 
@@ -391,6 +420,7 @@ func stopDuplicateLSPServersLocked(currentToken, lang, root string) {
 			continue
 		}
 		if info.Lang == lang && info.Root == root {
+			lspLog.Warnf("stopping previous %s server for root=%s before replacing it (old pid=%d)", lang, root, info.Pid)
 			log.Printf("[LSP bridge] stopping previous %s server for root=%s before replacing it (old pid=%d)", lang, root, info.Pid)
 			info.cancel()
 		}
@@ -458,6 +488,9 @@ func stdioToWS(src io.Reader, conn *websocket.Conn) error {
 // - initialization, hover/completion/definition, responses, diagnostics -
 // is logged in full.
 func logJSONRPC(direction string, msg []byte) {
+	if !logging.ProtocolEnabled() {
+		return
+	}
 	var parsed map[string]any
 	if err := json.Unmarshal(msg, &parsed); err != nil {
 		log.Printf("[LSP traffic] %s (unparseable, %d bytes): %q", direction, len(msg), truncateBytes(string(msg), 400))
@@ -596,6 +629,7 @@ func drainLSPStderr(ctx context.Context, id, lang string, r io.Reader) {
 		}
 	}
 	if err := scanner.Err(); err != nil {
+		lspLog.Warnf("%s stderr scan: %v", lang, err)
 		log.Printf("[LSP bridge] %s stderr scan: %v", lang, err)
 	}
 }

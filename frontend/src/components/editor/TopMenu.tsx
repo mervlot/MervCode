@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { AppIcon, uiIcons } from "../icons";
 
 interface TopMenuProps {
   onOpenSettingsTab: () => void;
@@ -151,21 +152,12 @@ export default function TopMenu({
       className="relative no-drag w-12 flex items-center justify-center shrink-0"
     >
       <button
+        type="button"
         onClick={() => setOpen((v) => !v)}
         className="w-9 h-9 flex items-center justify-center text-tertiary hover:text-primary hover:bg-hover transition-colors rounded"
         title="Menu"
       >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 16 16"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-        >
-          <path d="M3 4h10M3 8h10M3 12h10" />
-        </svg>
+        <AppIcon icon={uiIcons.menu} size={16} strokeWidth={1.5} />
       </button>
 
       {open && (
@@ -175,6 +167,7 @@ export default function TopMenu({
               {si > 0 && <div className="mx-2 my-1 h-px bg-white/8" />}
               {section.items.map((item) => (
                 <button
+                  type="button"
                   key={item.label}
                   onClick={item.run}
                   className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[12.5px] text-secondary hover:text-primary hover:bg-hover transition-colors"

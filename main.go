@@ -3,6 +3,9 @@ package main
 import (
 	"context"
 	"embed"
+	"log"
+
+	"merv-code/internal/logging"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -13,6 +16,17 @@ import (
 var assets embed.FS
 
 func main() {
+	// Centralized file logging: logs/ at the repo root in development, with a
+	// per-user fallback when the working directory is not writable.
+	if cfg, err := logging.Init(); err != nil {
+		log.Printf("[logging] file logging disabled: %v", err)
+	} else {
+		log.Printf("[logging] writing to %s (level=%s, max=%dMB, backups=%d)",
+			cfg.Dir, cfg.Level, cfg.MaxBytes>>20, cfg.Backups)
+	}
+	defer logging.Close()
+	defer logging.Recover("main")
+
 	// Create an instance of the app structure
 	app := NewApp()
 	// Create application with options
@@ -28,7 +42,7 @@ func main() {
 		DisableResize: false,
 		StartHidden:   false,
 
-		Frameless: true,
+		Frameless: false,
 
 		AssetServer: &assetserver.Options{
 			Assets: assets,
@@ -41,6 +55,8 @@ func main() {
 		OnShutdown: func(ctx context.Context) {
 			app.StopWatcher()
 			app.StopAllTerminals()
+			app.StopAndroidMonitor()
+			app.StopAllScrcpy()
 			app.StopLSPBridge()
 		},
 

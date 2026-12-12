@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { AppIcon, navigationIcons, uiIcons } from "../icons";
 import type { EditorSettings } from "../../types";
 import Toggle from "../ui/Toggle";
 import Slider from "../ui/Slider";
@@ -8,6 +9,7 @@ import {
   ALL_SETTING_FIELDS,
   type SettingField,
 } from "../../editor/settingsSchema";
+import { ListTerminalShells } from "../../../wailsjs/go/main/App";
 
 interface SettingsPanelProps {
   settings: EditorSettings;
@@ -32,10 +34,12 @@ function SettingControl({
   field,
   settings,
   onChange,
+  shellOptions,
 }: {
   field: SettingField;
   settings: EditorSettings;
   onChange: (patch: Partial<EditorSettings>) => void;
+  shellOptions?: { value: string; label: string }[] | null | undefined;
 }) {
   switch (field.type) {
     case "toggle":
@@ -60,16 +64,21 @@ function SettingControl({
           onChange={(v) => onChange(field.set(settings, v))}
         />
       );
-    case "select":
+    case "select": {
+      const options =
+        field.id === "defaultShell" && shellOptions && shellOptions.length > 0
+          ? shellOptions
+          : field.options;
       return (
         <Select
           label={field.label}
           desc={field.description}
           value={field.get(settings)}
-          options={field.options}
+          options={options}
           onChange={(v) => onChange(field.set(settings, v))}
         />
       );
+    }
     default:
       return null;
   }
@@ -80,11 +89,13 @@ function GroupCard({
   fields,
   settings,
   onChange,
+  shellOptions,
 }: {
   title: string;
   fields: SettingField[];
   settings: EditorSettings;
   onChange: (patch: Partial<EditorSettings>) => void;
+  shellOptions?: { value: string; label: string }[] | null | undefined;
 }) {
   return (
     <div className="mb-5">
@@ -98,6 +109,7 @@ function GroupCard({
             field={field}
             settings={settings}
             onChange={onChange}
+            shellOptions={shellOptions}
           />
         ))}
       </div>
@@ -137,6 +149,28 @@ export default function SettingsPanel({
     SETTINGS_SECTIONS[0]?.id ?? "editor",
   );
   const [searchQuery, setSearchQuery] = useState("");
+  const [shellOptions, setShellOptions] = useState<{ value: string; label: string }[] | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    ListTerminalShells()
+      .then((shells) => {
+        if (cancelled || !Array.isArray(shells)) return;
+        const opts: { value: string; label: string }[] = [];
+        for (const sh of shells as any[]) {
+          // Backend only returns available shells; show them all.
+          const value = String(sh.value ?? "");
+          let label = String(sh.label ?? value ?? "Shell");
+          if (Boolean(sh.isDefault) && value !== "") label += " (default)";
+          opts.push({ value, label });
+        }
+        if (opts.length > 0) setShellOptions(opts);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [settings.defaultShell]);
 
   const isSearching = searchQuery.trim().length > 0;
   const query = searchQuery.toLowerCase().trim();
@@ -186,7 +220,7 @@ export default function SettingsPanel({
       <div className="shrink-0 border-b border-subtle bg-panel px-5 py-3">
         <div className="mb-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <i className="bi bi-gear text-[14px] text-accent" />
+            <AppIcon icon={navigationIcons.settings} size={14} className="text-accent" />
             <h1 className="text-[13px] font-semibold text-primary">Settings</h1>
           </div>
           <button
@@ -199,7 +233,11 @@ export default function SettingsPanel({
           </button>
         </div>
         <div className="relative">
-          <i className="bi bi-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[12px] text-tertiary" />
+          <AppIcon
+            icon={navigationIcons.search}
+            size={12}
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-tertiary"
+          />
           <input
             type="text"
             value={searchQuery}
@@ -212,7 +250,7 @@ export default function SettingsPanel({
               onClick={() => setSearchQuery("")}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 text-tertiary hover:text-primary"
             >
-              <i className="bi bi-x-lg text-[11px]" />
+              <AppIcon icon={uiIcons.close} size={11} />
             </button>
           )}
         </div>
@@ -231,7 +269,7 @@ export default function SettingsPanel({
                   : "text-secondary hover:bg-(--bg-hover) hover:text-primary"
               }`}
             >
-              <i className={`bi ${section.icon} text-[13px]`} />
+              <AppIcon icon={uiIcons[section.icon]} size={13} />
               {section.label}
             </button>
           ))}
@@ -244,7 +282,7 @@ export default function SettingsPanel({
                 : "text-secondary hover:bg-(--bg-hover) hover:text-primary"
             }`}
           >
-            <i className="bi bi-keyboard text-[13px]" />
+            <AppIcon icon={uiIcons.keyboard} size={13} />
             Shortcuts
           </button>
         </nav>
@@ -266,6 +304,7 @@ export default function SettingsPanel({
                           field={field}
                           settings={settings}
                           onChange={onSettingsChange}
+                          shellOptions={shellOptions}
                         />
                       ))}
                     </div>
@@ -273,7 +312,7 @@ export default function SettingsPanel({
                 ))
               ) : (
                 <div className="flex flex-col items-center justify-center py-16 text-tertiary">
-                  <i className="bi bi-search mb-3 text-[28px] opacity-40" />
+                  <AppIcon icon={navigationIcons.search} size={28} className="mb-3 opacity-40" />
                   <p className="text-[13px]">
                     No results for &ldquo;{searchQuery}&rdquo;
                   </p>
@@ -295,6 +334,7 @@ export default function SettingsPanel({
                   fields={group.fields}
                   settings={settings}
                   onChange={onSettingsChange}
+                  shellOptions={shellOptions}
                 />
               ))
             )}

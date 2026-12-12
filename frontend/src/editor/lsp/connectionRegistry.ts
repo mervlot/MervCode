@@ -1,5 +1,5 @@
 import { ResolveProjectRoot } from "../../../wailsjs/go/main/App";
-import { LSPConnection, type ConnectionSnapshot } from "./connection";
+import { type ConnectionSnapshot, LSPConnection } from "./connection";
 
 // ============================================================================
 // One LSPConnection per (language, resolved project root) - shared by every

@@ -16,7 +16,7 @@ This document lists the tools used to develop, build, validate, and run MervCode
 | Tailwind CSS 4 | Styling | Via `@tailwindcss/vite`. |
 | Biome | Frontend lint/format checking | `npm --prefix frontend run lint`. |
 | Monaco Editor | Code editor | Direct dependency. |
-| xterm.js | Integrated terminal UI | Backend is ConPTY. |
+| xterm.js | Integrated terminal UI | Backend is go-pty (cross-platform). |
 
 ## Frontend dependencies
 
@@ -101,6 +101,23 @@ Language tools are declared in `toolchain.go`. MervCode checks availability with
 | TypeScript family | `node` | `typescript-language-server` + `typescript` | `prettier` | `eslint` |
 | Java | `java` / bundled JDTLS | bundled JDTLS | google-java-format | Checkstyle |
 | Kotlin | bundled Kotlin runtime/JBR | JetBrains Kotlin LSP | ktfmt | ktlint |
+
+### JVM runtimes and build tooling
+
+- Bundled language servers: `runtime/java/jdtls` and
+  `runtime/kotlin/kotlin-lsp-<platform>`. The Kotlin distribution ships its own
+  JBR; ktfmt/ktlint run on it.
+- Bundled formatters/linters: `runtime/java/google-java-format`,
+  `runtime/java/checkstyle`, `runtime/kotlin/ktfmt`, `runtime/kotlin/ktlint`.
+- JDK selection and persisted JVM config live in `jdk.go` and
+  `MervCode/jvm.json` (`JDKPath`, `GradlePath`, `KotlinLSPPath`,
+  `GradleUserHome`, `Offline`, `KPMPath`, `KPMOffline`).
+- Gradle actions live in `gradle.go`: project wrapper first, then configured,
+  then a MervCode-managed install under
+  `~/.local/share/MervCode/gradle/gradle-<version>`, then PATH. Managed installs
+  verify SHA-256.
+- KPM is a separate Go program in `KPM/`; MervCode invokes the binary and never
+  links it. See [`KPM/`](KPM/).
 
 ## Tool availability and install flow
 

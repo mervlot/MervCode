@@ -16,7 +16,7 @@ MervCode is a native desktop IDE built with **Wails v2**, a **Go backend**, a **
   - Java
   - Kotlin
 - External formatters and linters wired through backend toolchains.
-- Integrated xterm terminal powered by Windows ConPTY.
+- Integrated xterm terminal powered by go-pty (ConPTY on Windows, creack/pty on Unix).
 - Persistent workspace state, theme, and editor/terminal settings.
 - Developer LSP Inspector for protocol traffic, lifecycle, diagnostics, latency, and server logs.
 
@@ -30,7 +30,7 @@ MervCode is a native desktop IDE built with **Wails v2**, a **Go backend**, a **
 | Styling | Tailwind CSS 4, Bootstrap Icons, custom theme tokens |
 | Animation | `motion` / `motion/react` |
 | Editor | Monaco Editor |
-| Terminal | `@xterm/xterm`, ConPTY backend |
+| Terminal | `@xterm/xterm`, go-pty backend |
 | LSP transport | Frontend WebSocket -> Go bridge -> stdio language server |
 | Formatting/linting | Toolchain registry in `toolchain.go` |
 | Package manager | `pnpm` for Wails frontend hooks; npm scripts also work via `npm --prefix frontend ...` |
@@ -42,7 +42,7 @@ MervCode is a native desktop IDE built with **Wails v2**, a **Go backend**, a **
 .
 ├── main.go                         # Wails app entrypoint
 ├── func.go                         # Core file ops, search, git, watcher helpers
-├── terminal.go                     # Integrated terminal backend (ConPTY)
+├── terminal.go                     # Integrated terminal backend (go-pty)
 ├── lsp_bridge.go                   # WebSocket <-> stdio LSP bridge
 ├── toolchain.go                    # Language toolchain registry
 ├── toolchain_manager.go            # Tool availability/install checks

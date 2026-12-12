@@ -105,13 +105,13 @@ flowchart TD
     TerminalPanel -->|StopTerminal| Backend
     Backend -->|terminal:output:id| TerminalPanel
     Backend -->|terminal:exit:id| TerminalPanel
-    Backend --> ConPTY[Windows ConPTY]
-    ConPTY --> Shell[powershell/cmd/etc]
+    Backend --> PTY[go-pty (cross-platform)]
+    PTY --> Shell[bash/zsh/fish/sh/pwsh/powershell/cmd]
 ```
 
 ## Terminal lifecycle
 
-- `StartTerminal(id, shell)` starts a ConPTY session.
+- `StartTerminal(id, shell)` starts a PTY session via `github.com/aymanbagabas/go-pty`.
 - Output is streamed through `terminal:output:<id>` events.
 - Backend waits for process exit and emits `terminal:exit:<id>` with:
 
@@ -129,7 +129,7 @@ flowchart TD
 
 ## Ctrl+C behavior
 
-Ctrl+C is sent as normal terminal input through xterm to ConPTY. If the foreground command exits with a non-zero code after interruption, the terminal displays that exit code. The important behavior is that the tab no longer hangs: backend `Wait` emits the exit event and closes PTY handles so output reads unblock.
+Ctrl+C is sent as normal terminal input through xterm to the PTY. If the foreground command exits with a non-zero code after interruption, the terminal displays that exit code. The important behavior is that the tab no longer hangs: backend `Wait` emits the exit event and closes PTY handles so output reads unblock.
 
 ## Do not mix editor and terminal settings
 

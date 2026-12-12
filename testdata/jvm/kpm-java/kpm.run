@@ -1,0 +1,7 @@
+# Fixture tasks for KPM acceptance runs.
+compile:
+    @compile
+
+run-main:
+    @compile
+    @run com.example.Main

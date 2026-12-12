@@ -1,21 +1,10 @@
 import { useEffect, useMemo, useState, useCallback } from "react";
-import { Quit } from "../../../wailsjs/go/main/App";
 import CommandPalette, { type Command } from "./CommandPalette";
 import TopMenu from "./TopMenu";
 import { useTheme } from "../../contexts/ThemeContext";
 import type { FileTab } from "../../types";
 import { GitStatus } from "../../../wailsjs/go/main/App";
-import { GitBranchIcon } from "lucide-react";
-declare global {
-  interface Window {
-    runtime?: {
-      WindowMinimise?: () => void;
-      WindowIsMaximised?: () => Promise<boolean>;
-      WindowUnmaximise?: () => void;
-      WindowMaximise?: () => void;
-    };
-  }
-}
+import { AppIcon, navigationIcons } from "../icons";
 
 interface GitFileStatus {
   path: string;
@@ -29,7 +18,6 @@ interface GitStatusResult {
   files: GitFileStatus[];
 }
 interface HeaderProps {
-  onRequestQuit?: () => void;
   terminalOpen: boolean;
   setTerminalOpen: React.Dispatch<React.SetStateAction<boolean>>;
   sidebarCollapsed: boolean;
@@ -49,7 +37,6 @@ interface HeaderProps {
 }
 
 export default function Header({
-  onRequestQuit,
   terminalOpen,
   setTerminalOpen,
   sidebarCollapsed,
@@ -68,14 +55,8 @@ export default function Header({
   rootPath,
 }: HeaderProps) {
   const { theme, toggleTheme } = useTheme();
-  const [isMaximized, setIsMaximized] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    window.runtime?.WindowIsMaximised?.().then((v) => {
-      setIsMaximized(!!v);
-    });
-  }, []);
 
   const commands: Command[] = useMemo(() => {
     const list: Command[] = [
@@ -197,23 +178,6 @@ export default function Header({
     onToggleDevTools,
   ]);
 
-  const minimize = () => window.runtime?.WindowMinimise?.();
-
-  const maximize = async () => {
-    const maximized = await window.runtime?.WindowIsMaximised?.();
-    if (maximized) {
-      window.runtime?.WindowUnmaximise?.();
-      setIsMaximized(false);
-    } else {
-      window.runtime?.WindowMaximise?.();
-      setIsMaximized(true);
-    }
-  };
-
-  const handleClose = () => {
-    if (onRequestQuit) onRequestQuit();
-    else Quit();
-  };
   const [status, setStatus] = useState<GitStatusResult | null>(null);
   const refresh = useCallback(async () => {
     if (!rootPath) {
@@ -251,7 +215,11 @@ export default function Header({
         closeTab={closeTab}
       />
       <div className="draggable flex-1 h-full flex items-center ">
-        <GitBranchIcon className="size-5 font-semibold text-faint tracking-wide select-none mr-2"></GitBranchIcon>
+        <AppIcon
+          icon={navigationIcons["source-control"]}
+          size={20}
+          className="text-faint tracking-wide select-none mr-2"
+        />
         <span className="text-[12px] font-semibold text-faint tracking-wide select-none">
           {status?.branch}
         </span>
@@ -261,72 +229,6 @@ export default function Header({
         onClose={() => setPaletteOpen(false)}
         commands={commands}
       />
-      <div className="no-drag flex items-center h-full pr-1 gap-0.5">
-        <button
-          onClick={minimize}
-          className="group w-8 h-8 rounded flex items-center justify-center hover:bg-hover transition-colors"
-        >
-          <svg
-            width="10"
-            height="10"
-            viewBox="0 0 12 12"
-            className="stroke-current text-tertiary group-hover:text-primary"
-            fill="none"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-          >
-            <path d="M2 6H10" />
-          </svg>
-        </button>
-        <button
-          onClick={maximize}
-          className="group w-8 h-8 rounded flex items-center justify-center hover:bg-hover transition-colors"
-        >
-          {isMaximized ? (
-            <svg
-              width="10"
-              height="10"
-              viewBox="0 0 12 12"
-              fill="none"
-              stroke="currentColor"
-              className="text-tertiary group-hover:text-primary"
-              strokeWidth="1.3"
-            >
-              <rect x="2.5" y="4" width="5.5" height="5.5" />
-              <path d="M4 4V2.5H9.5V8H8" />
-            </svg>
-          ) : (
-            <svg
-              width="10"
-              height="10"
-              viewBox="0 0 12 12"
-              fill="none"
-              stroke="currentColor"
-              className="text-tertiary group-hover:text-primary"
-              strokeWidth="1.3"
-            >
-              <rect x="2" y="2" width="8" height="8" />
-            </svg>
-          )}
-        </button>
-        <button
-          onClick={handleClose}
-          className="group w-8 h-8 rounded flex items-center justify-center hover:bg-[#DC143C] transition-colors"
-        >
-          <svg
-            width="10"
-            height="10"
-            viewBox="0 0 12 12"
-            fill="none"
-            stroke="currentColor"
-            className="text-tertiary group-hover:text-white"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-          >
-            <path d="M3 3L9 9M9 3L3 9" />
-          </svg>
-        </button>
-      </div>
     </header>
   );
 }

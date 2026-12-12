@@ -7,8 +7,12 @@ dist/
 *.syso
 .git/
 icons/
+!frontend/src/components/icons/
 KPM
 ss
 AGENTS.md
 runtime/
 .mervcode/
+
+# Runtime application logs (generated, never committed)
+/logs/

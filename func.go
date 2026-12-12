@@ -16,6 +16,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"merv-code/internal/logging"
 	"merv-code/types"
 
 	"github.com/fsnotify/fsnotify"
@@ -53,6 +54,8 @@ func NewApp() *App {
 
 func (a *App) Startup(ctx context.Context) {
 	a.ctx = ctx
+	logging.For("application").Infof("startup: Wails context ready")
+	a.StartAndroidMonitor()
 }
 
 // StartWatcher sets up a recursive file watcher on the targeted workspace path
@@ -180,6 +183,39 @@ func (a *App) FolderDialog() (string, error) {
 	return dir, err
 }
 
+// FileDialog opens a file picker filtered by an optional semicolon-separated
+// pattern list (e.g. "*.apk;*.aab"). It returns "" when the user cancels.
+func (a *App) FileDialog(title, pattern string) (string, error) {
+	filters := []runtime.FileFilter{}
+	if strings.TrimSpace(pattern) != "" {
+		filters = append(filters, runtime.FileFilter{
+			DisplayName: title,
+			Pattern:     pattern,
+		})
+	}
+	path, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
+		Title:   title,
+		Filters: filters,
+	})
+	if err != nil {
+		log.Printf("[backend] FileDialog(%q) failed: %v", title, err)
+	}
+	return path, err
+}
+
+// SaveFileDialog opens a save picker. The returned path may not exist yet.
+func (a *App) SaveFileDialog(title, defaultFilename string) (string, error) {
+	path, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
+		Title:                title,
+		DefaultFilename:      defaultFilename,
+		CanCreateDirectories: true,
+	})
+	if err != nil {
+		log.Printf("[backend] SaveFileDialog(%q) failed: %v", title, err)
+	}
+	return path, err
+}
+
 func (a *App) ReadDir(path string) ([]types.FileItem, error) {
 	log.Printf("[backend] ReadDir(path=%q)", path)
 	entries, err := os.ReadDir(path)
@@ -214,6 +250,39 @@ func (a *App) ReadFile(path string) (string, error) {
 	}
 	logContent(fmt.Sprintf("[backend] ReadFile(%q) -> ok", path), string(data))
 	return string(data), nil
+}
+
+// LogFrontend records a frontend error/warning through the centralized
+// logging system. Values are sanitized and length-bounded by the logger.
+func (a *App) LogFrontend(level, component, message, detail string) {
+	lvl := logging.ParseLevel(level)
+	comp := safeLogComponent(component)
+	l := logging.For(comp)
+	if detail != "" {
+		l.Logf(lvl, "%s\n%s", message, detail)
+		return
+	}
+	l.Logf(lvl, "%s", message)
+}
+
+// safeLogComponent keeps component names filesystem-safe (they become
+// log file names) and prevents path traversal from frontend input.
+func safeLogComponent(v string) string {
+	v = strings.ToLower(strings.TrimSpace(v))
+	var b strings.Builder
+	for _, r := range v {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '-' || r == '_' {
+			b.WriteRune(r)
+		}
+	}
+	out := b.String()
+	if out == "" {
+		return "frontend"
+	}
+	if len(out) > 32 {
+		out = out[:32]
+	}
+	return out
 }
 
 func (a *App) Quit() {

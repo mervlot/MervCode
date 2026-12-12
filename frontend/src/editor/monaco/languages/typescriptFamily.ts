@@ -1,8 +1,8 @@
-import type { MonacoLanguage } from "../types";
-import { openLSPDocument } from "../../lsp";
-import { registerLinter } from "../../lint";
 import { FormatDocument } from "../../../../wailsjs/go/main/App";
 import { languageLabel, type TypeScriptFamilyLanguageId } from "../../languageIds";
+import { registerLinter } from "../../lint";
+import { openLSPDocument } from "../../lsp";
+import type { MonacoLanguage } from "../types";
 
 // TypeScript, TSX, JavaScript, and JSX all share one "typescript" backend
 // toolchain entry (see toolchain.go) - one typescript-language-server LSP

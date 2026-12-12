@@ -1,3 +1,4 @@
+import type { UiIconId } from "../components/icons";
 import type { EditorSettings } from "../types";
 
 /**
@@ -59,7 +60,7 @@ export interface SettingGroup {
 export interface SettingSection {
   id: string;
   label: string;
-  icon: string;
+  icon: UiIconId;
   groups: SettingGroup[];
 }
 
@@ -163,7 +164,7 @@ export const SETTINGS_SECTIONS: SettingSection[] = [
   {
     id: "editor",
     label: "Text Editor",
-    icon: "bi-fonts",
+    icon: "typography",
     groups: [
       {
         title: "Font",
@@ -378,7 +379,7 @@ export const SETTINGS_SECTIONS: SettingSection[] = [
   {
     id: "appearance",
     label: "Appearance",
-    icon: "bi-palette",
+    icon: "palette",
     groups: [
       {
         title: "Minimap",
@@ -729,7 +730,7 @@ export const SETTINGS_SECTIONS: SettingSection[] = [
   {
     id: "cursor",
     label: "Cursor & Selection",
-    icon: "bi-cursor-text",
+    icon: "cursorText",
     groups: [
       {
         title: "Cursor",
@@ -903,7 +904,7 @@ export const SETTINGS_SECTIONS: SettingSection[] = [
   {
     id: "intellisense",
     label: "IntelliSense",
-    icon: "bi-lightbulb",
+    icon: "bulb",
     groups: [
       {
         title: "Suggestions",
@@ -1119,7 +1120,7 @@ export const SETTINGS_SECTIONS: SettingSection[] = [
   {
     id: "behavior",
     label: "Editing Behavior",
-    icon: "bi-sliders",
+    icon: "sliders",
     groups: [
       {
         title: "Saving & Formatting",
@@ -1290,7 +1291,7 @@ export const SETTINGS_SECTIONS: SettingSection[] = [
   {
     id: "scrolling",
     label: "Scrolling",
-    icon: "bi-mouse2",
+    icon: "mouse",
     groups: [
       {
         title: "Scrolling",
@@ -1376,7 +1377,7 @@ export const SETTINGS_SECTIONS: SettingSection[] = [
   {
     id: "advanced",
     label: "Advanced",
-    icon: "bi-gear-wide-connected",
+    icon: "advanced",
     groups: [
       {
         title: "Unicode & Highlighting",
@@ -1508,7 +1509,10 @@ export const SETTINGS_SECTIONS: SettingSection[] = [
             "Default Shell",
             "The shell used when opening a new integrated terminal tab.",
             [
-              { value: "", label: "System Default (PowerShell)" },
+              { value: "", label: "System Default" },
+              { value: "bash", label: "Bash" },
+              { value: "zsh", label: "Zsh" },
+              { value: "sh", label: "sh" },
               { value: "powershell", label: "Windows PowerShell" },
               { value: "cmd", label: "Command Prompt" },
             ],

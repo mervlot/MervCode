@@ -7,9 +7,9 @@ import {
 } from "./connectionRegistry";
 import { wireDocumentSync } from "./documentSync";
 import {
+  clearDocumentConnection,
   registerProviders,
   setDocumentConnection,
-  clearDocumentConnection,
 } from "./providers";
 
 // ============================================================================

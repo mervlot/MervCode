@@ -4,7 +4,7 @@ These instructions apply to this repository. They override any more general pers
 
 ## Project identity
 
-MervCode is a native desktop IDE, not a web app. It is built with Wails v2, a Go backend, a React/TypeScript frontend, Monaco Editor, and an xterm/ConPTY integrated terminal.
+MervCode is a native desktop IDE, not a web app. It is built with Wails v2, a Go backend, a React/TypeScript frontend, Monaco Editor, and an xterm/go-pty integrated terminal.
 
 ## Tools and package managers
 
@@ -63,7 +63,7 @@ Use `gofmt -w <files>` for Go files.
 - **LSP**: Frontend WebSocket transport -> Go `lsp_bridge.go` -> stdio language server.
 - **Toolchains**: Central registry in `toolchain.go`.
 - **Workspace root resolution**: `workspace.go` resolves nearest project marker per file/language.
-- **Terminal**: `terminal.go` uses ConPTY; `TerminalPanel.tsx` uses xterm.
+- **Terminal**: `terminal.go` uses go-pty (cross-platform: ConPTY on Windows, creack/pty on Unix); `TerminalPanel.tsx` uses xterm.
 - **Settings**: `EditorSettings` in `frontend/src/types.ts`, defaults in `useEditorSettings.ts`, UI schema in `editor/settingsSchema.ts`, Monaco mapping in `editor/monaco/toMonacoOptions.ts`.
 
 ## Key source map
@@ -192,7 +192,7 @@ When adding a setting:
 
 ## Terminal rules
 
-- Backend terminal sessions live in `terminal.go` and use ConPTY.
+- Backend terminal sessions live in `terminal.go` and use go-pty (cross-platform).
 - Frontend terminal tabs live in `TerminalPanel.tsx` and use xterm.
 - Process exit should emit structured `terminal:exit:<id>` events with exit code.
 - Do not treat post-exit input as a frontend crash; it can race with normal shell/CLI shutdown.

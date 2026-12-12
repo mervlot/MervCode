@@ -3,7 +3,83 @@
 import {main} from '../models';
 import {types} from '../models';
 
+export function AdbBugreport(arg1:string):Promise<string>;
+
+export function AdbConnect(arg1:string):Promise<main.AdbResult>;
+
+export function AdbDeviceDetails(arg1:string):Promise<main.AdbDeviceDetails>;
+
 export function AdbDevices():Promise<Array<main.AdbDevice>>;
+
+export function AdbDisconnect(arg1:string):Promise<main.AdbResult>;
+
+export function AdbDumpsys(arg1:string,arg2:string):Promise<string>;
+
+export function AdbDumpsysPackage(arg1:string,arg2:string):Promise<string>;
+
+export function AdbForceStop(arg1:string,arg2:string):Promise<main.AdbResult>;
+
+export function AdbForward(arg1:string,arg2:string,arg3:string):Promise<main.AdbResult>;
+
+export function AdbForwardRemove(arg1:string,arg2:string):Promise<main.AdbResult>;
+
+export function AdbGetProp(arg1:string):Promise<Record<string, string>>;
+
+export function AdbInstall(arg1:string,arg2:string,arg3:boolean,arg4:boolean):Promise<main.AdbResult>;
+
+export function AdbInstallMultiple(arg1:string,arg2:Array<string>,arg3:boolean):Promise<main.AdbResult>;
+
+export function AdbKillServer():Promise<main.AdbResult>;
+
+export function AdbListPackages(arg1:string,arg2:boolean,arg3:string):Promise<Array<string>>;
+
+export function AdbLogcat(arg1:string,arg2:number,arg3:string):Promise<string>;
+
+export function AdbLogcatClear(arg1:string):Promise<main.AdbResult>;
+
+export function AdbPackagePath(arg1:string,arg2:string):Promise<Array<string>>;
+
+export function AdbPair(arg1:string,arg2:string):Promise<main.AdbResult>;
+
+export function AdbPull(arg1:string,arg2:string,arg3:string):Promise<main.AdbResult>;
+
+export function AdbPush(arg1:string,arg2:string,arg3:string):Promise<main.AdbResult>;
+
+export function AdbReconnect(arg1:string):Promise<main.AdbResult>;
+
+export function AdbReverse(arg1:string,arg2:string,arg3:string):Promise<main.AdbResult>;
+
+export function AdbReverseRemove(arg1:string,arg2:string):Promise<main.AdbResult>;
+
+export function AdbScreenRecord(arg1:string,arg2:number,arg3:string):Promise<main.AdbResult>;
+
+export function AdbScreencap(arg1:string,arg2:string):Promise<string>;
+
+export function AdbShellCommand(arg1:string,arg2:Array<string>):Promise<main.AdbResult>;
+
+export function AdbStartApp(arg1:string,arg2:string):Promise<main.AdbResult>;
+
+export function AdbStartServer():Promise<main.AdbResult>;
+
+export function AdbSync(arg1:string,arg2:string):Promise<main.AdbResult>;
+
+export function AdbTcpip(arg1:string,arg2:number):Promise<main.AdbResult>;
+
+export function AdbUninstall(arg1:string,arg2:string):Promise<main.AdbResult>;
+
+export function AndroidBuild(arg1:main.AndroidBuildRequest):Promise<main.AndroidBuildResult>;
+
+export function AndroidConfig():Promise<main.AndroidConfig>;
+
+export function AndroidEnvironment():Promise<main.AndroidEnvironment>;
+
+export function AndroidInstallAndLaunch(arg1:string,arg2:string,arg3:string):Promise<main.AndroidRunResult>;
+
+export function AndroidProject(arg1:string):Promise<main.AndroidProjectInfo>;
+
+export function AndroidRun(arg1:main.AndroidBuildRequest,arg2:string):Promise<main.AndroidRunResult>;
+
+export function CancelAndroidBuild():Promise<void>;
 
 export function CheckLanguageTools(arg1:string):Promise<main.ToolStatus>;
 
@@ -17,6 +93,10 @@ export function Delete(arg1:string):Promise<void>;
 
 export function DeletePath(arg1:string):Promise<void>;
 
+export function DetectJDKs():Promise<Array<main.JDKInfo>>;
+
+export function FileDialog(arg1:string,arg2:string):Promise<string>;
+
 export function FolderDialog():Promise<string>;
 
 export function FormatDocument(arg1:string,arg2:string,arg3:string):Promise<string>;
@@ -24,6 +104,22 @@ export function FormatDocument(arg1:string,arg2:string,arg3:string):Promise<stri
 export function GetLanguageProfile(arg1:string):Promise<main.LanguageProfile>;
 
 export function GitStatus(arg1:string):Promise<types.GitStatusResult>;
+
+export function GradleBuild(arg1:string,arg2:Array<string>):Promise<main.GradleResult>;
+
+export function GradleCancel():Promise<boolean>;
+
+export function GradleClean(arg1:string):Promise<main.GradleResult>;
+
+export function GradleInfo(arg1:string):Promise<main.GradleProjectInfo>;
+
+export function GradleInstall(arg1:string):Promise<main.GradleStatus>;
+
+export function GradleSync(arg1:string):Promise<main.GradleResult>;
+
+export function GradleTasks(arg1:string):Promise<Array<string>>;
+
+export function GradleTest(arg1:string,arg2:Array<string>):Promise<main.GradleResult>;
 
 export function Greet(arg1:string):Promise<string>;
 
@@ -33,6 +129,26 @@ export function InstallTools(arg1:string):Promise<void>;
 
 export function InvalidateWorkspaceCache():Promise<void>;
 
+export function JVMConfig():Promise<main.JVMConfig>;
+
+export function JavaEnv():Promise<main.JavaEnvironment>;
+
+export function KPMAdd(arg1:string,arg2:string):Promise<main.KPMResult>;
+
+export function KPMInfo(arg1:string):Promise<main.KPMStatus>;
+
+export function KPMInit(arg1:main.KPMInitRequest):Promise<main.KPMResult>;
+
+export function KPMKill():Promise<boolean>;
+
+export function KPMManifest(arg1:string):Promise<main.KPMManifest>;
+
+export function KPMRemove(arg1:string,arg2:string):Promise<main.KPMResult>;
+
+export function KPMRun(arg1:string,arg2:string,arg3:Array<string>):Promise<main.KPMResult>;
+
+export function KPMTasks(arg1:string):Promise<Array<string>>;
+
 export function KillLSPServer(arg1:string):Promise<void>;
 
 export function LintDocument(arg1:string,arg2:string,arg3:string):Promise<Array<main.LintDiagnostic>>;
@@ -41,9 +157,17 @@ export function ListLSPServers():Promise<Array<main.LSPServerInfo>>;
 
 export function ListRecentProjects():Promise<Array<main.RecentProject>>;
 
+export function ListScrcpySessions():Promise<Array<main.ScrcpySession>>;
+
+export function ListTerminalProfiles():Promise<Array<main.TerminalProfile>>;
+
+export function ListTerminalShells():Promise<Array<main.TerminalShell>>;
+
 export function LoadProjectWorkspaceState(arg1:string):Promise<main.ProjectWorkspaceState>;
 
 export function LoadWorkspaceRegistry():Promise<main.WorkspaceRegistry>;
+
+export function LogFrontend(arg1:string,arg2:string,arg3:string,arg4:string):Promise<void>;
 
 export function OpenSettingsWindow():Promise<void>;
 
@@ -57,27 +181,53 @@ export function ReadFileBytes(arg1:string):Promise<Array<number>>;
 
 export function ReadImageFile(arg1:string):Promise<string>;
 
+export function RefreshAndroidEnvironment():Promise<main.AndroidEnvironment>;
+
 export function Rename(arg1:string,arg2:string):Promise<void>;
 
 export function RenamePath(arg1:string,arg2:string):Promise<void>;
+
+export function ResetAndroidConfig():Promise<main.AndroidEnvironment>;
 
 export function ResizeTerminal(arg1:string,arg2:number,arg3:number):Promise<void>;
 
 export function ResolveFileReference(arg1:string,arg2:string):Promise<main.ResolvedReference>;
 
+export function ResolveJDK():Promise<main.JDKInfo>;
+
 export function ResolveProjectRoot(arg1:string,arg2:string,arg3:string):Promise<string>;
+
+export function SaveFileDialog(arg1:string,arg2:string):Promise<string>;
 
 export function SaveProjectWorkspaceState(arg1:main.ProjectWorkspaceState):Promise<void>;
 
+export function ScrcpyAvailable():Promise<boolean>;
+
 export function SearchInWorkspace(arg1:string,arg2:string):Promise<Array<types.SearchMatch>>;
+
+export function SetAndroidConfig(arg1:main.AndroidConfig):Promise<main.AndroidEnvironment>;
+
+export function SetJVMConfig(arg1:main.JVMConfig):Promise<main.JVMConfig>;
+
+export function StartAndroidMonitor():Promise<void>;
+
+export function StartScrcpy(arg1:string,arg2:main.ScrcpyOptions):Promise<main.ScrcpySession>;
 
 export function StartTerminal(arg1:string,arg2:string):Promise<void>;
 
+export function StartTerminalProfile(arg1:string,arg2:string,arg3:string):Promise<void>;
+
 export function StartWatcher(arg1:string):Promise<void>;
+
+export function StopAllScrcpy():Promise<void>;
 
 export function StopAllTerminals():Promise<void>;
 
+export function StopAndroidMonitor():Promise<void>;
+
 export function StopLSPBridge():Promise<void>;
+
+export function StopScrcpy(arg1:string):Promise<void>;
 
 export function StopTerminal(arg1:string):Promise<void>;
 

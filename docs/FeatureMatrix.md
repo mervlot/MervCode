@@ -35,15 +35,18 @@ Roadmap and current feature parity for the main IDE systems. Update this wheneve
 | Crash recovery | Done | Backoff reconnect, disabled after repeated failures. |
 | Multi-root resolution | Done | Per-file nearest project marker. |
 | Active-tab lifecycle | Done | Hidden tabs do not spawn duplicate LSP/lint sessions. |
-| Completion resolve | Todo | Needed for lazy completion details/docs. |
-| Signature help | Todo | Add Monaco signature provider. |
-| Rename | Todo | Needs `WorkspaceEdit` application. |
-| Code actions | Todo | Needs command/workspace edit execution. |
-| Semantic tokens | Todo | Need token legend/delta decode + theme mapping. |
-| Inlay hints provider | Todo | Monaco provider integration needed. |
-| Folding range provider | Todo | Monaco currently uses built-in folding. |
-| Document symbols | Todo | Needed for outline/breadcrumbs. |
+| Completion resolve | Done | `completionItem/resolve` for lazy details/docs. |
+| Signature help | Done | Monaco signature provider, active-document routed. |
+| Rename | Done | `textDocument/rename` + `prepareRename`, workspace edits applied. |
+| Code actions | Done | `codeAction/resolve` and server commands via `mervcode.lsp.executeCommand`. |
+| Semantic tokens | Done | Legend/delta decode in `semanticTokens.ts`, theme mapped. |
+| Inlay hints provider | Done | Monaco inlay hints provider, capability-gated. |
+| Folding range provider | Done | LSP folding registered alongside Monaco's built-in folding. |
+| Document symbols | Done | Outline/breadcrumbs via hierarchical document symbols. |
 | Workspace symbols | Todo | Needs index/provider. |
+| Declaration / type definition / implementation | Done | Registered in `providers.ts`. |
+| Document highlights | Done | Registered in `providers.ts`. |
+| Range formatting | Done | LSP range formatting; full-document formatting is formatter-owned. |
 | Dynamic capability registration | Todo | Currently acknowledged generically only. |
 | Progress UI | Todo | No UI for `$/progress` yet. |
 
@@ -56,14 +59,17 @@ Roadmap and current feature parity for the main IDE systems. Update this wheneve
 | TSX | `typescript-language-server` | Prettier | ESLint | Supported |
 | JavaScript | `typescript-language-server` | Prettier | ESLint | Supported |
 | JSX | `typescript-language-server` | Prettier | ESLint | Supported |
-| Java | bundled JDTLS | google-java-format | Checkstyle | Supported |
-| Kotlin | bundled Kotlin LSP | ktfmt | ktlint | Supported |
+| Java | bundled JDTLS | google-java-format | Checkstyle | Supported (JVM-01..10) |
+| Kotlin | bundled Kotlin LSP | ktfmt | ktlint | Supported (JVM-01..10) |
+
+JVM project support (Gradle, JDK selection, KPM bridge) is documented in
+[`LANGUAGES/`](LANGUAGES/) and [`KPM/`](KPM/).
 
 ## Terminal
 
 | Feature | Status | Notes |
 | --- | --- | --- |
-| Integrated terminal panel | Done | xterm frontend + ConPTY backend. |
+| Integrated terminal panel | Done | xterm frontend + go-pty backend (ConPTY on Windows, creack/pty on Unix). |
 | Multiple terminal tabs | Done | Each tab has a backend session id. |
 | Shell selection | Done | Default shell setting for new tabs. |
 | Resize handling | Done | xterm fit addon + backend resize. |
@@ -71,7 +77,7 @@ Roadmap and current feature parity for the main IDE systems. Update this wheneve
 | Post-exit input handling | Done | Ignored/no-op to avoid race crashes. |
 | Terminal settings | Done | Font, blink, scrollback, panel height. |
 | Persistent terminal sessions | Todo | Sessions do not survive app restart. |
-| Non-Windows PTY | Todo | Current backend uses Windows ConPTY. |
+| Non-Windows PTY | Done | go-pty provides Unix PTY support. |
 
 ## Settings
 
@@ -101,11 +107,8 @@ Roadmap and current feature parity for the main IDE systems. Update this wheneve
 
 ## Priority roadmap
 
-1. Signature help.
-2. Completion resolve.
-3. Workspace edit application for rename/code actions.
-4. Document symbols and outline UI.
-5. Semantic token application.
-6. Progress UI for Java/Kotlin/TypeScript indexing.
-7. Per-language settings.
-8. Terminal session persistence.
+1. Workspace symbols provider and progress UI for long JVM imports.
+2. Outline/breadcrumbs wiring on top of document symbols.
+3. Per-language settings.
+4. Terminal session persistence.
+5. Frontend test runner (Vitest) for LSP/lint/format behaviour.
