@@ -1,4 +1,4 @@
-import { useCallback, useRef } from "react";
+import { useRef } from "react";
 import type * as monaco from "monaco-editor";
 import type { FileTab } from "../types";
 import { InspectAndReadFile, WriteFile } from "../../wailsjs/go/main/App";
@@ -11,6 +11,9 @@ interface UseFileOpsParams {
   setSavedContent: React.Dispatch<React.SetStateAction<Record<string, string>>>;
   setLiveContent: React.Dispatch<React.SetStateAction<Record<string, string>>>;
   liveContent: Record<string, string>;
+  // Home coalesces keystrokes before they reach React state; this reads the
+  // always-current buffer so menu-triggered saves never write stale text.
+  getLiveContent?: () => Record<string, string>;
   editorRefs: React.RefObject<Record<string, monaco.editor.IStandaloneCodeEditor>>;
 }
 
@@ -43,6 +46,7 @@ export default function useFileOps({
   setSavedContent,
   setLiveContent,
   liveContent,
+  getLiveContent,
   editorRefs,
 }: UseFileOpsParams) {
   const tabsRef = useRef(tabs);
@@ -85,7 +89,8 @@ export default function useFileOps({
 
   async function saveActiveFile(activeFile: FileTab | undefined) {
     if (!activeFile || !activePath) return;
-    const content = liveContent[activePath] ?? activeFile.content ?? "";
+    const latest = getLiveContent?.() ?? liveContent;
+    const content = latest[activePath] ?? activeFile.content ?? "";
     try {
       await WriteFile(activePath, content);
       setSavedContent((prev) => ({ ...prev, [activePath]: content }));

@@ -1,13 +1,22 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"sort"
+	"sync"
 	"time"
 )
+
+// SaveProjectWorkspaceState does a read-modify-write of a single shared
+// registry file. Without serialization, concurrent saves raced and could
+// interleave partial data into workspaces.json - the file has been observed
+// containing one complete JSON document followed by a truncated fragment.
+var workspaceRegistryMu sync.RWMutex
 
 const workspaceStateVersion = 1
 
@@ -103,7 +112,12 @@ func (a *App) SaveProjectWorkspaceState(project ProjectWorkspaceState) error {
 		return err
 	}
 
-	registry, err := readWorkspaceRegistry()
+	// Hold the write lock across the whole read-modify-write so two saves
+	// cannot drop each other's project entry.
+	workspaceRegistryMu.Lock()
+	defer workspaceRegistryMu.Unlock()
+
+	registry, err := readWorkspaceRegistryUnlocked()
 	if err != nil {
 		return err
 	}
@@ -114,7 +128,7 @@ func (a *App) SaveProjectWorkspaceState(project ProjectWorkspaceState) error {
 	registry.LastOpenedRoot = rootPath
 	registry.Projects[rootPath] = &project
 
-	return writeWorkspaceRegistry(registry)
+	return writeWorkspaceRegistryUnlocked(registry)
 }
 
 func workspaceStatePath() (string, error) {
@@ -126,15 +140,18 @@ func workspaceStatePath() (string, error) {
 }
 
 func readWorkspaceRegistry() (*WorkspaceRegistry, error) {
+	workspaceRegistryMu.RLock()
+	defer workspaceRegistryMu.RUnlock()
+	return readWorkspaceRegistryUnlocked()
+}
+
+func readWorkspaceRegistryUnlocked() (*WorkspaceRegistry, error) {
 	path, err := workspaceStatePath()
 	if err != nil {
 		return nil, err
 	}
 
-	registry := &WorkspaceRegistry{
-		Version:  workspaceStateVersion,
-		Projects: map[string]*ProjectWorkspaceState{},
-	}
+	registry := newWorkspaceRegistry()
 
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -147,8 +164,18 @@ func readWorkspaceRegistry() (*WorkspaceRegistry, error) {
 		return registry, nil
 	}
 
-	if err := json.Unmarshal(data, registry); err != nil {
-		return nil, fmt.Errorf("parse workspace registry: %w", err)
+	// Decode a single value rather than requiring the whole file to be valid
+	// JSON. Older builds wrote the registry non-atomically and could leave a
+	// second, truncated document after a complete one; the first document is
+	// still exactly the state the app needs.
+	if err := json.NewDecoder(bytes.NewReader(data)).Decode(registry); err != nil {
+		corruptPath := fmt.Sprintf("%s.corrupt-%d", path, time.Now().Unix())
+		if renameErr := os.Rename(path, corruptPath); renameErr != nil {
+			log.Printf("[workspace] unreadable registry at %s (backup failed: %v): %v", path, renameErr, err)
+		} else {
+			log.Printf("[workspace] unreadable registry moved to %s: %v", corruptPath, err)
+		}
+		return newWorkspaceRegistry(), nil
 	}
 	if registry.Version == 0 {
 		registry.Version = workspaceStateVersion
@@ -162,12 +189,20 @@ func readWorkspaceRegistry() (*WorkspaceRegistry, error) {
 	return registry, nil
 }
 
-func writeWorkspaceRegistry(registry *WorkspaceRegistry) error {
+func newWorkspaceRegistry() *WorkspaceRegistry {
+	return &WorkspaceRegistry{
+		Version:  workspaceStateVersion,
+		Projects: map[string]*ProjectWorkspaceState{},
+	}
+}
+
+func writeWorkspaceRegistryUnlocked(registry *WorkspaceRegistry) error {
 	path, err := workspaceStatePath()
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("create workspace registry directory: %w", err)
 	}
 	registry.Version = workspaceStateVersion
@@ -180,7 +215,42 @@ func writeWorkspaceRegistry(registry *WorkspaceRegistry) error {
 		return fmt.Errorf("encode workspace registry: %w", err)
 	}
 	data = append(data, '\n')
-	return os.WriteFile(path, data, 0o644)
+
+	return writeFileAtomic(path, data, 0o644)
+}
+
+// writeFileAtomic writes data to a temp file next to path and renames it
+// into place. A crash or a second writer can never leave a half-written
+// registry behind.
+func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
+	dir := filepath.Dir(path)
+	tmp, err := os.CreateTemp(dir, ".workspaces-*.tmp")
+	if err != nil {
+		return fmt.Errorf("create workspace registry temp file: %w", err)
+	}
+	tmpPath := tmp.Name()
+	defer func() {
+		_ = os.Remove(tmpPath)
+	}()
+
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return fmt.Errorf("write workspace registry temp file: %w", err)
+	}
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return fmt.Errorf("sync workspace registry temp file: %w", err)
+	}
+	if err := tmp.Close(); err != nil {
+		return fmt.Errorf("close workspace registry temp file: %w", err)
+	}
+	if err := os.Chmod(tmpPath, perm); err != nil {
+		return fmt.Errorf("set workspace registry permissions: %w", err)
+	}
+	if err := os.Rename(tmpPath, path); err != nil {
+		return fmt.Errorf("replace workspace registry: %w", err)
+	}
+	return nil
 }
 
 func newProjectWorkspaceState(rootPath string) *ProjectWorkspaceState {

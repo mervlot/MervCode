@@ -844,6 +844,7 @@ export namespace main {
 	    id: string;
 	    markers: string[];
 	    initializationOptions?: Record<string, any>;
+	    settings?: Record<string, any>;
 	
 	    static createFrom(source: any = {}) {
 	        return new LanguageProfile(source);
@@ -854,6 +855,7 @@ export namespace main {
 	        this.id = source["id"];
 	        this.markers = source["markers"];
 	        this.initializationOptions = source["initializationOptions"];
+	        this.settings = source["settings"];
 	    }
 	}
 	export class LintDiagnostic {

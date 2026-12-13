@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "entries": {
+    "com.google.code.gson:gson::jar@2.11.0": {
+      "group": "com.google.code.gson",
+      "artifact": "gson",
+      "version": "2.11.0",
+      "type": "",
+      "scope": "compile",
+      "repository": "cache",
+      "depth": 0
+    },
+    "com.google.errorprone:error_prone_annotations::jar@2.27.0": {
+      "group": "com.google.errorprone",
+      "artifact": "error_prone_annotations",
+      "version": "2.27.0",
+      "type": "",
+      "scope": "compile",
+      "repository": "cache",
+      "depth": 1
+    }
+  }
+}

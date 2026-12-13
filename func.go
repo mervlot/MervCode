@@ -147,7 +147,24 @@ func (a *App) StartWatcher(rootPath string) error {
 func shouldWatchWorkspaceDir(path string) bool {
 	name := strings.ToLower(filepath.Base(path))
 	switch name {
-	case ".git", "node_modules", "dist", "build", "target", ".gradle", ".idea", ".kotlin", "wailsjs":
+	case ".git",
+		// MervCode's own per-project state. SaveProjectWorkspaceState writes
+		// here on every persistence tick; watching it fed those writes back
+		// to ExplorerPanel as workspace-changed events, which triggered a
+		// full directory refresh each time.
+		".mervcode",
+		// Application logs (logs/<component>.log) are appended continuously
+		// while MervCode runs. When the repo itself is the open workspace,
+		// watching this directory produced a near-constant refresh stream.
+		"logs",
+		"node_modules",
+		"dist",
+		"build",
+		"target",
+		".gradle",
+		".idea",
+		".kotlin",
+		"wailsjs":
 		return false
 	default:
 		return true

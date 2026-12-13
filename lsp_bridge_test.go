@@ -2,7 +2,6 @@ package main
 
 import (
 	"bufio"
-	"context"
 	"encoding/hex"
 	"fmt"
 	"net/http"
@@ -107,7 +106,9 @@ func TestCreateLSPSessionRejectsMissingRoot(t *testing.T) {
 
 func TestCreateLSPSessionMintsTokenAndURL(t *testing.T) {
 	app := NewApp()
-	app.Startup(context.Background())
+	// Do not call Startup here: this test never opens the WebSocket, and a
+	// non-Wails context would be stored on the bridge and later passed to
+	// EventsEmit by background goroutines, which terminates the test binary.
 	root := t.TempDir()
 
 	url, err := app.CreateLSPSession("go", root)

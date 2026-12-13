@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestEnsureKPMJVMProjectModelGeneratesBridgeFiles(t *testing.T) {
@@ -51,6 +52,68 @@ func TestEnsureKPMJVMProjectModelGeneratesBridgeFiles(t *testing.T) {
 		if !strings.Contains(build, expected) {
 			t.Fatalf("build.gradle.kts missing %q:\n%s", expected, build)
 		}
+	}
+
+	// The generated build script declares project repositories, so the
+	// generated settings must not force FAIL_ON_PROJECT_REPOS: Gradle then
+	// fails every sync and JDTLS re-imports the project for minutes.
+	settings := mustRead(t, filepath.Join(root, "settings.gradle.kts"))
+	if strings.Contains(settings, "FAIL_ON_PROJECT_REPOS") || strings.Contains(settings, "repositoriesMode") {
+		t.Fatalf("settings.gradle.kts conflicts with project repositories:\n%s", settings)
+	}
+}
+
+func TestEnsureKPMJVMProjectModelSkipsUnchangedGeneratedFiles(t *testing.T) {
+	root := t.TempDir()
+	mustWrite(t, filepath.Join(root, "kpm.json"), `{"name":"demo","version":"1.0.0"}`)
+
+	if err := ensureKPMJVMProjectModel(root); err != nil {
+		t.Fatal(err)
+	}
+
+	old := time.Now().Add(-2 * time.Hour)
+	names := []string{"settings.gradle.kts", "build.gradle.kts", ".project", ".classpath"}
+	for _, name := range names {
+		path := filepath.Join(root, name)
+		if err := os.Chtimes(path, old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := ensureKPMJVMProjectModel(root); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, name := range names {
+		info, err := os.Stat(filepath.Join(root, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !info.ModTime().Equal(old) {
+			t.Fatalf("%s was rewritten even though its content did not change (mtime %v)", name, info.ModTime())
+		}
+	}
+}
+
+func TestEnsureKPMJVMProjectModelRewritesStaleGeneratedFile(t *testing.T) {
+	root := t.TempDir()
+	mustWrite(t, filepath.Join(root, "kpm.json"), `{"name":"demo","version":"1.0.0"}`)
+	mustWrite(
+		t,
+		filepath.Join(root, "settings.gradle.kts"),
+		"// "+generatedKPMHeader+"\ndependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { mavenCentral() } }\n",
+	)
+
+	if err := ensureKPMJVMProjectModel(root); err != nil {
+		t.Fatal(err)
+	}
+
+	settings := mustRead(t, filepath.Join(root, "settings.gradle.kts"))
+	if strings.Contains(settings, "FAIL_ON_PROJECT_REPOS") {
+		t.Fatalf("stale generated settings.gradle.kts was not refreshed:\n%s", settings)
+	}
+	if !strings.Contains(settings, `rootProject.name = "demo"`) {
+		t.Fatalf("refreshed settings.gradle.kts is missing project name:\n%s", settings)
 	}
 }
 

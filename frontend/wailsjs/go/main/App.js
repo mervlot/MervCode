@@ -198,8 +198,8 @@ export function FormatDocument(arg1, arg2, arg3) {
   return window['go']['main']['App']['FormatDocument'](arg1, arg2, arg3);
 }
 
-export function GetLanguageProfile(arg1) {
-  return window['go']['main']['App']['GetLanguageProfile'](arg1);
+export function GetLanguageProfile(arg1, arg2) {
+  return window['go']['main']['App']['GetLanguageProfile'](arg1, arg2);
 }
 
 export function GitStatus(arg1) {

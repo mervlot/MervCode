@@ -34,6 +34,18 @@ Common causes:
 4. **Server is slow to initialize**
    - Java and Kotlin are JVM/IntelliJ-based and can take longer on first load.
    - Their request timeout is higher than default in the frontend LSP client.
+   - JDTLS keeps its per-project cache under `~/.cache/MervCode/jdtls-workspaces`.
+     Check `.metadata/.log` there for `Workspace initialized in ...` and
+     `must be synchronized` lines. A generated `settings.gradle.kts` that
+     conflicts with `build.gradle.kts` repositories (for example
+     `FAIL_ON_PROJECT_REPOS` plus a project-level `repositories {}`) makes every
+     Gradle import fail and retry for minutes.
+   - KPM-generated Gradle/Eclipse bridge files are only rewritten when their
+     content changes. Touching them on every LSP start forces JDTLS to treat the
+     project as modified and re-import it.
+   - Java/Kotlin connections stay warm for 30 minutes after their last open
+     document (other languages: 2 minutes), because a cold JDTLS start repeats
+     the whole Gradle import.
 
 ## TypeScript/JavaScript/JSX has no hover/completion
 

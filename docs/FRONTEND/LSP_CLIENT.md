@@ -52,7 +52,9 @@ Sent by `connection.ts`:
 - `processId: null`
 - `rootUri` from the resolved project root
 - `workspaceFolders` with the root
-- `initializationOptions` from `GetLanguageProfile(lang)`
+- `initializationOptions` and workspace `settings` from
+  `GetLanguageProfile(lang, root)`; for Java, `settings` is sent as
+  `{settings: {java: {...}}}` after `initialized`.
 - capabilities for hover, completion (no snippets), definition, references,
   synchronization (`didSave`), publish diagnostics, workspace folders, and
   configuration.

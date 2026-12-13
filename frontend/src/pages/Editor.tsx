@@ -5,7 +5,7 @@ import { getCustomActions } from "../editor/keybinding";
 import { applyLanguageFeatures } from "../editor/monaco/apply";
 import { setupMonaco } from "../editor/monaco/setup";
 import { toModelOptions, toMonacoOptions } from "../editor/monaco/toMonacoOptions";
-import { summarizeText } from "../lib/backendLog";
+import { lintOnSave } from "../editor/lint";
 import type { EditorSettings } from "../types";
 
 // Logs Monaco's view of a file without leaking a full buffer. These are the
@@ -103,6 +103,15 @@ export default function Editor({
       editorRef.current = editor;
       mlog(`editor instance created for ${path}`);
 
+      // Save paths are the only moment file-on-disk linters (Checkstyle)
+      // can see the user's latest edits, so nudge them once the write has
+      // actually completed. Doing this per keystroke instead spawned a
+      // multi-second JVM against stale content.
+      const saveAndLint = async (content: string) => {
+        await onSaveRef.current?.(content);
+        lintOnSave(model);
+      };
+
       const customActions = getCustomActions({
         onSave: async (content) => {
           const s = settingsRef.current;
@@ -112,7 +121,7 @@ export default function Editor({
           }
           if (onSaveRef.current) {
             mlog(`save requested for ${path}, bytes=${content.length}`);
-            await onSaveRef.current(content);
+            await saveAndLint(content);
           }
         },
       });
@@ -142,15 +151,9 @@ export default function Editor({
         });
       });
 
-      const changeSub = model.onDidChangeContent((event) => {
-        mlog(
-          `content change on ${path}: ${event.changes.length} edit(s)`,
-          event.changes.map((c) => ({
-            range: `${c.range.startLineNumber}:${c.range.startColumn}->${c.range.endLineNumber}:${c.range.endColumn}`,
-            text: summarizeText(c.text),
-          })),
-          `totalBytes=${model.getValue().length}`,
-        );
+      const changeSub = model.onDidChangeContent(() => {
+        // Keep this handler allocation-free: it runs on every keystroke, so
+        // no per-edit logging or repeated full-document reads.
         onChangeRef.current?.(model.getValue());
 
         const s = settingsRef.current;
@@ -163,7 +166,7 @@ export default function Editor({
             if (s?.formatOnSave) {
               await editor.getAction("editor.action.formatDocument")?.run();
             }
-            onSaveRef.current?.(model.getValue());
+            await saveAndLint(model.getValue());
           }, s.autoSaveDelay);
         }
       });
@@ -175,13 +178,13 @@ export default function Editor({
       const blurSub = editor.onDidBlurEditorWidget(() => {
         const s = settingsRef.current;
         if (s?.autoSave !== "onFocusChange") return;
-        void onSaveRef.current?.(model.getValue());
+        void saveAndLint(model.getValue());
       });
 
       const windowBlurHandler = () => {
         const s = settingsRef.current;
         if (s?.autoSave !== "onWindowChange") return;
-        void onSaveRef.current?.(model.getValue());
+        void saveAndLint(model.getValue());
       };
       window.addEventListener("blur", windowBlurHandler);
 

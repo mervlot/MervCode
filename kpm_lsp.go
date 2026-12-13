@@ -113,8 +113,18 @@ func hasAuthoritativeJVMBuild(projectRoot string) bool {
 }
 
 func writeGeneratedKPMFile(path, content string) error {
-	if info, err := os.Stat(path); err == nil && !info.IsDir() && !isGeneratedKPMFile(path) {
-		return nil
+	if data, err := os.ReadFile(path); err == nil {
+		// Never touch a user-owned file, and never rewrite an unchanged
+		// generated one: JDTLS/Buildship treat a changed build script as
+		// "modified since last time the workspace was opened" and run a full
+		// Gradle import again. Rewriting identical files on every LSP start
+		// made every reconnect pay that synchronization cost.
+		if !strings.Contains(string(data), generatedKPMHeader) {
+			return nil
+		}
+		if string(data) == content {
+			return nil
+		}
 	}
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		return fmt.Errorf("write generated KPM LSP file %s: %w", path, err)
@@ -180,7 +190,12 @@ func hasKotlinSources(projectRoot string) bool {
 }
 
 func renderKPMSettingsGradle(cfg kpmProjectConfig) string {
-	return fmt.Sprintf("// %s\npluginManagement { repositories { gradlePluginPortal(); mavenCentral() } }\ndependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { mavenCentral() } }\nrootProject.name = %q\n", generatedKPMHeader, cfg.Name)
+	// Do not pin Gradle to FAIL_ON_PROJECT_REPOS here: renderKPMBuildGradle
+	// declares `repositories { mavenCentral() }`, and that combination makes
+	// every Gradle sync fail with "Build was configured to prefer settings
+	// repositories over project repositories", which JDTLS retries on each
+	// import (60s-195s of "initializing Java tooling" per start).
+	return fmt.Sprintf("// %s\npluginManagement { repositories { gradlePluginPortal(); mavenCentral() } }\ndependencyResolutionManagement { repositories { mavenCentral() } }\nrootProject.name = %q\n", generatedKPMHeader, cfg.Name)
 }
 
 func renderKPMBuildGradle(cfg kpmProjectConfig, includeKotlin bool) string {

@@ -114,7 +114,7 @@ Generated in `frontend/wailsjs/go/main/App.d.ts`. Verified surface includes:
 | `SearchInWorkspace(root, query)` | UI→Go | Text search |
 | `GitStatus(root)` | UI→Go | Git panel data |
 | `ResolveProjectRoot(lang, file, fallback)` | UI→Go | Project root for LSP |
-| `GetLanguageProfile(lang)` | UI→Go | Markers + initialization options |
+| `GetLanguageProfile(lang, root)` | UI→Go | Markers + initialization options + workspace settings |
 | `CheckLanguageTools(lang)` | UI→Go | Tool availability |
 | `InstallTools(lang)` | UI→Go | Attempt installation |
 | `FormatDocument(lang, path, content)` | UI→Go | Formatter result |
@@ -178,7 +178,7 @@ sequenceDiagram
     Go-->>Ed: projectRoot
     Ed->>Reg: registry[lang].lsp(editor, model, root)
     Reg->>Conn: getConnection(lang, root)
-    Conn->>Go: GetLanguageProfile(lang)
+    Conn->>Go: GetLanguageProfile(lang, root)
     Conn->>Go: CreateLSPSession(lang, root)
     Conn->>Conn: WebSocket connect + initialize
     Conn->>Conn: didOpen + provider registration

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "entries": {
+    "org.apache.commons:commons-lang3::jar@3.17.0": {
+      "group": "org.apache.commons",
+      "artifact": "commons-lang3",
+      "version": "3.17.0",
+      "type": "",
+      "scope": "compile",
+      "repository": "cache",
+      "depth": 0
+    },
+    "org.jetbrains.kotlin:kotlin-stdlib::jar@2.1.21": {
+      "group": "org.jetbrains.kotlin",
+      "artifact": "kotlin-stdlib",
+      "version": "2.1.21",
+      "type": "",
+      "scope": "compile",
+      "repository": "cache",
+      "depth": 0
+    },
+    "org.jetbrains:annotations::jar@13.0": {
+      "group": "org.jetbrains",
+      "artifact": "annotations",
+      "version": "13.0",
+      "type": "",
+      "scope": "compile",
+      "repository": "cache",
+      "depth": 1
+    }
+  }
+}

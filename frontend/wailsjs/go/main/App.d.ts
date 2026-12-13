@@ -101,7 +101,7 @@ export function FolderDialog():Promise<string>;
 
 export function FormatDocument(arg1:string,arg2:string,arg3:string):Promise<string>;
 
-export function GetLanguageProfile(arg1:string):Promise<main.LanguageProfile>;
+export function GetLanguageProfile(arg1:string,arg2:string):Promise<main.LanguageProfile>;
 
 export function GitStatus(arg1:string):Promise<types.GitStatusResult>;
 

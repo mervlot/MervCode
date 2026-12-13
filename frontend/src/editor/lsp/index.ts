@@ -73,11 +73,21 @@ export function openLSPDocument(
 
       setDocumentConnection(uri, conn);
       registerProviders(languageId);
-      stopSync = wireDocumentSync(conn, model, uri, languageId);
       stopDiagnostics = conn.onDiagnostics((diagUri, markers) => {
         if (diagUri !== uri) return;
         monaco.editor.setModelMarkers(model, `lsp-${languageId}`, markers);
       });
+      // Wait for initialize before sending didOpen. This prevents premature
+      // document notifications (LSP protocol violation) and makes failures visible.
+      void conn
+        .waitUntilReady()
+        .then(() => {
+          if (disposed) return;
+          stopSync = wireDocumentSync(conn, model, uri, languageId);
+        })
+        .catch((err) => {
+          console.warn(`[MervCode] LSP not ready for ${uri}:`, err);
+        });
     })
     .catch((err) => {
       // Don't let a failure here (backend call rejecting, connection setup
@@ -98,10 +108,15 @@ export function openLSPDocument(
     clearDocumentConnection(uri);
     const conn = connection;
     if (conn) {
-      void conn.waitUntilReady().then(() => {
-        conn.closeDocument(uri);
-        releaseConnectionWhenIdle(conn);
-      });
+      void conn
+        .waitUntilReady()
+        .then(() => {
+          conn.closeDocument(uri);
+          releaseConnectionWhenIdle(conn);
+        })
+        .catch(() => {
+          releaseConnectionWhenIdle(conn);
+        });
     }
     monaco.editor.setModelMarkers(model, `lsp-${languageId}`, []);
   };

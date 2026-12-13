@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as monaco from "monaco-editor";
 
 // Components
@@ -45,6 +45,17 @@ function isInsideMonacoEditor(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && target.closest(".monaco-editor") !== null;
 }
 
+// How often live editor text is pushed into React state (see
+// handleLiveContentChange). Short enough that the dirty indicator and
+// workspace persistence still feel immediate.
+const LIVE_CONTENT_FLUSH_MS = 150;
+
+// How long the app waits after the last relevant change before writing tabs
+// and their contents to the workspace registry. Each write serializes every
+// open tab through Wails, so a longer debounce avoids doing it after every
+// typing burst.
+const WORKSPACE_PERSIST_DEBOUNCE_MS = 800;
+
 export default function Home() {
   const [activeTab, setActiveTab] = useState("explorer");
   const [sidebarWidth, setSidebarWidth] = useState(280);
@@ -83,15 +94,35 @@ export default function Home() {
   const tabsRef = useRef<FileTab[]>([]);
   const activePathRef = useRef<string | null>(null);
   const liveContentRef = useRef<Record<string, string>>({});
+  // Keystrokes are coalesced before they reach React state: a per-keystroke
+  // setLiveContent re-rendered the whole shell (Explorer tree, tab strip,
+  // every hidden tab), which showed up as input lag in large projects.
+  // The ref is updated immediately so saves and persistence never lag.
+  const liveContentPendingRef = useRef<Record<string, string>>({});
+  const liveContentTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+  const hasPendingLiveRef = useRef(false);
   const explorerOpenDirsRef = useRef<string[]>([]);
   const loadedProjectPathRef = useRef<string | null>(null);
 
   workspaceRootRef.current = workspaceRoot;
   tabsRef.current = tabs;
   activePathRef.current = activePath;
-  liveContentRef.current = liveContent;
+  if (!hasPendingLiveRef.current) {
+    liveContentRef.current = liveContent;
+  }
   explorerOpenDirsRef.current = explorerOpenDirs;
   loadedProjectPathRef.current = loadedProjectPath;
+
+  const resetLiveContentFlush = useCallback(() => {
+    if (liveContentTimerRef.current) {
+      clearTimeout(liveContentTimerRef.current);
+      liveContentTimerRef.current = null;
+    }
+    liveContentPendingRef.current = {};
+    hasPendingLiveRef.current = false;
+  }, []);
 
   const tab = useTabManager({
     tabs,
@@ -115,6 +146,7 @@ export default function Home() {
       setSavedContent,
       setLiveContent,
       liveContent,
+      getLiveContent: () => liveContentRef.current,
       editorRefs,
     },
   );
@@ -145,6 +177,7 @@ export default function Home() {
   useEffect(() => {
     const rootPath = workspaceRoot?.path;
     if (!rootPath) {
+      resetLiveContentFlush();
       setTabs([]);
       setActivePath(null);
       setSavedContent({});
@@ -156,6 +189,7 @@ export default function Home() {
     }
 
     let cancelled = false;
+    resetLiveContentFlush();
     setLoadedProjectPath(null);
     setTabs([]);
     setActivePath(null);
@@ -192,7 +226,7 @@ export default function Home() {
     return () => {
       cancelled = true;
     };
-  }, [workspaceRoot?.path]);
+  }, [workspaceRoot?.path, resetLiveContentFlush]);
 
   // Persist the active project's tabs and Explorer expansion state into the
   // repo-local workspace registry.
@@ -202,7 +236,7 @@ export default function Home() {
 
     const timer = setTimeout(() => {
       void persistCurrentProjectState();
-    }, 250);
+    }, WORKSPACE_PERSIST_DEBOUNCE_MS);
 
     return () => clearTimeout(timer);
   }, [workspaceRoot, loadedProjectPath, activePath, tabs, liveContent, explorerOpenDirs]);
@@ -352,6 +386,35 @@ export default function Home() {
     };
   }, []);
 
+  useEffect(() => {
+    return () => {
+      if (liveContentTimerRef.current) {
+        clearTimeout(liveContentTimerRef.current);
+        liveContentTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  function handleLiveContentChange(path: string, content: string) {
+    // Always current for saves/persistence; React state follows at a bounded
+    // rate so typing does not reconcile the entire IDE tree per keystroke.
+    liveContentRef.current = { ...liveContentRef.current, [path]: content };
+    liveContentPendingRef.current = {
+      ...liveContentPendingRef.current,
+      [path]: content,
+    };
+    hasPendingLiveRef.current = true;
+    if (liveContentTimerRef.current) return;
+
+    liveContentTimerRef.current = setTimeout(() => {
+      liveContentTimerRef.current = null;
+      const pending = liveContentPendingRef.current;
+      liveContentPendingRef.current = {};
+      hasPendingLiveRef.current = false;
+      setLiveContent((prev) => ({ ...prev, ...pending }));
+    }, LIVE_CONTENT_FLUSH_MS);
+  }
+
   async function persistCurrentProjectState() {
     const root = workspaceRootRef.current;
     if (!root || loadedProjectPathRef.current !== root.path) return;
@@ -490,9 +553,7 @@ export default function Home() {
           onEditorReady={(path, editor) => {
             editorRefs.current[path] = editor;
           }}
-          onChange={(path, content) => {
-            setLiveContent((prev) => ({ ...prev, [path]: content }));
-          }}
+          onChange={handleLiveContentChange}
           onSave={(path, content) => saveByPath(path, content)}
           onOpenFolder={() => {
             setSidebarCollapsed(false);

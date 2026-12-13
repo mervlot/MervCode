@@ -1,0 +1,11 @@
+{
+  "name": "kotlin-only",
+  "group": "com.example",
+  "version": "1.0.0",
+  "sourceDir": "src",
+  "buildDir": "build",
+  "dependencies": {
+    "org.apache.commons:commons-lang3": "3.17.0",
+    "org.jetbrains.kotlin:kotlin-stdlib": "2.1.21"
+  }
+}

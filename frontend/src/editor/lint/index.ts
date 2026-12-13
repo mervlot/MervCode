@@ -5,4 +5,4 @@
 // LintDiagnostic -> Monaco marker mapping.
 // ============================================================================
 
-export { registerLinter } from "./runner";
+export { lintOnSave, registerLinter } from "./runner";

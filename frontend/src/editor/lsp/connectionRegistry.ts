@@ -11,7 +11,23 @@ import { type ConnectionSnapshot, LSPConnection } from "./connection";
 
 const connections = new Map<string, LSPConnection>();
 const idleTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
 const IDLE_DISPOSE_MS = 120_000;
+
+// JVM servers pay a full project import on every cold start (Gradle
+// synchronization alone is ~17-40s even when everything is cached, followed
+// by ~10s initialize and a slow first hover). Disposing them two minutes
+// after the last document closes made every tab switch longer than that feel
+// like the IDE was "loading over and over". Keep them warm for the session
+// instead; other servers stay on the short timeout.
+const IDLE_DISPOSE_MS_BY_LANGUAGE: Record<string, number> = {
+  java: 30 * 60_000,
+  kotlin: 30 * 60_000,
+};
+
+function idleDisposeMsFor(lang: string): number {
+  return IDLE_DISPOSE_MS_BY_LANGUAGE[lang] ?? IDLE_DISPOSE_MS;
+}
 
 export function getConnection(lang: string, root: string): LSPConnection {
   const key = `${lang}::${root}`;
@@ -47,7 +63,7 @@ export function releaseConnectionWhenIdle(conn: LSPConnection): void {
     conn.dispose();
     connections.delete(key);
     console.log(`[lsp] disposed idle connection ${key}`);
-  }, IDLE_DISPOSE_MS);
+  }, idleDisposeMsFor(conn.snapshot().lang));
 
   idleTimers.set(key, timer);
 }

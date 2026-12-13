@@ -206,47 +206,80 @@ func ResolveJDTLS(_ context.Context, projectRoot string) (string, []string, []st
 	return "", nil, nil, fmt.Errorf("JDTLS is not available: %v, and no `jdtls` launcher was found on PATH", runtimeErr)
 }
 
+// jdtlsJavaSettings builds the `java` settings map JDTLS reads from its
+// workspace configuration. It is the single source of truth for both the
+// `initializationOptions.settings.java` payload and the
+// `workspace/didChangeConfiguration` / `workspace/configuration` answers.
+//
+// The JDK used here must match the one ResolveJDTLS starts the server with, so
+// both go through resolveJDKForProject and honour project-local overrides such
+// as org.gradle.java.home.
+func jdtlsJavaSettings(projectRoot string) map[string]any {
+	javaSettings := map[string]any{
+		"import": map[string]any{
+			"gradle": map[string]any{
+				"enabled": true,
+				// Let Buildship use the project's own ./gradlew.
+				"wrapper": map[string]any{"enabled": true},
+			},
+			"maven": map[string]any{"enabled": true},
+		},
+		"configuration": map[string]any{
+			// Ask before touching a Gradle build file; "automatic"
+			// would rewrite user builds on every JDK change.
+			"updateBuildConfiguration": "interactive",
+		},
+		"autobuild": map[string]any{"enabled": true},
+		"completion": map[string]any{
+			"guessMethodArguments": "insertBestGuessedArguments",
+			"favoriteStaticMembers": []string{
+				"org.junit.jupiter.api.Assertions.*",
+				"org.junit.Assert.*",
+			},
+		},
+		"signatureHelp": map[string]any{"enabled": true},
+		"format":        map[string]any{"enabled": true},
+		"saveActions":   map[string]any{"organizeImports": false},
+		"references": map[string]any{
+			"includeDecompiledSources": true,
+		},
+		"contentProvider": map[string]any{
+			"preferred": "standard",
+		},
+		"implementationCodeLens": "all",
+		"referencesCodeLens":     map[string]any{"enabled": true},
+	}
+
+	// Give JDTLS an explicit runtime so standalone projects don't default to
+	// an old compliance level (which causes "var is a restricted type name"
+	// and similar false diagnostics).
+	if jdk, err := resolveJDKForProject(projectRoot); err == nil {
+		name := "JavaSE-" + fmt.Sprintf("%d", jdk.Major)
+		if jdk.Major <= 0 {
+			name = "JavaSE-21"
+		}
+		runtimes := []map[string]any{{"name": name, "path": jdk.Home, "default": true}}
+		javaSettings["configuration"].(map[string]any)["runtimes"] = runtimes
+		javaSettings["import"].(map[string]any)["gradle"].(map[string]any)["java"] = map[string]any{"home": jdk.Home}
+		if jdk.Major > 0 {
+			javaSettings["project"] = map[string]any{
+				"encoding": "UTF-8",
+			}
+		}
+	}
+
+	return javaSettings
+}
+
 // jdtlsInitializationOptions is sent in the LSP initialize request. JDTLS
-// understands a `settings` map here (the same keys as its workspace settings),
-// which lets import/formatting behave correctly before the user opens any
-// settings. Gradle import uses the project wrapper by default; Maven import is
-// handled by the embedded m2e.
-func jdtlsInitializationOptions() map[string]any {
+// understands a `settings.java` map here (the same keys as its workspace
+// settings), which lets import/formatting behave correctly before the user
+// opens any settings file. Gradle import uses the project wrapper by default;
+// Maven import is handled by the embedded m2e.
+func jdtlsInitializationOptions(projectRoot string) map[string]any {
 	return map[string]any{
 		"settings": map[string]any{
-			"java": map[string]any{
-				"import": map[string]any{
-					"gradle": map[string]any{
-						"enabled": true,
-						// Let Buildship use the project's own ./gradlew.
-						"wrapper": map[string]any{"enabled": true},
-					},
-					"maven": map[string]any{"enabled": true},
-				},
-				"configuration": map[string]any{
-					// Ask before touching a Gradle build file; "automatic"
-					// would rewrite user builds on every JDK change.
-					"updateBuildConfiguration": "interactive",
-				},
-				"completion": map[string]any{
-					"guessMethodArguments": "insertBestGuessedArguments",
-					"favoriteStaticMembers": []string{
-						"org.junit.jupiter.api.Assertions.*",
-						"org.junit.Assert.*",
-					},
-				},
-				"signatureHelp": map[string]any{"enabled": true},
-				"format": map[string]any{
-					"enabled": true,
-				},
-				"saveActions": map[string]any{"organizeImports": false},
-				"references": map[string]any{
-					"includeDecompiledSources": true,
-				},
-				"contentProvider": map[string]any{
-					"preferred": "standard",
-				},
-			},
+			"java": jdtlsJavaSettings(projectRoot),
 		},
 	}
 }

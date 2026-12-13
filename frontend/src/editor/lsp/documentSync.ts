@@ -48,10 +48,22 @@ function toContentChanges(
   model: monaco.editor.ITextModel,
   event: monaco.editor.IModelContentChangedEvent,
 ): ContentChange[] {
-  if (connection.capabilities.syncKind !== TextDocumentSyncKind.Incremental) {
+  const syncKind = connection.capabilities.syncKind;
+
+  // None: the server does not accept content changes. Returning no changes
+  // also stops an empty `contentChanges` array from ever being sent.
+  if (syncKind === TextDocumentSyncKind.None) {
+    return [];
+  }
+
+  if (syncKind === TextDocumentSyncKind.Full) {
     return [{ text: model.getValue() }];
   }
 
+  // Incremental: Monaco orders `event.changes` from the end of the document to
+  // the beginning so applying them in order is safe - exactly the order LSP
+  // applies `contentChanges`. Each range is still in the pre-event coordinate
+  // space, so this is a coordinate conversion, not a diff.
   return event.changes.map((change) => ({
     range: {
       start: {

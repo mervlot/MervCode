@@ -45,9 +45,11 @@ Key helpers:
 - `GetToolchain(lang)` is used by every backend entry point (LSP resolution,
   `FormatDocument`, `LintDocument`, tool checks), so a caller may pass either a
   concrete Monaco id or a canonical toolchain id.
-- `App.GetLanguageProfile(lang)` exposes only static LSP data (`Markers`,
-  `InitializationOptions`) to the frontend. The frontend never hardcodes
-  server-specific initialization options.
+- `App.GetLanguageProfile(lang, projectRoot)` exposes LSP profile data
+  (`Markers`, `InitializationOptions`, and the server-specific workspace
+  `Settings`) to the frontend. The frontend never hardcodes server-specific
+  initialization options or settings. The Java profile uses `projectRoot` to
+  resolve the same JDK the server process is launched with.
 
 ### LSP resolution contract
 
@@ -186,8 +188,8 @@ usable JDK is found, `JavaEnv` reports a specific error and the panel shows it.
 
 - One LSP process per `(toolchain language, resolved project root)`.
 - Formatters and linters are resolved through the same registry as LSP.
-- No language-specific initialization options in TypeScript; they come from
-  `GetLanguageProfile`.
+- No language-specific initialization options or workspace settings in
+  TypeScript; they come from `GetLanguageProfile(lang, projectRoot)`.
 - Adding a language never requires editing `lsp_bridge.go`,
   `connection.ts`, `transport.ts`, `providers.ts`, or `documentSync.ts`.
 - KPM metadata generation is read-mostly and never replaces Gradle.

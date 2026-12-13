@@ -93,9 +93,9 @@ contains Windows paths.
 | `LoadWorkspaceRegistry` | Reads and returns the registry. |
 | `ListRecentProjects` | Sorts projects by `updatedAt` descending. |
 | `LoadProjectWorkspaceState` | Returns one project or a normalized empty state. |
-| `SaveProjectWorkspaceState` | Upserts a project, updates `lastOpenedRoot` and `updatedAt`. |
-| `readWorkspaceRegistry` | Read + JSON decode with fallback empty registry. |
-| `writeWorkspaceRegistry` | Marshal (indented) and `os.WriteFile` — **not atomic**. |
+| `SaveProjectWorkspaceState` | Upserts a project, updates `lastOpenedRoot` and `updatedAt` under a process-wide write lock (atomic read-modify-write). |
+| `readWorkspaceRegistry` | Decodes the first JSON value, so trailing fragments from old writers are ignored; unreadable files are renamed to `.corrupt-<unix-time>` and replaced with an empty registry. |
+| `writeWorkspaceRegistryUnlocked` | Marshal (indented), write to a temp file, `fsync`, then rename over the registry — atomic. |
 | `newProjectWorkspaceState` | Creates a state with default toolchains. |
 | `normalizeProjectWorkspaceState` | Cleans paths, dedupes tabs/dirs, fills defaults. |
 | `normalizePathList` | Dedupes/sorts path lists. |

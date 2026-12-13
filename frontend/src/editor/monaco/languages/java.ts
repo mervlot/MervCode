@@ -23,6 +23,8 @@ export const java: MonacoLanguage = {
   },
 
   linter(model) {
-    return registerLinter("java", model);
+    // Checkstyle has no stdin mode: it always analyzes the file on disk, so
+    // linting on every edit would spawn a JVM (3-7s) for stale content.
+    return registerLinter("java", model, { onSaveOnly: true });
   },
 };

@@ -20,6 +20,7 @@ import type {
   TextEdit,
   WorkspaceEdit,
 } from "./protocol";
+import { TextDocumentSyncKind } from "./protocol";
 import { priorityForMethod, type RequestPriority, RequestScheduler } from "./requestScheduler";
 import {
   buildLegendMapping,
@@ -62,6 +63,7 @@ export interface OpenDoc {
   languageId: string;
   model: monaco.editor.ITextModel;
   version: number;
+  openedOnServer: boolean;
 }
 
 interface PendingEntry {
@@ -109,6 +111,11 @@ export class LSPConnection {
   private _capabilities: ServerCapabilities = EMPTY_CAPABILITIES;
   private readyPromise: Promise<void>;
   private initializationOptions: Record<string, unknown> = {};
+  // Server-specific workspace settings (e.g. the Java settings map JDTLS
+  // expects under `settings.java`). Kept separate from
+  // `initializationOptions` so `workspace/didChangeConfiguration` and
+  // `workspace/configuration` can send the exact shape each server expects.
+  private workspaceSettings: Record<string, unknown> = {};
   private legendMapping: SemanticLegendMapping = { typeMap: [], modifierMap: [] };
 
   constructor(
@@ -116,6 +123,9 @@ export class LSPConnection {
     public readonly root: string,
   ) {
     this.readyPromise = this.connect();
+    // Prevent unhandled rejection when connect() fails before any waiter attaches.
+    // waitUntilReady() still observes the real rejection/success.
+    void this.readyPromise.catch(() => undefined);
   }
 
   get connectionId(): string {
@@ -209,6 +219,7 @@ export class LSPConnection {
       // old one, so there's nothing to reconcile against.
       for (const [uri, doc] of this.openDocs) {
         doc.version = 1;
+        doc.openedOnServer = false;
         this.sendDidOpen(uri, doc.languageId, doc.model.getValue());
       }
     } catch (err) {
@@ -223,6 +234,7 @@ export class LSPConnection {
       );
       console.error(`[lsp] (${this.lang}) connect failed: ${message}`);
       this.handleDisconnect(message);
+      throw err;
     }
   }
 
@@ -276,18 +288,21 @@ export class LSPConnection {
       `[lsp] (${this.lang}) crashed: ${reason} - reconnecting in ${backoffMs}ms (attempt ${this.restartCount}/${MAX_RESTARTS})`,
     );
 
-    this.readyPromise = new Promise((resolve) => {
+    this.readyPromise = new Promise<void>((resolve, reject) => {
       setTimeout(() => {
-        this.connect().then(resolve);
+        this.connect().then(resolve).catch(reject);
       }, backoffMs);
     });
+    void this.readyPromise.catch(() => undefined);
   }
 
   private async initialize() {
     const rootUri = this.root ? toFileUri(this.root) : null;
-    const profile = await GetLanguageProfile(this.lang).catch(() => null);
+    const profile = await GetLanguageProfile(this.lang, this.root).catch(() => null);
     this.initializationOptions = (profile?.initializationOptions ?? {}) as Record<string, unknown>;
+    this.workspaceSettings = (profile?.settings ?? {}) as Record<string, unknown>;
 
+    console.log(`[lsp] (${this.lang}) initialize start root=${this.root} session=${this.transport?.sessionId ?? "?"}`);
     const result = await this.request("initialize", {
       processId: null,
       rootUri,
@@ -307,13 +322,20 @@ export class LSPConnection {
 
     this._capabilities = new ServerCapabilities(capabilities);
     this.legendMapping = buildLegendMapping(this._capabilities.semanticTokensLegend);
+    console.log(`[lsp] (${this.lang}) initialize ok session=${this.transport?.sessionId ?? "?"} caps=${Object.keys((capabilities as Record<string, unknown>) ?? {}).length}`);
     this.notify("initialized", {});
 
-    // Some servers (JDTLS in particular) expect an explicit settings push
-    // after `initialized`; the initialize result's settings are also returned
-    // through workspace/configuration below.
-    if (this.lang === "java" || this.lang === "kotlin") {
-      this.notify("workspace/didChangeConfiguration", { settings: this.initializationOptions });
+    // JDTLS reads Java preferences from `settings.java`; send the same map it
+    // would get from `workspace/configuration` so import/formatting are
+    // configured before the user opens any file.
+    if (this.lang === "java") {
+      this.notify("workspace/didChangeConfiguration", {
+        settings: { java: this.workspaceSettings },
+      });
+    } else if (this.lang === "kotlin") {
+      this.notify("workspace/didChangeConfiguration", {
+        settings: this.initializationOptions,
+      });
     }
   }
 
@@ -355,57 +377,105 @@ export class LSPConnection {
       return { promise: Promise.resolve(null), cancel: () => {} };
     }
 
+    // `initialize` is what *makes* the connection ready, so it (and the
+    // shutdown pair) must bypass the readiness gate. Everything else waits.
+    const bypassReadinessGate =
+      method === "initialize" || method === "shutdown" || method === "exit";
+
     let settled = false;
+    let scheduled = false;
     let id = -1;
     let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+    let resolveOuter!: (value: JSONValue) => void;
+    let resolveTask: ((value: JSONValue) => void) | undefined;
+    let cancelQueued: (() => boolean) | undefined;
 
+    const promise = new Promise<JSONValue>((resolve) => {
+      resolveOuter = resolve;
+    });
+
+    // Single settlement path for resolved/error/cancelled/timed-out. Every
+    // terminal transition (server response, JSON-RPC error, local cancel,
+    // timeout, disconnect, dispose) funnels through here so the caller's
+    // promise settles exactly once, the timeout is cleared, the pending id is
+    // removed and the scheduler slot is always released.
     const finish = (
       status: "resolved" | "error" | "cancelled" | "timed-out",
       value: JSONValue,
       errorMessage?: string,
     ) => {
-      if (settled) return;
+      if (settled) return false;
       settled = true;
-      if (timeoutHandle) clearTimeout(timeoutHandle);
+      if (timeoutHandle) {
+        clearTimeout(timeoutHandle);
+        timeoutHandle = undefined;
+      }
       if (id >= 0) this.pending.delete(id);
+      if (opts.supersedeKey) {
+        const current = this.inFlightByKey.get(opts.supersedeKey);
+        if (current && current.cancel === cancel) this.inFlightByKey.delete(opts.supersedeKey);
+      }
       lspLogger.endRequest(logKey, status, value, errorMessage);
+      resolveOuter(value);
+      resolveTask?.(value);
+      return true;
     };
 
-    const { result, cancelQueued } = this.scheduler.schedule<JSONValue>(priority, () => {
-      return new Promise<JSONValue>((resolveTask) => {
-        if (settled) {
-          resolveTask(null);
-          return;
-        }
-        id = this.seq++;
-        this.pending.set(id, {
-          complete: (status, value, errorMessage) => {
-            finish(status, value, errorMessage);
-            resolveTask(value);
-          },
-        });
-        this.sendRaw({ jsonrpc: "2.0", id, method, params });
-
-        timeoutHandle = setTimeout(() => {
-          finish("timed-out", null, `no response within ${requestTimeoutFor(this.lang) / 1000}s`);
-          resolveTask(null);
-        }, requestTimeoutFor(this.lang));
+    const dispatch = () => {
+      if (settled) return;
+      id = this.seq++;
+      this.pending.set(id, {
+        complete: (status, value, errorMessage) => {
+          finish(status, value, errorMessage);
+        },
       });
-    });
+      this.sendRaw({ jsonrpc: "2.0", id, method, params });
+      timeoutHandle = setTimeout(() => {
+        // Settle locally, then tell the server to stop. A late response for
+        // this id arrives after the pending entry was removed and is ignored.
+        this.sendRaw({ jsonrpc: "2.0", method: "$/cancelRequest", params: { id } });
+        finish("timed-out", null, `no response within ${requestTimeoutFor(this.lang) / 1000}s`);
+      }, requestTimeoutFor(this.lang));
+    };
+
+    const schedule = () => {
+      if (settled) return;
+      const scheduledRequest = this.scheduler.schedule<JSONValue>(priority, () => {
+        return new Promise<JSONValue>((resolveScheduled) => {
+          if (settled) {
+            resolveScheduled(null);
+            return;
+          }
+          resolveTask = resolveScheduled;
+          dispatch();
+        });
+      });
+      scheduled = true;
+      cancelQueued = scheduledRequest.cancelQueued;
+      // The scheduler result never settles for a task that was cancelled while
+      // queued, so it is not the public promise; attach a handler so a
+      // rejection can never surface as unhandled.
+      void scheduledRequest.result.catch(() => undefined);
+    };
 
     const cancel = () => {
       if (settled) return;
-      if (cancelQueued()) {
-        finish("cancelled", null, "cancelled while queued");
+      if (!scheduled) {
+        // Still waiting on readiness: settle now and never send the request,
+        // even if the connection becomes ready afterwards.
+        finish("cancelled", null, "cancelled before request was sent");
         return;
       }
-      if (id >= 0) {
-        this.sendRaw({
-          jsonrpc: "2.0",
-          method: "$/cancelRequest",
-          params: { id },
-        });
+      if (id < 0) {
+        // Queued behind other requests and not yet transmitted.
+        if (cancelQueued?.()) {
+          finish("cancelled", null, "cancelled while queued");
+        }
+        return;
       }
+      // In flight: ask the server to cancel, then settle immediately so a
+      // superseded hover/completion call never hangs waiting for its response.
+      this.sendRaw({ jsonrpc: "2.0", method: "$/cancelRequest", params: { id } });
       finish("cancelled", null, "cancelled");
     };
 
@@ -414,7 +484,28 @@ export class LSPConnection {
       this.inFlightByKey.set(opts.supersedeKey, { cancel });
     }
 
-    return { promise: result, cancel };
+    if (bypassReadinessGate || this._status === "ready") {
+      schedule();
+    } else {
+      // Wait for the connection to become ready, then send. Cancelling before
+      // that point settles the caller's promise and guarantees the request is
+      // never transmitted - no recursive request chain is created.
+      this.waitUntilReady()
+        .then(() => {
+          if (settled) return;
+          if (this._status !== "ready") {
+            finish("error", null, `connection not ready (${this._status})`);
+            return;
+          }
+          schedule();
+        })
+        .catch((err) => {
+          const message = err instanceof Error ? err.message : String(err);
+          finish("error", null, `connection unavailable: ${message}`);
+        });
+    }
+
+    return { promise, cancel };
   }
 
   private handleMessage(msg: JSONRPCMessage) {
@@ -556,32 +647,34 @@ export class LSPConnection {
   }
 
   /** Resolves a `workspace/configuration` item from the server-specific
-   * initializationOptions. JDTLS asks for the "java" section; we return the
-   * settings object the backend supplied so there is a single source of
-   * truth for Java settings. */
+   * workspace settings. JDTLS asks for sections like "java" and
+   * "java.import.gradle", so the Java settings map supplied by the backend is
+   * the single source of truth for both `workspace/configuration` and
+   * `workspace/didChangeConfiguration`. */
   private configurationForSection(section: string | undefined): unknown {
     if (!section) return {};
+
+    if (this.lang === "java" && (section === "java" || section.startsWith("java."))) {
+      const parts = section.split(".");
+      if (parts[0] === "java") parts.shift();
+      let value: unknown = this.workspaceSettings;
+      for (const part of parts) {
+        if (value && typeof value === "object" && part in (value as Record<string, unknown>)) {
+          value = (value as Record<string, unknown>)[part];
+        } else {
+          return {};
+        }
+      }
+      return value ?? {};
+    }
+
+    // Fall back to the initializationOptions shape for servers that ask for
+    // their own top-level section.
     const parts = section.split(".");
     let value: unknown = this.initializationOptions;
     for (const part of parts) {
       if (value && typeof value === "object" && part in (value as Record<string, unknown>)) {
         value = (value as Record<string, unknown>)[part];
-      } else if (parts[0] && value && typeof value === "object") {
-        // JDTLS commonly asks for "java"; initializationOptions is
-        // { settings: { java: {...} } }.
-        const settings = (this.initializationOptions as { settings?: Record<string, unknown> }).settings;
-        if (settings && parts[0] in settings) {
-          let inner: unknown = settings;
-          for (const p of parts) {
-            if (inner && typeof inner === "object" && p in (inner as Record<string, unknown>)) {
-              inner = (inner as Record<string, unknown>)[p];
-            } else {
-              return {};
-            }
-          }
-          return inner;
-        }
-        return {};
       } else {
         return {};
       }
@@ -634,20 +727,49 @@ export class LSPConnection {
 
   openDocument(uri: string, languageId: string, model: monaco.editor.ITextModel) {
     if (this.openDocs.has(uri)) return;
-    this.openDocs.set(uri, { languageId, model, version: 1 });
-    this.sendDidOpen(uri, languageId, model.getValue());
+    this.openDocs.set(uri, { languageId, model, version: 1, openedOnServer: false });
+    if (this._status === "ready") {
+      this.sendDidOpen(uri, languageId, model.getValue());
+    } else {
+      console.log(`[lsp] (${this.lang}) queued didOpen until ready uri=${uri}`);
+    }
   }
 
   private sendDidOpen(uri: string, languageId: string, text: string) {
     const doc = this.openDocs.get(uri);
+    if (!doc || doc.openedOnServer) return;
     this.notify("textDocument/didOpen", {
-      textDocument: { uri, languageId, version: doc?.version ?? 1, text },
+      textDocument: { uri, languageId, version: doc.version, text },
     });
+    doc.openedOnServer = true;
+    console.log(`[lsp] (${this.lang}) didOpen sent uri=${uri} version=${doc.version}`);
   }
 
   changeDocument(uri: string, changes: ContentChange[]) {
     const doc = this.openDocs.get(uri);
     if (!doc) return;
+
+    // TextDocumentSyncKind.None means this server does not accept content
+    // changes at all; never send an empty didChange.
+    if (this._capabilities.syncKind === TextDocumentSyncKind.None) return;
+    if (changes.length === 0) return;
+
+    if (!doc.openedOnServer) {
+      // Edits made before the server saw the document are folded into the
+      // eventual didOpen, which sends the model's current text. If the
+      // connection is ready the didOpen was already queued, but catch up here
+      // so an edit racing the queue is never lost.
+      if (this._status === "ready") {
+        this.sendDidOpen(uri, doc.languageId, doc.model.getValue());
+      }
+      return;
+    }
+    if (this._status !== "ready") {
+      // On reconnect the server receives a fresh didOpen with the current
+      // model text, so there is nothing to replay as an edit here.
+      return;
+    }
+
     doc.version += 1;
     this.notify("textDocument/didChange", {
       textDocument: { uri, version: doc.version },
@@ -656,13 +778,16 @@ export class LSPConnection {
   }
 
   saveDocument(uri: string) {
-    if (!this.openDocs.has(uri)) return;
+    const doc = this.openDocs.get(uri);
+    if (!doc?.openedOnServer || this._status !== "ready") return;
     this.notify("textDocument/didSave", { textDocument: { uri } });
   }
 
   closeDocument(uri: string) {
-    if (!this.openDocs.has(uri)) return;
+    const doc = this.openDocs.get(uri);
+    if (!doc) return;
     this.openDocs.delete(uri);
+    if (!doc.openedOnServer || this._status !== "ready") return;
     this.notify("textDocument/didClose", { textDocument: { uri } });
   }
 

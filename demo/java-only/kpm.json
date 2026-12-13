@@ -1,0 +1,11 @@
+{
+  "name": "java-only",
+  "group": "com.example",
+  "version": "1.0.0",
+  "sourceDir": "src",
+  "buildDir": "build",
+  "testDir": "src/test",
+  "dependencies": {
+    "com.google.code.gson:gson": "2.11.0"
+  }
+}

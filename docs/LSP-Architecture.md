@@ -123,12 +123,20 @@ Document sync logs include didOpen/didChange/didClose details and the owning con
 
 ## Language profiles
 
-`GetLanguageProfile(lang)` exposes backend LSP profile data to the frontend:
+`GetLanguageProfile(lang, root)` exposes backend LSP profile data to the frontend:
 
 - markers
-- initialization options
+- initialization options (sent inside the `initialize` request)
+- workspace settings (server-specific settings, e.g. the Java settings map)
 
-TypeScript uses this to provide a fallback `tsserver.path` for JS/JSX projects that do not install TypeScript locally.
+Both the initialization options and the workspace settings can depend on the
+resolved project root. For Java the backend builds one `jdtlsJavaSettings(root)`
+map (using the same `resolveJDKForProject` path as the server process) and
+returns it both nested as `initializationOptions.settings.java` for `initialize`
+and bare as `settings` for `workspace/didChangeConfiguration` /
+`workspace/configuration`, which JDTLS expects as `{settings: {java: {...}}}`.
+
+TypeScript uses the initialization options to provide a fallback `tsserver.path` for JS/JSX projects that do not install TypeScript locally.
 
 ## Inspector
 

@@ -25,6 +25,33 @@ const LINT_DEBOUNCE_MS = 600;
 
 const MARKER_OWNER_PREFIX = "lint-";
 
+export interface LinterOptions {
+  /**
+   * Only lint after the file is saved (plus once when the editor attaches).
+   * Use this for linters that read the file from disk instead of the
+   * content MervCode passes in: running them on every edit spawns a process
+   * per typing pause while still reporting diagnostics for the previous
+   * saved state. Java's Checkstyle is the current example (checkstyle.go
+   * has no stdin mode, so the JVM is launched with a 3-7s startup cost for
+   * content it then ignores).
+   */
+  onSaveOnly?: boolean;
+}
+
+// Models whose linter wants an explicit "the file was just saved" nudge.
+// Kept module-level (not in React) so Editor can trigger it from every save
+// path - keyboard shortcut, context menu, and each autosave mode - without
+// the lint module needing to know how saving is wired.
+const saveTriggers = new WeakMap<monaco.editor.ITextModel, () => void>();
+
+/**
+ * Scheduled a lint run for models registered with `onSaveOnly`. Call after
+ * the save has reached disk: those linters read the file themselves.
+ */
+export function lintOnSave(model: monaco.editor.ITextModel): void {
+  saveTriggers.get(model)?.();
+}
+
 /**
  * Starts linting `model` against `lang`'s configured linter (see
  * toolchain.go): runs once immediately, then again after `LINT_DEBOUNCE_MS`
@@ -41,6 +68,7 @@ const MARKER_OWNER_PREFIX = "lint-";
 export function registerLinter(
   lang: string,
   model: monaco.editor.ITextModel,
+  options: LinterOptions = {},
 ): () => void {
   const ownerId = `${MARKER_OWNER_PREFIX}${lang}`;
   let disposed = false;
@@ -115,14 +143,32 @@ export function registerLinter(
 
   const changeSub = model.onDidChangeContent(() => {
     contentVersion++;
-    scheduleRun();
+    // onSaveOnly linters still need contentVersion bumped so an in-flight
+    // run's result is discarded after further edits, but they must not
+    // schedule work for content the linter cannot read.
+    if (!options.onSaveOnly) scheduleRun();
   });
-  scheduleRun();
+
+  if (options.onSaveOnly) {
+    saveTriggers.set(model, scheduleRun);
+  }
+  // onSaveOnly linters are re-registered every time their tab becomes active.
+  // Reuse the markers from the previous activation instead of paying for
+  // another process launch; only the first attach (or any save) runs them.
+  const hasExistingMarkers =
+    options.onSaveOnly &&
+    monaco.editor.getModelMarkers({ owner: ownerId, resource: model.uri }).length > 0;
+  if (!hasExistingMarkers) scheduleRun();
 
   return () => {
     disposed = true;
     if (timer) clearTimeout(timer);
     changeSub.dispose();
-    if (!model.isDisposed()) monaco.editor.setModelMarkers(model, ownerId, []);
+    saveTriggers.delete(model);
+    // Keep onSaveOnly markers across tab deactivation (the model outlives the
+    // active-tab feature attach); they are cleared when the model is disposed.
+    if (!options.onSaveOnly && !model.isDisposed()) {
+      monaco.editor.setModelMarkers(model, ownerId, []);
+    }
   };
 }

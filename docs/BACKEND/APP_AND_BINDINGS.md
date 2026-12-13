@@ -35,7 +35,7 @@ method signature requires regenerating bindings through the Wails build workflow
 | --- | --- | --- |
 | `ResolveProjectRoot` | `lang`, `filePath`, `fallbackRoot` | absolute root |
 | `InvalidateWorkspaceCache` | — | — |
-| `GetLanguageProfile` | `lang` | `{id, markers, initializationOptions?}` |
+| `GetLanguageProfile` | `lang`, `projectRoot` | `{id, markers, initializationOptions?, settings?}` |
 | `CheckLanguageTools` | `lang` | `ToolStatus` |
 | `InstallTools` | `lang` | — (emits progress) |
 | `FormatDocument` | `lang`, `filePath`, `content` | formatted text |

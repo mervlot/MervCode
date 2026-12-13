@@ -80,10 +80,12 @@ already contain an unrelated `JAVA_HOME`.
 - The per-project `-data` workspace is stable across restarts, so the index is
   reused instead of rebuilt.
 - If the bundled runtime is missing, a `jdtls` launcher on PATH is used.
-- `jdtlsInitializationOptions()` enables Gradle import (with the project
+- `jdtlsJavaSettings(root)` enables Gradle import (with the project
   wrapper) and Maven import, and sets
   `java.configuration.updateBuildConfiguration = "interactive"` so MervCode
-  never silently rewrites a user's build file.
+  never silently rewrites a user's build file. The same map is sent during
+  `initialize` (nested under `initializationOptions.settings.java`) and via
+  `workspace/didChangeConfiguration` (`{settings: {java: ...}}`).
 
 ## Formatting and linting
 
@@ -93,8 +95,10 @@ already contain an unrelated `JAVA_HOME`.
   deliberately not registered (see `LANGUAGE_ARCHITECTURE.md`).
 - **Checkstyle** has no stdin mode, so it lints the file's last-saved contents.
   It uses a bundled Checkstyle jar/classpath and reports XML findings as Monaco
-  markers. It is best-effort: a missing Checkstyle installation disables lint
-  without breaking the editor.
+  markers. Because every run starts a JVM (3-7 s), Java registers its linter
+  with `onSaveOnly`: markers refresh once on attach and after each save, not on
+  every edit against stale disk content. It is best-effort: a missing Checkstyle
+  installation disables lint without breaking the editor.
 
 ## Creating and opening a Java project
 

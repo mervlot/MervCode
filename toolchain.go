@@ -271,7 +271,7 @@ func init() {
 				Command:               "java",
 				IsAvailable:           jdtlsAvailable,
 				Resolve:               ResolveJDTLS,
-				InitializationOptions: jdtlsInitializationOptions(),
+				InitializationOptions: jdtlsInitializationOptions(""),
 			},
 			// google-java-format has no configuration, so there is no
 			// config file to manage - see google_java_format.go.
@@ -377,13 +377,20 @@ type LanguageProfile struct {
 	ID                    string         `json:"id"`
 	Markers               []string       `json:"markers"`
 	InitializationOptions map[string]any `json:"initializationOptions,omitempty"`
+	// Settings is the server-specific workspace settings map (e.g. the Java
+	// settings JDTLS expects under `settings.java`). It is kept separate from
+	// InitializationOptions because `workspace/didChangeConfiguration` and
+	// `workspace/configuration` use a different shape than `initialize`.
+	Settings map[string]any `json:"settings,omitempty"`
 }
 
-// GetLanguageProfile exposes a language's static LSP configuration to the
-// frontend, fetched once when a connection is first opened.
-func (a *App) GetLanguageProfile(lang string) (*LanguageProfile, error) {
+// GetLanguageProfile exposes a language's LSP configuration to the frontend,
+// fetched once when a connection is first opened. projectRoot is used for
+// settings that depend on the workspace (the Java profile resolves the same
+// project JDK the server process is launched with).
+func (a *App) GetLanguageProfile(lang, projectRoot string) (*LanguageProfile, error) {
 	toolchainLang := canonicalToolchainLang(lang)
-	log.Printf("[backend] GetLanguageProfile(lang=%q toolchain=%q)", lang, toolchainLang)
+	log.Printf("[backend] GetLanguageProfile(lang=%q toolchain=%q root=%q)", lang, toolchainLang, projectRoot)
 	tc := GetToolchain(lang)
 	if tc == nil {
 		log.Printf("[backend] GetLanguageProfile(%q toolchain=%q) failed: no toolchain configured", lang, toolchainLang)
@@ -393,6 +400,16 @@ func (a *App) GetLanguageProfile(lang string) (*LanguageProfile, error) {
 	profile := &LanguageProfile{ID: tc.ID, Markers: tc.Markers}
 	if tc.LSP != nil {
 		profile.InitializationOptions = tc.LSP.InitializationOptions
+		if toolchainLang == "java" {
+			// One Java settings map feeds both initialize and the workspace
+			// configuration round-trips, and it resolves the project JDK the
+			// same way ResolveJDTLS does.
+			javaSettings := jdtlsJavaSettings(projectRoot)
+			profile.Settings = javaSettings
+			profile.InitializationOptions = map[string]any{
+				"settings": map[string]any{"java": javaSettings},
+			}
+		}
 	}
 	log.Printf("[backend] GetLanguageProfile(%q toolchain=%q) -> markers=%v", lang, toolchainLang, tc.Markers)
 	return profile, nil

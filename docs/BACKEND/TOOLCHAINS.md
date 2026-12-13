@@ -140,10 +140,14 @@ return a "no toolchain" error.
 
 ## Language profiles
 
-`GetLanguageProfile(lang)` returns `{id, markers, initializationOptions}` to the
-frontend. The initialization options are where server-specific settings belong
-(e.g. the TypeScript fallback `tsserver.path`). Adding initialization options should
-not require TypeScript changes.
+`GetLanguageProfile(lang, projectRoot)` returns
+`{id, markers, initializationOptions?, settings?}` to the frontend.
+Initialization options are sent inside the `initialize` request; `settings` is
+the server-specific workspace settings map used for
+`workspace/didChangeConfiguration` and `workspace/configuration`. Both can be
+project-root aware (the Java profile resolves the same project JDK the server
+process uses). Adding server configuration should not require TypeScript
+changes.
 
 ## Adding a language
 

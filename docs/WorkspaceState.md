@@ -43,6 +43,19 @@ configured LSP, formatter, linter, and project markers. It is a snapshot of
 what MervCode expects to use for that project, not a replacement for the
 central runtime/toolchain registry.
 
+## Write safety
+
+`SaveProjectWorkspaceState` is a read-modify-write of one shared file, so
+`workspace_state.go` serializes it with a process-wide mutex and writes through
+a temp file in the same directory followed by `os.Rename`. A crash or a second
+writer can no longer leave a half-written registry.
+
+Readers decode a single JSON value instead of requiring the whole file to be
+valid. This recovers the complete leading document from files damaged by older
+non-atomic writers. If even the first value is unreadable, it is renamed to
+`workspaces.json.corrupt-<unix-time>` and the app starts with an empty registry
+instead of failing every project load.
+
 ## Project Switching
 
 `Home.tsx` owns the active workspace root and editor tabs. When the root
@@ -77,6 +90,12 @@ Explorer also exposes:
 Open tabs are persisted per project. When saved, each tab includes its latest
 live editor content snapshot so restore/dirty tracking can come back without
 mixing state across projects.
+
+`Home.tsx` keeps the authoritative live buffer in a ref and coalesces React
+state updates (~150 ms) so typing does not re-render the whole IDE shell per
+keystroke. Registry writes are debounced separately (~800 ms) because each one
+serializes every open tab through Wails. Saves and persistence read the ref, so
+coalescing never writes stale text.
 
 Actual file contents are still read from and written to disk via Go bindings
 such as `InspectAndReadFile` and `WriteFile`; the registry is only UI/session
