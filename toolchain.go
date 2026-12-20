@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -74,6 +75,10 @@ type FormatterConfig struct {
 	// (e.g. a bundled jar plus a bundled JBR to run it with). Optional -
 	// nil falls back to findToolBinary(Command).
 	IsAvailable func() bool `json:"-"`
+
+	// Env, if set, supplies extra "KEY=VALUE" variables for the formatter
+	// process (e.g. RUSTUP_TOOLCHAIN for rustfmt). Optional.
+	Env func(filePath string) []string `json:"-"`
 }
 
 // LinterConfig configures a pluggable linter for a language, mirroring
@@ -114,6 +119,10 @@ type LinterConfig struct {
 	// installed" check needs to be more involved than a plain PATH lookup.
 	// Optional - nil falls back to findToolBinary(Command).
 	IsAvailable func() bool `json:"-"`
+
+	// Env, if set, supplies extra "KEY=VALUE" variables for the linter
+	// process (e.g. RUSTUP_TOOLCHAIN/CARGO_NET_OFFLINE for cargo clippy).
+	Env func(filePath string) []string `json:"-"`
 }
 
 // LintDiagnostic is one normalized finding from a language's linter,
@@ -173,30 +182,44 @@ func init() {
 			ID:   "go",
 			Name: "Go",
 			LSP: &LSPConfig{
-				Command: "gopls",
-				Args:    []string{"-mode=stdio"},
+				Command:     "gopls",
+				Args:        []string{"-mode=stdio"},
+				IsAvailable: goGoplsAvailable,
+				Resolve:     ResolveGoLSP,
 			},
 			Formatter: &FormatterConfig{
-				Command: "gofmt",
-				Stdin:   true,
+				Command:     "gofmt",
+				Stdin:       true,
+				IsAvailable: goFormatterAvailable,
+				Resolve:     ResolveGoFormatter,
 			},
-			// golangci-lint has no stdin mode for `run` (only its separate
-			// `fmt` command supports --stdin), so this always lints the
-			// file's last-saved contents on disk - see golangci-lint.go.
+			// Linting is optional and never blocks editing. The selected linter is
+			// resolved dynamically (golangci-lint or staticcheck). golangci-lint
+			// has no stdin mode for `run`, so linting reflects saved disk content.
 			Linter: &LinterConfig{
 				Command:     "golangci-lint",
-				DynamicArgs: golangciLintArgs,
-				Parse:       parseGolangciLintJSON,
+				IsAvailable: goLinterAvailable,
+				Resolve:     ResolveGoLinter,
+				Parse:       parseGoLintOutput,
 			},
-			Markers:           []string{"go.mod"},
+			Markers:           []string{"go.mod", "go.work"},
 			RuntimeBinary:     "go",
 			RuntimeInstallURL: "https://go.dev/dl/",
 			ToolInstallers: map[string][]ToolInstaller{
 				"gopls": {
 					{Binary: "go", Args: []string{"install", "golang.org/x/tools/gopls@latest"}},
 				},
+				"goimports": {
+					{Binary: "go", Args: []string{"install", "golang.org/x/tools/cmd/goimports@latest"}},
+				},
+				"staticcheck": {
+					{Binary: "go", Args: []string{"install", "honnef.co/go/tools/cmd/staticcheck@latest"}},
+				},
 				"golangci-lint": {
 					{Binary: "go", Args: []string{"install", "github.com/golangci/golangci-lint/cmd/golangci-lint@latest"}},
+				},
+				"dlv": {
+					{Binary: "go", Args: []string{"install", "github.com/go-delve/delve/cmd/dlv@latest"}},
 				},
 			},
 			// gofmt ships inside the Go distribution itself (same bin dir as
@@ -302,7 +325,9 @@ func init() {
 			RuntimeBinary:     "java",
 			RuntimeInstallURL: "https://adoptium.net/",
 			ManualInstallHints: map[string]string{
-				"java": "JDTLS is bundled with MervCode, but it needs a JDK 17+ to run. Install one from https://adoptium.net/ and make sure `java` is on PATH, or choose it in Settings → Languages → Java.",
+				"java":               "JDTLS is bundled with MervCode, but it needs a JDK 17+ to run. Install one from https://adoptium.net/ and make sure it is discovered (JAVA_HOME, PATH, or a standard JDK location), or select it in the Java & Kotlin panel.",
+				"google-java-format": "google-java-format is bundled under runtime/java/google-java-format. Restore that directory or reinstall MervCode's runtime bundle.",
+				"checkstyle":         "Checkstyle is bundled under runtime/java/checkstyle. Restore that directory or reinstall MervCode's runtime bundle.",
 			},
 		},
 		"kotlin": {
@@ -342,7 +367,107 @@ func init() {
 			RuntimeBinary:     "intellij-server",
 			RuntimeInstallURL: "https://github.com/Kotlin/kotlin-lsp",
 			ManualInstallHints: map[string]string{
-				"intellij-server": "The Kotlin language server is bundled with MervCode under runtime/kotlin/kotlin-lsp-<platform>. Install the official distribution from https://github.com/Kotlin/kotlin-lsp if it is missing.",
+				"intellij-server": "The Kotlin language server is bundled with MervCode under runtime/kotlin/kotlin-lsp-<platform>. Install the official distribution from https://github.com/Kotlin/kotlin-lsp if it is missing, or set the Kotlin LSP directory in the Java & Kotlin panel.",
+				"ktfmt":           "ktfmt is bundled under runtime/kotlin/ktfmt. Restore that directory or reinstall MervCode's runtime bundle.",
+				"ktlint":          "ktlint is bundled under runtime/kotlin/ktlint. Restore that directory or reinstall MervCode's runtime bundle.",
+			},
+		},
+		"rust": {
+			ID:   "rust",
+			Name: "Rust",
+			LSP: &LSPConfig{
+				Command:               "rust-analyzer",
+				IsAvailable:           rustAnalyzerAvailable,
+				Resolve:               ResolveRustLSP,
+				InitializationOptions: rustInitializationOptions(defaultRustConfig()),
+			},
+			Formatter: &FormatterConfig{
+				Command:     "rustfmt",
+				Stdin:       true,
+				IsAvailable: rustFormatterAvailable,
+				Resolve:     ResolveRustFormatter,
+				Env:         rustFormatterEnv,
+			},
+			Linter: &LinterConfig{
+				Command:     "clippy",
+				IsAvailable: rustLinterAvailable,
+				Resolve:     ResolveRustLinter,
+				Parse:       parseRustClippyOutput,
+				Env:         rustLinterEnv,
+			},
+			Markers: []string{
+				"Cargo.toml",
+				"Cargo.lock",
+				".cargo/config.toml",
+				"rust-toolchain.toml",
+			},
+			RuntimeBinary:     "rustc",
+			RuntimeInstallURL: "https://rustup.rs/",
+			ToolInstallers: map[string][]ToolInstaller{
+				"rust-analyzer": {{Binary: "rustup", Args: []string{"component", "add", "rust-analyzer"}}},
+				"rustfmt":       {{Binary: "rustup", Args: []string{"component", "add", "rustfmt"}}},
+				"clippy":        {{Binary: "rustup", Args: []string{"component", "add", "clippy"}}},
+			},
+			ManualInstallHints: map[string]string{
+				"rustc":         "Install Rust with rustup from https://rustup.rs/. Restart MervCode after rustup updates PATH, or set the rustc path in the Rust panel.",
+				"cargo":         "cargo ships with Rust; install or repair Rust with rustup from https://rustup.rs/.",
+				"rust-analyzer": "Run `rustup component add rust-analyzer` with a functional rustup, or set the rust-analyzer path in the Rust panel. Note: rustup creates a shim even when the component is missing, so verify the component is installed.",
+				"rustfmt":       "Run `rustup component add rustfmt` with a functional rustup, or set the rustfmt path in the Rust panel.",
+				"clippy":        "Run `rustup component add clippy` with a functional rustup to enable Clippy diagnostics.",
+			},
+		},
+		"cpp": {
+			ID:   "cpp",
+			Name: "C/C++",
+			LSP: &LSPConfig{
+				Command:               "clangd",
+				Args:                  []string{"--background-index", "--header-insertion=iwyu", "--completion-style=detailed"},
+				InitializationOptions: map[string]any{"fallbackFlags": []string{}},
+				IsAvailable:           cppClangdAvailable,
+				Resolve:               ResolveCppLSP,
+			},
+			Formatter: &FormatterConfig{
+				Command:     "clang-format",
+				Stdin:       true,
+				DynamicArgs: func(filePath string) []string { return []string{"--assume-filename", filePath} },
+				IsAvailable: cppClangFormatAvailable,
+				Resolve:     ResolveCppFormatter,
+			},
+			Linter: &LinterConfig{
+				Command:     "clang-tidy",
+				IsAvailable: cppClangTidyAvailable,
+				Resolve:     ResolveCppLinter,
+				Parse:       parseClangTidyOutput,
+			},
+			Markers: []string{
+				"compile_commands.json",
+				"CMakeLists.txt",
+				"Makefile",
+				"makefile",
+				"meson.build",
+				"configure.ac",
+				".clangd",
+				"compile_flags.txt",
+				"vcpkg.json",
+				"CMakePresets.json",
+			},
+			RuntimeBinary:     "",
+			RuntimeInstallURL: "https://winlibs.com/",
+			ToolInstallers: map[string][]ToolInstaller{
+				"clangd":       {{Binary: "brew", Args: []string{"install", "llvm"}}},
+				"clang-format": {{Binary: "brew", Args: []string{"install", "clang-format"}}},
+				"clang-tidy":   {{Binary: "brew", Args: []string{"install", "llvm"}}},
+				"cmake":        {{Binary: "brew", Args: []string{"install", "cmake"}}},
+				"ninja":        {{Binary: "brew", Args: []string{"install", "ninja"}}},
+				"nasm":         {{Binary: "brew", Args: []string{"install", "nasm"}}},
+			},
+			ManualInstallHints: map[string]string{
+				"clangd":       "Install clangd (part of LLVM/Clang). Windows: use MervCode's managed LLVM-MinGW/WinLibs toolchain. macOS: Xcode Command Line Tools or `brew install llvm`. Linux: install clangd via your package manager.",
+				"clang-format": "Install clang-format (part of LLVM/Clang). Windows: use MervCode's managed toolchain. macOS/Linux: install clang-format via your package manager.",
+				"clang-tidy":   "clang-tidy is optional. Install it with LLVM/Clang if you want lint diagnostics.",
+				"cmake":        "Install CMake from https://cmake.org/download/ or your package manager.",
+				"ninja":        "Install Ninja from https://ninja-build.org/ or your package manager.",
+				"nasm":         "Install NASM from https://www.nasm.us/ or your package manager.",
 			},
 		},
 	}
@@ -358,6 +483,8 @@ func canonicalToolchainLang(lang string) string {
 	switch lang {
 	case "typescript", "typescriptreact", "javascript", "javascriptreact":
 		return "typescript"
+	case "c", "cpp":
+		return "cpp"
 	default:
 		return lang
 	}
@@ -410,6 +537,12 @@ func (a *App) GetLanguageProfile(lang, projectRoot string) (*LanguageProfile, er
 				"settings": map[string]any{"java": javaSettings},
 			}
 		}
+		if toolchainLang == "rust" {
+			// rust-analyzer reads its settings directly from
+			// initializationOptions; build them from the current Rust config
+			// so target/features/offline/check command match this session.
+			profile.InitializationOptions = rustInitializationOptions(loadRustConfig())
+		}
 	}
 	log.Printf("[backend] GetLanguageProfile(%q toolchain=%q) -> markers=%v", lang, toolchainLang, tc.Markers)
 	return profile, nil
@@ -459,6 +592,11 @@ func (a *App) FormatDocument(lang, filePath, content string) (string, error) {
 	// for TS-family files in monorepos where .jsx/.tsx parser/options may come
 	// from the nearest package.json/.prettierrc rather than MervCode's cwd.
 	cmd.Dir = filepath.Dir(filePath)
+	if f.Env != nil {
+		if env := f.Env(filePath); len(env) > 0 {
+			cmd.Env = mergeEnv(os.Environ(), env)
+		}
+	}
 
 	if f.Stdin {
 		cmd.Stdin = strings.NewReader(content)
@@ -527,6 +665,11 @@ func (a *App) LintDocument(lang, filePath, content string) ([]LintDiagnostic, er
 	// sense relative to this), and harmless for stdin-based linters like
 	// ESLint, which are already given filePath as an absolute path.
 	cmd.Dir = filepath.Dir(filePath)
+	if l.Env != nil {
+		if env := l.Env(filePath); len(env) > 0 {
+			cmd.Env = mergeEnv(os.Environ(), env)
+		}
+	}
 
 	if l.Stdin {
 		cmd.Stdin = strings.NewReader(content)
@@ -542,8 +685,10 @@ func (a *App) LintDocument(lang, filePath, content string) ([]LintDiagnostic, er
 	// when there's no parseable output to fall back on.
 	runErr := cmd.Run()
 	diagnostics, parseErr := l.Parse(stdout.Bytes(), filePath)
-	if parseErr != nil && stderr.Len() > 0 {
-		if stderrDiagnostics, stderrParseErr := l.Parse(stderr.Bytes(), filePath); stderrParseErr == nil {
+	// Some linters format diagnostics on stderr (or only emit them there on
+	// compiler errors). Fall back to stderr when stdout had nothing to parse.
+	if (parseErr != nil || (len(diagnostics) == 0 && stderr.Len() > 0)) && stderr.Len() > 0 {
+		if stderrDiagnostics, stderrParseErr := l.Parse(stderr.Bytes(), filePath); stderrParseErr == nil && len(stderrDiagnostics) > 0 {
 			diagnostics = stderrDiagnostics
 			parseErr = nil
 		}
@@ -556,6 +701,11 @@ func (a *App) LintDocument(lang, filePath, content string) ([]LintDiagnostic, er
 		}
 		err = fmt.Errorf("parse %s lint output: %w", lang, parseErr)
 		log.Printf("[backend] LintDocument(%q) parse failed: %v", lang, err)
+		return nil, err
+	}
+	if runErr != nil && len(diagnostics) == 0 {
+		err = fmt.Errorf("lint %s: %w\n%s", lang, runErr, stderr.String())
+		log.Printf("[backend] LintDocument(%q) failed: %v", lang, err)
 		return nil, err
 	}
 

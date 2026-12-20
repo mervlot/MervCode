@@ -12,8 +12,7 @@ Use these tools and assume they are part of the project workflow:
 
 - **Go** 1.23+
 - **Wails v2**
-- **pnpm** for Wails frontend install/build/dev hooks
-- **npm** may be used for one-off frontend validation with `npm --prefix frontend ...`
+- **pnpm** for every frontend package/script command and Wails frontend hook (`pnpm --dir frontend ...`); do not use npm for local frontend validation
 - **TypeScript**
 - **React**
 - **Vite**
@@ -45,15 +44,13 @@ From `mervcode/`:
 
 ```sh
 go test ./...
-npm --prefix frontend run typecheck
-npm --prefix frontend run lint
 pnpm --dir frontend run typecheck
 pnpm --dir frontend run lint
 ```
 
 Use `gofmt -w <files>` for Go files.
 
-`npm --prefix frontend run lint` may currently surface broad pre-existing Biome/config/format issues. If it fails, report whether touched files are clean separately rather than applying unrelated mass formatting.
+`pnpm --dir frontend run lint` may currently surface broad pre-existing Biome/config/format issues. If it fails, report whether touched files are clean separately rather than applying unrelated mass formatting.
 
 ## Architecture
 
@@ -94,7 +91,8 @@ frontend/src/lib/persistence.ts      Workspace localStorage persistence
 ### Design language
 
 - Modern but nostalgic IDE feel.
-- Dark theme default: black canvas with crimson accent (`#DC143C`).
+- Dark theme default: pure black (`#000000`) canvas/panels with blue accent (`#3b82f6`), flat surfaces and no gradients or glow effects.
+- Light theme: white canvas with ghost-white (`#fafafa`) chrome, neutral borders and blue accent (`#0078d4`).
 - Custom cursors where provided.
 - Monaspace font with ligatures enabled by default.
 - Tailwind spacing scale, minimal animation.

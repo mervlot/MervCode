@@ -76,7 +76,7 @@ Inspector remains available on demand.
 **Testing.** Open a file containing a sentinel string in a production build and
 confirm it never appears in console/Inspector logs.
 
-### P0.4 Remove or isolate `external/zed/` and resolve licensing
+### P0.4 Remove or isolate `external/zed/` and resolve licensing (completed)
 
 **Description.** Delete the vendored Zed tree or move it out of the shipped repo and
 document licenses for all bundled binaries.
@@ -86,38 +86,31 @@ runtime value.
 
 **Files/modules.** `external/zed/`, license documentation, `.gitignore`.
 
-**Dependencies.** Legal/licensing review.
-
-**Acceptance criteria.** Repository contains no unused GPL source; a `THIRD_PARTY`
-inventory exists for `runtime/`.
-
-**Testing.** License scan in CI; repository size check.
+**Status.** Completed 2026-12-20: `external/zed/` (4,006 tracked files) was removed
+after confirming it had no references outside documentation. The remaining
+`runtime/` bundles still need a `THIRD_PARTY` provenance/checksum inventory.
 
 ---
 
 ## P1 — Correctness and trust
 
-### P1.1 Resolve the Java/Kotlin contradiction
+### P1.1 Java/Kotlin integration (completed)
 
-**Description.** Either finish JDTLS/Kotlin LSP/formatter/linter integration or
-remove the Java/Kotlin language modules and marketing claims.
+**Description.** JDTLS, the JetBrains Kotlin LSP, google-java-format, Checkstyle,
+ktfmt, ktlint, Gradle actions, and the KPM JVM bridge are registered and active.
 
-**Why.** Frontend registers `java`/`kotlin` providers, but the backend toolchains
-are commented out. Opening such files fails with "no toolchain configured".
+**Status.** Completed. Missing JDK/Kotlin components are reported through
+`CheckLanguageTools`, `ToolchainPrompt`, and the Java & Kotlin panel with manual
+hints rather than "no toolchain configured".
 
-**Files/modules.** `toolchain.go`, `pending/jdtls.go`, `pending/kotlin.go`,
-`pending/ktfmt.go`, `pending/ktlint.go`, `checkstyle.go`,
-`google_java_format.go`, `bundled_runtime.go`,
-`frontend/src/editor/monaco/languages/java.ts`, `kotlin.ts`,
-`registry.ts`, `detectLang.ts`.
+**Files/modules.** `toolchain.go`, `jdtls.go`, `kotlin.go`, `kotlin_env.go`,
+`jdk.go`, `gradle.go`, `ktfmt.go`, `ktlint.go`, `checkstyle.go`,
+`google_java_format.go`, `kpm.go`, `kpm_lsp.go`,
+`frontend/src/components/editor/JvmPanel.tsx`,
+`frontend/src/editor/monaco/languages/java.ts`, `kotlin.ts`.
 
-**Dependencies.** P0.1 (building), bundled runtime verification, JVM availability.
-
-**Acceptance criteria.**
-- Java/Kotlin toolchains are registered and resolvable, **or** the modules are
-  removed and docs/marketing are corrected.
-- `ResolveProjectRoot`, `CheckLanguageTools`, `FormatDocument`, `LintDocument`, and
-  `CreateLSPSession` succeed for a sample project (if kept).
+**Remaining work.** JDK/Kotlin component downloads stay manual; live logcat and
+debugger support remain separate roadmap items.
 
 **Testing.** Integration test that starts JDTLS on a fixture Maven/Gradle project,
 asserts `initialize` and a hover response; formatter/linter tests on sample files.
@@ -147,6 +140,8 @@ exiting; CI matrix.
 
 ### P1.3 Bind the advertised `Ctrl+,` shortcut
 
+**Status: DONE.** `Ctrl/Cmd+,` toggles the full-window Settings page; `Esc` returns to the workspace.
+
 **Description.** Add the keydown handler for `Ctrl/Cmd+,` to open Settings (the
 palette already advertises it).
 
@@ -157,10 +152,10 @@ palette already advertises it).
 
 **Dependencies.** None.
 
-**Acceptance criteria.** `Ctrl/Cmd+,` opens the settings tab from anywhere,
+**Acceptance criteria.** `Ctrl/Cmd+,` opens the full-window Settings page from anywhere,
 matching the palette command.
 
-**Testing.** Component/e2e test dispatching the key and asserting the settings tab.
+**Testing.** Component/e2e test dispatching the key and asserting the Settings page opens.
 
 ### P1.4 Harden the LSP bridge
 
@@ -344,7 +339,7 @@ tasks) or extract it into its own repository/product.
 **Why.** KPM is a substantial standalone module with no IDE integration; it also
 requires Go 1.25.1 versus the app's 1.23.0.
 
-**Files/modules.** `KPM/**`, `pending/kpm_lsp.go`, generated Gradle files.
+**Files/modules.** `KPM/**`, `kpm_lsp.go`, generated Gradle files.
 
 **Dependencies.** P1.1 (JVM toolchains), Go version alignment.
 

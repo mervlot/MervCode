@@ -134,7 +134,7 @@ export default function FilesSection({ serial }: FilesSectionProps) {
           </div>
 
           {output && <pre className={monoClass}>{output}</pre>}
-          {error && <p className="text-[11px] text-red-400 whitespace-pre-wrap">{error}</p>}
+          {error && <p className="text-[11px] text-danger whitespace-pre-wrap">{error}</p>}
         </div>
       )}
     </section>

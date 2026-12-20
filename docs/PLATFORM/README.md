@@ -44,6 +44,10 @@ locally (no sudo) and are wired up by `dev.sh`.
   (PowerShell 7, preferred when installed), `powershell.exe -NoLogo`, and
   `cmd.exe`.
 
+- **Components**: Rust detection checks PATH, `CARGO_HOME`, user `.cargo/bin`;
+  process-tree cancellation uses `taskkill /T /F` on Windows. Runtime-verified
+  only on Linux in this environment.
+
 ## Bundled runtime layout
 
 `runtime/` is a ~1.5 GB tree that ships next to the executable. It is **not**
@@ -72,19 +76,47 @@ unused because the app does not run there.
 
 ### Current reachability
 
-The bundled runtime is effectively **dormant**. The Java and Kotlin toolchain
-entries in `toolchain.go` are commented out, and the resolvers that would call
-`resolveBundledRuntimeDir` / `findJarByPrefix` live in fully commented files under
-`pending/`. Shipping `runtime/` today only bloats the installer; nothing loads it.
+The bundled runtime is **active**. Java and Kotlin toolchain entries in
+`toolchain.go` resolve JDTLS, the Kotlin LSP (with bundled JBR), google-java-format,
+Checkstyle, ktfmt, and ktlint from `runtime/`. The Java & Kotlin side panel reports
+their availability and accepts JDK/Gradle/Kotlin-LSP overrides.
 
-## `external/zed/`
+## `external/zed/` (removed)
 
-`external/zed/` (~106 MB) is a vendored copy of the Zed editor source tree. It is
-third-party reference material, not first-party code, is not imported by the Go
-module or the frontend build, and should be treated as an external dependency or
-removed. Its license is GPL (see `external/zed/LICENSE-GPL`), which is
-**incompatible** with shipping it inside a proprietary binary if any code were
-linked. It is not currently linked.
+`external/zed/` was a vendored ~106 MB copy of the Zed editor source tree. It was
+third-party reference material, not first-party code, was not imported or
+referenced by the Go module, frontend build, tests, or scripts, and carried a GPL
+license (`LICENSE-GPL`) that is incompatible with shipping it inside a proprietary
+binary. It was removed from the working tree during the 2026-12-20 audit cleanup;
+see [`../AUDIT_REPORT.md`](../AUDIT_REPORT.md).
+
+## Rust support by platform
+
+Rust is not bundled with MervCode; it uses the host toolchain discovered at
+runtime (`rustc`, `cargo`, `rustup`, `rust-analyzer`, `rustfmt`, `clippy`) or
+explicit path overrides in `MervCode/rust.json`.
+
+- **Linux / macOS / Windows**: detection checks configured paths, PATH, Cargo
+  bin directories (`CARGO_HOME`, `~/.cargo/bin`, Windows user profile), and
+  rustup locations. Binaries are probed by execution, so platform-specific
+  rustup shims for missing components are marked installed-but-nonfunctional.
+- **Component installs**: only `rustup component add rust-analyzer|rustfmt|clippy`
+  through a functional rustup; otherwise manual setup guidance. No bundled or
+  third-party Rust downloads.
+- **Cargo actions**: run real `cargo`/`rustfmt` processes with output streamed
+  through `rust:*` events. Unix cancellation kills the process group
+  (`Setpgid` + `SIGKILL`); Windows uses `taskkill /T /F` with a direct-kill
+  fallback. Only Linux behavior was exercised on this host; Windows and macOS
+  paths are implemented but unverified at runtime here.
+- **Terminal**: `rust:selected` profile injects the selected Rust/Cargo env into
+  the normal host shell via go-pty (cross-platform).
+- **Debugging**: no DAP/CodeLLDB integration on any platform; external
+  `rust-gdb`/`rust-lldb` can be run from the terminal (LLDB requires `lldb`
+  installed). See [`../DEBUGGING/GDB_LLDB.md`](../DEBUGGING/GDB_LLDB.md).
+- **rust-analyzer live LSP**: on the Linux development host the rust-analyzer
+  component is missing (shim present but nonfunctional), so live rust-analyzer
+  sessions were not validated here; the UI/backend report the missing component
+  accurately and return setup guidance.
 
 ## High-DPI and fonts
 
@@ -103,7 +135,7 @@ Missing:
 - Code signing (SmartScreen will warn).
 - Version metadata embedded in the binary.
 - Auto-update channel.
-- Decision on whether to ship or drop `runtime/` and `external/zed/`.
+- Decision on whether to ship or drop `runtime/` (`external/zed/` has been removed).
 
 See [`../DEVELOPMENT/BUILD_AND_RUN.md`](../DEVELOPMENT/BUILD_AND_RUN.md) and
 [`../ROADMAP/README.md`](../ROADMAP/README.md).

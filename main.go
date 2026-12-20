@@ -33,6 +33,10 @@ func main() {
 	err := wails.Run(&options.App{
 		Title: "merv-code",
 
+		// Native window backing colour; the frontend updates this on theme
+		// changes, but black avoids a white webview flash on startup.
+		BackgroundColour: options.NewRGB(0, 0, 0),
+
 		Width:  1100,
 		Height: 700,
 
@@ -57,6 +61,8 @@ func main() {
 			app.StopAllTerminals()
 			app.StopAndroidMonitor()
 			app.StopAllScrcpy()
+			app.StopAllGoRuns()
+			app.StopAllRustRuns()
 			app.StopLSPBridge()
 		},
 

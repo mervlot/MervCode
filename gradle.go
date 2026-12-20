@@ -101,7 +101,12 @@ var (
 	gradleInstallMu sync.Mutex
 )
 
-const gradleMaxOutput = 8 << 20
+const (
+	gradleMaxOutput          = 8 << 20
+	maxArchiveEntries        = 100000
+	maxArchiveExtractedBytes = int64(4) << 30 // 4 GiB
+	maxDownloadProgressBytes = int64(2) << 30 // 2 GiB
+)
 
 func gradleVersionCache() map[string]string {
 	if gradleVersion.cache == nil {
@@ -877,8 +882,28 @@ func (a *App) GradleInstall(version string) (GradleStatus, error) {
 	return detectGradle(""), nil
 }
 
+func requireHTTPSURL(rawURL string) error {
+	if !strings.HasPrefix(strings.ToLower(strings.TrimSpace(rawURL)), "https://") {
+		return fmt.Errorf("refusing non-HTTPS URL: %s", rawURL)
+	}
+	return nil
+}
+
+func httpsOnlyCheckRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= 10 {
+		return fmt.Errorf("too many redirects")
+	}
+	if !strings.HasPrefix(strings.ToLower(req.URL.Scheme), "https") {
+		return fmt.Errorf("refusing redirect to non-HTTPS URL: %s", req.URL)
+	}
+	return nil
+}
+
 func fetchText(url string) (string, error) {
-	client := &http.Client{Timeout: 60 * time.Second}
+	if err := requireHTTPSURL(url); err != nil {
+		return "", err
+	}
+	client := &http.Client{Timeout: 60 * time.Second, CheckRedirect: httpsOnlyCheckRedirect}
 	resp, err := client.Get(url)
 	if err != nil {
 		return "", err
@@ -892,11 +917,14 @@ func fetchText(url string) (string, error) {
 }
 
 func downloadWithProgress(ctx context.Context, url, dest string, progress func(read, total int64)) error {
+	if err := requireHTTPSURL(url); err != nil {
+		return err
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return err
 	}
-	client := &http.Client{Timeout: 30 * time.Minute}
+	client := &http.Client{Timeout: 30 * time.Minute, CheckRedirect: httpsOnlyCheckRedirect}
 	resp, err := client.Do(req)
 	if err != nil {
 		return err
@@ -905,12 +933,21 @@ func downloadWithProgress(ctx context.Context, url, dest string, progress func(r
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
+	if resp.ContentLength > maxDownloadProgressBytes {
+		return fmt.Errorf("download exceeds maximum size (%d bytes)", resp.ContentLength)
+	}
 	tmp := dest + ".download"
 	f, err := os.Create(tmp)
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	complete := false
+	defer func() {
+		if !complete {
+			_ = f.Close()
+			_ = os.Remove(tmp)
+		}
+	}()
 
 	var read int64
 	buf := make([]byte, 256*1024)
@@ -918,13 +955,17 @@ func downloadWithProgress(ctx context.Context, url, dest string, progress func(r
 	for {
 		n, rerr := resp.Body.Read(buf)
 		if n > 0 {
+			read += int64(n)
+			if read > maxDownloadProgressBytes {
+				return fmt.Errorf("download exceeds maximum size (%d bytes)", maxDownloadProgressBytes)
+			}
 			if _, werr := f.Write(buf[:n]); werr != nil {
-				os.Remove(tmp)
 				return werr
 			}
-			read += int64(n)
 			if time.Since(last) > 500*time.Millisecond {
-				progress(read, resp.ContentLength)
+				if progress != nil {
+					progress(read, resp.ContentLength)
+				}
 				last = time.Now()
 			}
 		}
@@ -932,15 +973,20 @@ func downloadWithProgress(ctx context.Context, url, dest string, progress func(r
 			break
 		}
 		if rerr != nil {
-			os.Remove(tmp)
 			return rerr
 		}
 	}
-	progress(read, resp.ContentLength)
+	if progress != nil {
+		progress(read, resp.ContentLength)
+	}
 	if err := f.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmp, dest)
+	if err := os.Rename(tmp, dest); err != nil {
+		return err
+	}
+	complete = true
+	return nil
 }
 
 func fileSHA256(path string) (string, error) {
@@ -956,19 +1002,52 @@ func fileSHA256(path string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// unzip extracts a Gradle distribution archive, preserving the executable bit
-// on Unix so the bundled bin/gradle script stays runnable.
+// unzip extracts a Gradle/Go distribution archive, preserving the executable
+// bit on Unix so bundled scripts stay runnable. It rejects traversal, links,
+// special files, and archives that exceed the entry/size safety limits.
 func unzip(archive, dest string) error {
+	return unzipWithLimits(archive, dest, maxArchiveEntries, maxArchiveExtractedBytes)
+}
+
+func unzipWithLimits(archive, dest string, maxEntries int, maxBytes int64) error {
 	r, err := zip.OpenReader(archive)
 	if err != nil {
 		return err
 	}
 	defer r.Close()
+	if len(r.File) > maxEntries {
+		return fmt.Errorf("archive has too many entries (%d)", len(r.File))
+	}
 
+	destAbs, err := filepath.Abs(dest)
+	if err != nil {
+		return err
+	}
+	destAbs = filepath.Clean(destAbs)
+
+	var total int64
 	for _, f := range r.File {
-		target := filepath.Join(dest, filepath.FromSlash(f.Name))
-		if !strings.HasPrefix(target, filepath.Clean(dest)+string(os.PathSeparator)) {
+		name := strings.ReplaceAll(f.Name, "\\", "/")
+		if name == "" {
+			continue
+		}
+		if strings.HasPrefix(name, "/") || len(name) >= 2 && name[1] == ':' {
 			return fmt.Errorf("archive entry escapes destination: %s", f.Name)
+		}
+		for _, seg := range strings.Split(name, "/") {
+			if seg == ".." {
+				return fmt.Errorf("archive entry escapes destination: %s", f.Name)
+			}
+		}
+		target := filepath.Clean(filepath.Join(destAbs, filepath.FromSlash(name)))
+		rel, err := filepath.Rel(destAbs, target)
+		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) || filepath.IsAbs(rel) {
+			return fmt.Errorf("archive entry escapes destination: %s", f.Name)
+		}
+
+		mode := f.Mode()
+		if mode&os.ModeSymlink != 0 {
+			return fmt.Errorf("archive contains symlink entry: %s", f.Name)
 		}
 		if f.FileInfo().IsDir() {
 			if err := os.MkdirAll(target, 0o755); err != nil {
@@ -976,6 +1055,15 @@ func unzip(archive, dest string) error {
 			}
 			continue
 		}
+		if mode&os.ModeType != 0 {
+			return fmt.Errorf("archive contains non-regular entry: %s", f.Name)
+		}
+		if f.UncompressedSize64 > uint64(maxBytes) || total+int64(f.UncompressedSize64) > maxBytes {
+			return fmt.Errorf("archive exceeds maximum extracted size")
+		}
+		before := total
+		total += int64(f.UncompressedSize64)
+
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 			return err
 		}
@@ -983,22 +1071,33 @@ func unzip(archive, dest string) error {
 		if err != nil {
 			return err
 		}
-		mode := f.Mode()
-		if mode&0o111 == 0 {
-			mode = 0o644
+		perm := os.FileMode(0o644)
+		if mode.Perm()&0o111 != 0 {
+			perm = 0o755
 		}
-		out, err := os.OpenFile(target, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, mode)
+		out, err := os.OpenFile(target, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, perm)
 		if err != nil {
 			in.Close()
 			return err
 		}
-		if _, err := io.Copy(out, in); err != nil {
-			out.Close()
-			in.Close()
-			return err
+		remaining := maxBytes - before
+		n, copyErr := io.Copy(out, io.LimitReader(in, remaining+1))
+		closeErr := out.Close()
+		inErr := in.Close()
+		if copyErr != nil {
+			_ = os.Remove(target)
+			return copyErr
 		}
-		out.Close()
-		in.Close()
+		if closeErr != nil {
+			return closeErr
+		}
+		if inErr != nil {
+			return inErr
+		}
+		if n > remaining || n != int64(f.UncompressedSize64) {
+			_ = os.Remove(target)
+			return fmt.Errorf("archive entry has inconsistent or excessive size: %s", f.Name)
+		}
 	}
 	return nil
 }

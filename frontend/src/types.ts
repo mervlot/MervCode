@@ -7,7 +7,6 @@ export interface FileItem {
   children?: FileItem[];
 }
 
-
 export interface FileTab {
   name: string;
   path: string;
@@ -22,6 +21,11 @@ export interface WorkspaceRoot {
 }
 
 export interface EditorSettings {
+  // ── Workbench ──
+  showStatusBar: boolean;
+  showToolBar: boolean;
+  showTabIcons: boolean;
+
   // ── Typography ──
   fontSize: number;
   fontFamily: string;
@@ -38,7 +42,6 @@ export interface EditorSettings {
   // ── Layout ──
   wordWrap: "off" | "on" | "wordWrapColumn" | "bounded";
   wordWrapColumn: number;
-  wordWrapMinIndent: number;
   wrappingIndent: "none" | "same" | "indent" | "deepIndent";
   wrappingStrategy: "simple" | "advanced";
 
@@ -102,9 +105,7 @@ export interface EditorSettings {
   multiCursorLimit: number;
 
   // ── IntelliSense ──
-  quickSuggestions:
-    | boolean
-    | { other: boolean; comments: boolean; strings: boolean };
+  quickSuggestions: boolean | { other: boolean; comments: boolean; strings: boolean };
   suggestOnTriggerCharacters: boolean;
   acceptSuggestionOnEnter: "on" | "smart" | "off";
   acceptSuggestionOnCommitCharacter: boolean;
@@ -185,7 +186,13 @@ export interface EditorSettings {
   defaultShell: string;
   terminalFontSize: number;
   terminalFontFamily: string;
+  terminalCursorStyle: "bar" | "block" | "underline";
+  terminalCursorWidth: number;
   terminalCursorBlink: boolean;
+  terminalLineHeight: number;
+  terminalLetterSpacing: number;
+  terminalSmoothScroll: boolean;
+  terminalMinimumContrast: number;
   terminalScrollback: number;
   terminalHeight: number;
 

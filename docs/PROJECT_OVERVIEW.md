@@ -19,15 +19,20 @@ theme, and is designed as a desktop-first IDE rather than a web application.
 Some material in the repository and in older notes describes MervCode as an
 "Android development IDE." The source does **not** support that description:
 
-- The only Android-specific code is a read-only **ADB device list** (`adb.go`,
-  `AndroidPanel.tsx`). There is no Gradle invocation, emulator management, APK
-  build, deploy, or logcat integration.
-- The primary language toolchains that are actually registered and reachable are
-  **Go** and the **TypeScript/JavaScript family**.
-- **Java** and **Kotlin** frontend modules, bundled runtimes, docs, and disabled
-  resolver files exist, but the backend toolchain entries are **commented out**
-  in `toolchain.go` and their resolvers live under `pending/` as fully commented
-  files. Java/Kotlin LSP/formatter/linter are therefore **not reachable**.
+- The Android side panel supports configurable SDK/adic/scrcpy overrides, ADB
+  device monitoring, scrcpy mirroring, app install/launch, file push/pull, and
+  Gradle build/install/launch (`android.go`, `android_project.go`,
+  `android_monitor.go`, `scrcpy.go`, `frontend/src/components/editor/AndroidPanel.tsx`
+  plus `android/*` sections). Live logcat, emulator/AVD lifecycle, and a debugger
+  are not implemented.
+- The registered language toolchains are **Go**, the **TypeScript/JavaScript
+  family**, **Java**, **Kotlin**, **C/C++**, and **Rust**. Java uses bundled
+  JDTLS with a JDK resolved through the JVM manager; Kotlin uses the bundled
+  JetBrains Kotlin LSP + JBR; Rust uses host rustup/Cargo tooling
+  (`rust-analyzer`, `rustfmt`, `clippy`).
+- Java/Kotlin formatters and linters (`google-java-format`, Checkstyle, ktfmt,
+  ktlint) and the KPM JVM bridge are active. JDK and Kotlin components are not
+  auto-downloaded and are reported with manual hints / panel status.
 
 See [`ANDROID/README.md`](ANDROID/README.md) and
 [`FEATURES/README.md`](FEATURES/README.md) for the full classification.
@@ -39,31 +44,37 @@ mervcode/
 ├── main.go                     Wails entrypoint, window options, shutdown hooks
 ├── func.go                     App struct, file ops, watcher, search, git, media read
 ├── lsp_bridge.go               WebSocket ↔ stdio LSP bridge + server registry
-├── toolchain.go                Language toolchain registry (Go + TS family enabled)
-├── toolchain_manager.go        Tool discovery, install, availability checks
+├── toolchain.go                Language toolchain registry (Go, TS, Java, Kotlin, Rust, C/C++)
+├── toolchain_manager.go        Tool discovery, install viability, availability checks
+├── go_toolchain.go, go_language.go, go_install.go, go_project.go  Go environment/install/actions
+├── jdk.go, jdtls.go, gradle.go JDK selection, JDTLS launch, Gradle actions/install
+├── kotlin.go, kotlin_env.go, ktfmt.go, ktlint.go  Kotlin LSP/JBR + components/format/lint
+├── kpm.go, kpm_lsp.go          KPM actions and JVM bridge
+├── android.go, android_project.go, android_monitor.go, scrcpy.go  Android panel backend
 ├── workspace.go                Nearest-marker project-root resolution + cache
 ├── workspace_state.go          Repo-local workspace registry (.mervcode/workspaces.json)
+├── rust_toolchain.go           Rust config/environment/probing/component installs
+├── rust_language.go            rust-analyzer LSP/rustfmt/Clippy parsing/options
+├── rust_project.go             Cargo inspection/actions/templates/cancellation
+├── rust_process_unix.go, rust_process_windows.go  Process-tree cancellation helpers
 ├── terminal.go                 Cross-platform terminal sessions (go-pty)
 ├── adb.go                      `adb devices -l` parser and property lookup
 ├── bundled_runtime.go          Bundled runtime discovery, project hashing, jar lookup
 ├── eslint.go                   ESLint invocation/parser
 ├── golangci-lint.go            golangci-lint invocation/parser
-├── checkstyle.go               Checkstyle (disabled toolchain path)
-├── google_java_format.go       google-java-format (disabled toolchain path)
+├── checkstyle.go               Checkstyle (active Java toolchain)
+├── google_java_format.go       google-java-format (active Java toolchain)
 ├── typescript_lsp.go           Fallback tsserver.js resolution
 ├── fileLinks.go                Monaco file-link provider backend helpers
 ├── types/                      Shared Go DTOs (files, LSP, git, search)
 ├── utils/                      Small Go utility helpers
-├── pending/                    Fully commented Java/Kotlin resolver drafts
 ├── KPM/                        Separate Kotlin/JVM package manager (own Go module)
 ├── frontend/                   React + Monaco + xterm application
 ├── runtime/                    Bundled JDTLS/Kotlin LSP/JDK tooling (~1.5 GB)
-├── external/zed/               Vendored third-party Zed editor source (~106 MB)
 ├── test/                       Fixture directories (git, android, .apple)
 ├── MervMono/                   Roboto Mono variable fonts + OFL (not the editor font)
 ├── frontend/src/assets/fonts/  Monaspace Argon/Krypton/Neon/Radon/Xenon woff2 (editor font)
 ├── .mervcode/workspaces.json   Persisted workspace registry (machine-local paths)
-├── .github/                    Stray/minified JS stubs, not real CI configuration
 ├── docs/                       Documentation (this tree + legacy docs)
 ├── wails.json                  Wails config (pnpm hooks, app name)
 └── go.mod / go.sum             Go module and dependency lock
@@ -85,7 +96,7 @@ mervcode/
 | Tailwind | `^4.3.0` | `frontend/package.json` |
 | TypeScript | `^6.0.3` | `frontend/package.json` |
 | Biome | `^2.5.2` | `frontend/package.json` |
-| Package manager | pnpm (Wails hooks), npm-compatible scripts | `wails.json`, `frontend/pnpm-lock.yaml` |
+| Package manager | pnpm (preferred for all frontend commands and Wails hooks) | `wails.json`, `frontend/pnpm-lock.yaml` |
 
 ## Runtime modes
 
@@ -117,9 +128,13 @@ mervcode/
 | golangci-lint linting | IMPLEMENTED (requires binary) | `golangci-lint.go` |
 | LSP Inspector | IMPLEMENTED | `LspInspector.tsx`, `lsp_bridge.go` |
 | Integrated terminal | IMPLEMENTED (cross-platform) | `terminal.go` uses go-pty; Linux/macOS PTY support |
-| Java/Kotlin LSP/format/lint | PLANNED/BROKEN | toolchain entries commented out, resolvers in `pending/` |
+| Java/Kotlin LSP/format/lint | IMPLEMENTED (requires JDK/Kotlin runtime) | `toolchain.go`, `jdtls.go`, `kotlin.go`, `google_java_format.go`, `checkstyle.go`, `ktfmt.go`, `ktlint.go` |
+| Rust LSP/format/lint | IMPLEMENTED (requires host rust-analyzer/rustfmt/clippy; no debugger) | `toolchain.go`, `rust_toolchain.go`, `rust_language.go`, `rust_project.go` |
+| Rust Cargo project workflows/templates | IMPLEMENTED (host Cargo) | `rust_project.go`, `RustPanel.tsx`; see `LANGUAGES/RUST.md` |
 | Android build/deploy/logcat | IMPLEMENTED (no debugger) | `android.go`, `adb.go`, `android_project.go`, `scrcpy.go`; see `ANDROID/` |
-| KPM package manager | PARTIAL (separate, untested here) | `KPM/`, own module, network-dependent |
+| KPM package manager | IMPLEMENTED (IDE actions + standalone module) | `kpm.go`, `kpm_lsp.go`, `KPM/` |
+| Side panels | IMPLEMENTED | Explorer, Search, Source Control, Android, Java & Kotlin, Go, C/C++, Rust |
+| Tool install flow | IMPLEMENTED | `CheckLanguageTools` (`autoInstallable`), `ToolchainPrompt` verify-after-install, `JvmPanel`/`GoPanel`/`RustPanel` installers |
 | CI | BROKEN/ABSENT | `.github/` contains minified stubs and no workflow |
 | Cross-platform build | PARTIAL | Terminal builds on Linux/macOS via go-pty; Linux Wails builds need WebKitGTK 4.1 dev packages + `-tags webkit2_41` |
 
@@ -127,8 +142,6 @@ mervcode/
 
 | Claim (README / legacy docs) | Reality in source | Impact |
 | --- | --- | --- |
-| `kotlin.go`, `ktfmt.go`, `ktlint.go` at repo root | Absent; drafts live in `pending/` and are commented out | Root README file map is stale |
-| Java and Kotlin are "Supported" | `toolchain.go` Java/Kotlin blocks are commented out | LSP/formatter/linter cannot start; `CheckLanguageTools` returns "no toolchain configured" |
 | Terminal is an IDE feature | Backend is cross-platform via go-pty; shell choices are detected at runtime | Cross-platform feature |
 | Workspace state in `localStorage["mervcode.workspace-state"]` | Current code uses a **backend registry** at `.mervcode/workspaces.json` plus `mervcode.last-root-path`; legacy key only read as fallback | Legacy docs partially stale |
 | CI/automation implied by `.github/` | No workflow files; only `i.js`, `.js`, `.ini` stubs | No automated validation |

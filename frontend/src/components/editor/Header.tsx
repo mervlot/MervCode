@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState, useCallback } from "react";
-import CommandPalette, { type Command } from "./CommandPalette";
-import TopMenu from "./TopMenu";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { GitStatus } from "../../../wailsjs/go/main/App";
 import { useTheme } from "../../contexts/ThemeContext";
 import type { FileTab } from "../../types";
-import { GitStatus } from "../../../wailsjs/go/main/App";
 import { AppIcon, navigationIcons } from "../icons";
+import CommandPalette, { type Command } from "./CommandPalette";
+import TopMenu from "./TopMenu";
 
 interface GitFileStatus {
   path: string;
@@ -17,6 +17,7 @@ interface GitStatusResult {
   branch: string;
   files: GitFileStatus[];
 }
+
 interface HeaderProps {
   terminalOpen: boolean;
   setTerminalOpen: React.Dispatch<React.SetStateAction<boolean>>;
@@ -31,9 +32,26 @@ interface HeaderProps {
   tabs: FileTab[];
   paletteOpen: boolean;
   setPaletteOpen: React.Dispatch<React.SetStateAction<boolean>>;
-  onOpenSettingsTab: () => void;
+  onOpenSettings: () => void;
+  onOpenFolder: () => void;
   onToggleDevTools: () => void;
   rootPath: string | undefined;
+}
+
+function relativePath(path: string, rootPath: string | undefined): string {
+  if (!rootPath) return path;
+  const normalizedRoot = rootPath.replace(/[\\/]+$/, "");
+  if (path.startsWith(normalizedRoot)) {
+    const rel = path.slice(normalizedRoot.length).replace(/^[\\/]+/, "");
+    if (rel) return rel;
+  }
+  return path;
+}
+
+function workspaceNameFromPath(rootPath: string | undefined): string | null {
+  if (!rootPath) return null;
+  const parts = rootPath.split(/[\\/]/).filter(Boolean);
+  return parts[parts.length - 1] ?? null;
 }
 
 export default function Header({
@@ -50,13 +68,13 @@ export default function Header({
   tabs,
   paletteOpen,
   setPaletteOpen,
-  onOpenSettingsTab,
+  onOpenSettings,
+  onOpenFolder,
   onToggleDevTools,
   rootPath,
 }: HeaderProps) {
   const { theme, toggleTheme } = useTheme();
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<GitStatusResult | null>(null);
 
   const commands: Command[] = useMemo(() => {
     const list: Command[] = [
@@ -64,7 +82,7 @@ export default function Header({
         id: "toggle-terminal",
         label: terminalOpen ? "Close Terminal" : "Open Terminal",
         category: "View",
-        shortcut: "Ctrl `",
+        shortcut: "Ctrl+`",
         icon: "terminal",
         run: () => setTerminalOpen((v) => !v),
       },
@@ -72,7 +90,7 @@ export default function Header({
         id: "toggle-sidebar",
         label: sidebarCollapsed ? "Show Sidebar" : "Hide Sidebar",
         category: "View",
-        shortcut: "Ctrl B",
+        shortcut: "Ctrl+B",
         icon: "layout-sidebar",
         run: () => setSidebarCollapsed((v) => !v),
       },
@@ -87,7 +105,7 @@ export default function Header({
         id: "save-file",
         label: "Save Active File",
         category: "File",
-        shortcut: "Ctrl S",
+        shortcut: "Ctrl+S",
         icon: "floppy",
         run: () => void saveActiveFile(),
       },
@@ -95,9 +113,11 @@ export default function Header({
         id: "close-tab",
         label: "Close Active Tab",
         category: "File",
-        shortcut: "Ctrl W",
+        shortcut: "Ctrl+W",
         icon: "x-lg",
-        run: () => activePath && closeTab(activePath),
+        run: () => {
+          if (activePath) closeTab(activePath);
+        },
       },
       {
         id: "close-all-tabs",
@@ -128,30 +148,24 @@ export default function Header({
       },
       {
         id: "open-settings",
-        label: "Settings",
+        label: "Open Settings",
         category: "Navigate",
         shortcut: "Ctrl+,",
         icon: "gear",
-        run: () => {
-          onOpenSettingsTab();
-        },
+        run: onOpenSettings,
       },
       {
         id: "open-folder",
         label: "Open Folder",
         category: "File",
         icon: "folder2-open",
-        run: () => {
-          setSidebarCollapsed(false);
-          setActiveTab("explorer");
-          window.dispatchEvent(new CustomEvent("mervcode:open-folder"));
-        },
+        run: onOpenFolder,
       },
       {
         id: "toggle-lsp-inspector",
-        label: "Developer: Toggle LSP Inspector",
+        label: "Toggle LSP Inspector",
         category: "Developer",
-        shortcut: "Ctrl Shift L",
+        shortcut: "Ctrl+Shift+L",
         icon: "bug",
         run: onToggleDevTools,
       },
@@ -174,35 +188,45 @@ export default function Header({
     theme,
     tabs,
     activePath,
-    onOpenSettingsTab,
+    setTerminalOpen,
+    setSidebarCollapsed,
+    toggleTheme,
+    saveActiveFile,
+    closeTab,
+    closeAllTabs,
+    setActiveTab,
+    setActivePath,
+    onOpenSettings,
+    onOpenFolder,
     onToggleDevTools,
   ]);
 
-  const [status, setStatus] = useState<GitStatusResult | null>(null);
   const refresh = useCallback(async () => {
     if (!rootPath) {
       setStatus(null);
       return;
     }
-    setLoading(true);
-    setError(null);
     try {
       const result = await GitStatus(rootPath);
       setStatus(result);
     } catch {
-      setError("Couldn't read git status.");
-    } finally {
-      setLoading(false);
+      setStatus(null);
     }
   }, [rootPath]);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  const activeTab = tabs.find((tab) => tab.path === activePath);
+  const workspaceName = workspaceNameFromPath(rootPath);
+  const title = activeTab ? relativePath(activeTab.path, rootPath) : "MervCode";
+
   return (
-    <header className="h-9 w-full bg-panel border-b border-subtle flex items-center select-none shrink-0">
+    <header className="relative flex h-9 w-full shrink-0 select-none items-center border-b border-subtle bg-panel">
       <TopMenu
-        onOpenSettingsTab={onOpenSettingsTab}
+        onOpenSettings={onOpenSettings}
+        onOpenFolder={onOpenFolder}
         saveActiveFile={saveActiveFile}
         toggleTheme={toggleTheme}
         terminalOpen={terminalOpen}
@@ -214,16 +238,40 @@ export default function Header({
         activePath={activePath}
         closeTab={closeTab}
       />
-      <div className="draggable flex-1 h-full flex items-center ">
-        <AppIcon
-          icon={navigationIcons["source-control"]}
-          size={20}
-          className="text-faint tracking-wide select-none mr-2"
-        />
-        <span className="text-[12px] font-semibold text-faint tracking-wide select-none">
-          {status?.branch}
-        </span>
+
+      <div className="draggable pointer-events-none absolute inset-0 z-0 flex items-center justify-center px-14 sm:px-32 lg:px-44">
+        <div className="pointer-events-auto flex min-w-0 max-w-full items-center gap-2 text-[12px]">
+          <span className="truncate font-medium text-secondary">{title}</span>
+          {workspaceName && (
+            <>
+              <span className="text-faint">—</span>
+              <span className="hidden truncate text-tertiary sm:inline">{workspaceName}</span>
+            </>
+          )}
+        </div>
       </div>
+
+      <div className="no-drag relative z-10 ml-auto mr-2 flex items-center gap-1.5">
+        {status?.isRepo && status.branch && (
+          <span className="mr-1 hidden items-center gap-1.5 rounded px-2 py-1 text-[11px] text-tertiary md:flex">
+            <AppIcon icon={navigationIcons["source-control"]} size={13} className="text-tertiary" />
+            <span className="max-w-32 truncate">{status.branch}</span>
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={() => setPaletteOpen(true)}
+          title="Command Palette (Ctrl+Shift+P)"
+          className="flex h-7 items-center gap-2 rounded border border-subtle bg-surface px-2 text-[11.5px] text-tertiary transition-colors hover:border-subtle-strong hover:bg-hover hover:text-secondary"
+        >
+          <AppIcon icon={navigationIcons.search} size={13} />
+          <span className="hidden sm:inline">Commands</span>
+          <kbd className="hidden rounded border border-subtle-strong px-1 py-px font-mono text-[10px] text-faint lg:inline">
+            Ctrl Shift P
+          </kbd>
+        </button>
+      </div>
+
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}

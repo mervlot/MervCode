@@ -46,7 +46,7 @@ export default class ErrorBoundary extends Component<
     if (this.state.error) {
       return (
         <div className='flex h-full w-full flex-col items-center justify-center gap-3 bg-canvas p-6 text-center'>
-          <div className='flex h-10 w-10 items-center justify-center rounded-lg border border-subtle-strong bg-surface'>
+          <div className='flex h-10 w-10 items-center justify-center rounded border border-subtle-strong bg-surface'>
             <i className='bi bi-exclamation-triangle text-lg text-accent' />
           </div>
           <p className='text-[13px] font-medium text-primary'>
@@ -59,6 +59,7 @@ export default class ErrorBoundary extends Component<
             rest of the editor is unaffected.
           </p>
           <button
+            type="button"
             onClick={this.reset}
             className='mt-1 rounded border border-subtle-strong bg-surface px-3 py-1.5 text-[11px] text-secondary hover:text-primary hover:bg-hover transition-colors'
           >

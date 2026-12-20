@@ -10,6 +10,7 @@ import {
   GradleTasks,
   GradleTest,
   JavaEnv,
+  KotlinEnvironment,
   KPMAdd,
   KPMInfo,
   KPMInit,
@@ -29,12 +30,14 @@ import {
   errorText,
   inputClass,
   monoClass,
+  panelHeaderClass,
   primaryButtonClass,
   sectionBodyClass,
   sectionHeaderClass,
   sectionLabelClass,
   shortPath,
 } from "./android/shared";
+import PathValue from "./PathValue";
 
 interface JvmPanelProps {
   onBack: () => void;
@@ -55,10 +58,14 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
   const [jdks, setJdks] = useState<main.JDKInfo[]>([]);
   const [resolved, setResolved] = useState<main.JDKInfo | null>(null);
   const [jdkError, setJdkError] = useState<string | null>(null);
+  const [kotlinEnv, setKotlinEnv] = useState<main.KotlinEnvironment | null>(null);
+  const [kotlinEnvError, setKotlinEnvError] = useState<string | null>(null);
+  const [kotlinLspPath, setKotlinLspPath] = useState("");
 
   const [gradle, setGradle] = useState<main.GradleProjectInfo | null>(null);
   const [gradleTasksList, setGradleTasksList] = useState<string[]>([]);
   const [installVersion, setInstallVersion] = useState("");
+  const [gradleInstallProgress, setGradleInstallProgress] = useState("");
 
   const [kpm, setKpm] = useState<main.KPMStatus | null>(null);
   const [manifest, setManifest] = useState<main.KPMManifest | null>(null);
@@ -70,7 +77,7 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
   const [initGroup, setInitGroup] = useState("com.example");
   const [initVersion, setInitVersion] = useState("1.0.0");
 
-  const [running, setRunning] = useState<"gradle" | "kpm" | null>(null);
+  const [running, setRunning] = useState<"gradle" | "gradle-install" | "kpm" | null>(null);
   const runningRef = useRef(false);
   const [outputTitle, setOutputTitle] = useState("");
   const [output, setOutput] = useState("");
@@ -82,6 +89,10 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
   }, [running]);
 
   useEffect(() => {
+    setKotlinLspPath(config?.kotlinLspPath ?? "");
+  }, [config?.kotlinLspPath]);
+
+  useEffect(() => {
     const offGradle = EventsOn(
       "gradle:output",
       (event: { runId?: string; chunk?: string } = {}) => {
@@ -89,27 +100,36 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
         setOutput((prev) => (prev + event.chunk).slice(-200_000));
       },
     );
-    const offKpm = EventsOn(
-      "kpm:output",
-      (event: { runId?: string; chunk?: string } = {}) => {
-        if (!runningRef.current || !event.chunk) return;
-        setOutput((prev) => (prev + event.chunk).slice(-200_000));
+    const offGradleInstall = EventsOn(
+      "gradle:installProgress",
+      (event: { status?: string; message?: string; percent?: number } = {}) => {
+        if (event.message) setGradleInstallProgress(event.message);
       },
     );
+    const offKpm = EventsOn("kpm:output", (event: { runId?: string; chunk?: string } = {}) => {
+      if (!runningRef.current || !event.chunk) return;
+      setOutput((prev) => (prev + event.chunk).slice(-200_000));
+    });
     return () => {
       offGradle();
+      offGradleInstall();
       offKpm();
     };
   }, []);
 
   const loadEnvironment = useCallback(async () => {
     setError(null);
+    setKotlinEnvError(null);
     try {
-      const [javaEnv, detected, resolvedJdk] = await Promise.all([
+      const [javaEnv, detected, resolvedJdk, kotlinEnvironment] = await Promise.all([
         JavaEnv(),
         DetectJDKs(),
         ResolveJDK().catch((err: unknown) => {
           setJdkError(errorText(err));
+          return null;
+        }),
+        KotlinEnvironment().catch((err: unknown) => {
+          setKotlinEnvError(errorText(err));
           return null;
         }),
       ]);
@@ -118,6 +138,7 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
       setJdks(detected);
       setResolved(resolvedJdk);
       if (resolvedJdk) setJdkError(null);
+      setKotlinEnv(kotlinEnvironment);
     } catch (err) {
       setError(errorText(err));
     }
@@ -134,7 +155,10 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
       // the task list when the build is usable, otherwise the list is noise
       // on top of the sync error.
       setGradle(info);
-      if (info.status?.available) {
+      // Only ask for tasks when this folder actually is a Gradle project.
+      // Managed Gradle being installed does not make an arbitrary folder a
+      // Gradle build, and `gradle tasks` on one can take tens of seconds.
+      if (info.isGradle && info.status?.available) {
         const tasks = await GradleTasks(rootPath).catch(() => [] as string[]);
         setGradleTasksList(tasks);
         info = await GradleInfo(rootPath);
@@ -208,22 +232,19 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
     [config, env?.config, loadEnvironment, loadGradle, loadKpm],
   );
 
-  const finishGradle = useCallback(
-    (title: string, result: main.GradleResult) => {
-      setOutput(result.output || "(no output)");
-      setOutputTitle(title);
-      if (result.ok) {
-        setMessage(`${title} succeeded in ${(result.durationMs / 1000).toFixed(1)}s.`);
-      } else if (result.cancelled) {
-        setMessage(`${title} cancelled.`);
-      } else if (result.timedOut) {
-        setMessage(`${title} timed out.`);
-      } else {
-        setMessage(`${title} failed (exit ${result.exitCode}).`);
-      }
-    },
-    [],
-  );
+  const finishGradle = useCallback((title: string, result: main.GradleResult) => {
+    setOutput(result.output || "(no output)");
+    setOutputTitle(title);
+    if (result.ok) {
+      setMessage(`${title} succeeded in ${(result.durationMs / 1000).toFixed(1)}s.`);
+    } else if (result.cancelled) {
+      setMessage(`${title} cancelled.`);
+    } else if (result.timedOut) {
+      setMessage(`${title} timed out.`);
+    } else {
+      setMessage(`${title} failed (exit ${result.exitCode}).`);
+    }
+  }, []);
 
   const runGradle = useCallback(
     async (title: string, action: () => Promise<main.GradleResult>) => {
@@ -295,37 +316,49 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
   const offline = config?.offline ?? env?.config.offline ?? false;
   const kpmOffline = config?.kpmOffline ?? env?.config.kpmOffline ?? false;
   const busy = running !== null;
+  const installingGradle = running === "gradle-install";
   const projectReady = Boolean(rootPath);
 
   return (
-    <div className="flex h-full flex-col bg-panel text-primary">
-      <div className={sectionHeaderClass}>
-        <div className="flex items-center gap-2">
-          <button type="button" className={buttonClass} onClick={onBack}>
-            Back
-          </button>
-          <span className={sectionLabelClass}>Java &amp; Kotlin</span>
+    <div className="flex h-full flex-col overflow-hidden bg-panel text-primary">
+      <div className={panelHeaderClass}>
+        <button
+          type="button"
+          onClick={onBack}
+          title="Back"
+          aria-label="Back to Explorer"
+          className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-tertiary transition-colors hover:bg-hover hover:text-primary"
+        >
+          <i className="bi bi-chevron-left text-[14px]" />
+        </button>
+        <div className="flex min-w-0 flex-1 items-baseline gap-2">
+          <span className="truncate text-[12.5px] font-medium text-primary">Java &amp; Kotlin</span>
+          <span className="truncate font-mono text-[10.5px] text-tertiary">
+            {resolved ? `JDK ${resolved.major}` : "No JDK"}
+          </span>
         </div>
         <button
           type="button"
-          className={buttonClass}
           disabled={busy}
           onClick={() => {
             void loadEnvironment();
             void loadGradle();
             void loadKpm();
           }}
+          title="Refresh Java & Kotlin environment"
+          aria-label="Refresh Java and Kotlin environment"
+          className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-tertiary transition-colors hover:bg-hover hover:text-primary disabled:opacity-40"
         >
-          Refresh
+          <i className={`bi bi-arrow-clockwise text-[12px] ${busy ? "animate-spin" : ""}`} />
         </button>
       </div>
 
-      <div className="flex-1 overflow-auto">
+      <div className="panel-sections min-h-0 flex-1 overflow-y-auto">
         {/* ── JDK ─────────────────────────────────────────────────────── */}
         <section>
           <div className={sectionHeaderClass}>
             <span className={sectionLabelClass}>JDK</span>
-            <span className="text-[10px] text-tertiary">
+            <span className="text-[11px] text-tertiary">
               {resolved ? `Java ${resolved.major}` : "not resolved"}
             </span>
           </div>
@@ -338,19 +371,20 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
                 </span>
               </div>
               {resolved && (
-                <div className="font-mono text-[10px] break-words text-tertiary">
-                  {resolved.home} ({resolved.source})
+                <div className="space-y-1">
+                  <PathValue label="Resolved JDK home" value={resolved.home} />
+                  <div className="text-[10.5px] text-tertiary">Source: {resolved.source}</div>
                 </div>
               )}
-              {jdkError && <div className="text-[11px] text-yellow-400">{jdkError}</div>}
+              {jdkError && <div className="text-[11.5px] text-warning">{jdkError}</div>}
               {!resolved && (
-                <div className="text-[11px] text-red-400">
+                <div className="text-[11.5px] text-danger">
                   No compatible JDK found. Install JDK 17+ or set one below.
                 </div>
               )}
             </div>
             <label className="block space-y-1">
-              <span className="text-[11px] text-tertiary">Preferred JDK</span>
+              <span className="text-[11.5px] text-tertiary">Preferred JDK</span>
               <select
                 className={inputClass}
                 value={config?.jdkPath || ""}
@@ -365,26 +399,127 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
                 ))}
               </select>
             </label>
-            <div className="grid grid-cols-2 gap-2 text-[11px] text-tertiary">
+            <div className="grid grid-cols-2 gap-2 text-[11.5px] text-tertiary">
               <div>
                 JDTLS:{" "}
-                <span className={env?.jdtlsAvailable ? "text-green-400" : "text-red-400"}>
+                <span className={env?.jdtlsAvailable ? "text-success" : "text-danger"}>
                   {env?.jdtlsAvailable ? "available" : "missing"}
                 </span>
               </div>
               <div>
                 Kotlin LSP:{" "}
-                <span className={env?.kotlinAvailable ? "text-green-400" : "text-red-400"}>
+                <span className={env?.kotlinAvailable ? "text-success" : "text-danger"}>
                   {env?.kotlinAvailable ? "available" : "missing"}
                 </span>
               </div>
             </div>
             {env?.jdtlsError && (
-              <div className="text-[11px] text-red-400">JDTLS: {env.jdtlsError}</div>
+              <div className="text-[11.5px] text-danger">JDTLS: {env.jdtlsError}</div>
             )}
             {env?.kotlinError && (
-              <div className="text-[11px] text-red-400">Kotlin: {env.kotlinError}</div>
+              <div className="text-[11.5px] text-danger">Kotlin: {env.kotlinError}</div>
             )}
+          </div>
+        </section>
+
+        {/* ── Kotlin ──────────────────────────────────────────────────── */}
+        <section>
+          <div className={sectionHeaderClass}>
+            <span className={sectionLabelClass}>Kotlin</span>
+            <span
+              className={`text-[11px] ${
+                kotlinEnv?.languageServer?.functional ? "text-success" : "text-warning"
+              }`}
+            >
+              {kotlinEnv
+                ? kotlinEnv.languageServer?.functional
+                  ? kotlinEnv.languageServer.version
+                    ? `LSP ${kotlinEnv.languageServer.version}`
+                    : "LSP ready"
+                  : "LSP unavailable"
+                : kotlinEnvError
+                  ? "error"
+                  : "checking…"}
+            </span>
+          </div>
+          <div className={sectionBodyClass}>
+            {kotlinEnvError && (
+              <div className="whitespace-pre-wrap text-[11.5px] text-danger">{kotlinEnvError}</div>
+            )}
+            {!kotlinEnv && !kotlinEnvError && (
+              <div className="text-[11.5px] text-tertiary">Reading Kotlin environment…</div>
+            )}
+            {kotlinEnv && (
+              <div className="space-y-3">
+                <div className="-mx-3 divide-y divide-subtle border-y border-subtle">
+                  {kotlinEnv.components.map((component) => {
+                    const ready = component.installed && component.functional;
+                    return (
+                      <div
+                        key={component.id}
+                        className="flex items-start gap-2.5 px-3 py-3 text-[11.5px]"
+                      >
+                        <span
+                          className={`mt-1 h-1.5 w-1.5 shrink-0 rounded-full ${
+                            ready ? "bg-success" : component.required ? "bg-danger" : "bg-warning"
+                          }`}
+                        />
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex items-baseline gap-2">
+                            <span className="text-secondary">{component.name}</span>
+                            {component.version && (
+                              <span className="font-mono text-[10.5px] text-tertiary">
+                                {component.version}
+                              </span>
+                            )}
+                          </div>
+                          {ready && component.path && (
+                            <PathValue label={`${component.name} path`} value={component.path} />
+                          )}
+                          {!component.functional && component.error && (
+                            <div className="text-[10.5px] break-words text-warning">
+                              {component.error}
+                            </div>
+                          )}
+                          {!ready && component.installHint && (
+                            <div className="text-[10.5px] leading-relaxed break-words text-tertiary">
+                              {component.installHint}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <p className="text-[10.5px] leading-snug text-tertiary">
+                  Kotlin toolchain components are installed outside MervCode. Use the paths above or
+                  configure overrides below.
+                </p>
+              </div>
+            )}
+            <label className="block space-y-1">
+              <span className="text-[11.5px] text-tertiary">Kotlin LSP directory override</span>
+              <div className="flex min-w-0 gap-1.5">
+                <input
+                  className={inputClass}
+                  value={kotlinLspPath}
+                  placeholder="Auto-detect bundled runtime/kotlin/kotlin-lsp-<platform>"
+                  disabled={busy || !config}
+                  spellCheck={false}
+                  onChange={(e) => setKotlinLspPath(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className={buttonClass}
+                  disabled={
+                    busy || !config || kotlinLspPath.trim() === (config.kotlinLspPath ?? "")
+                  }
+                  onClick={() => void saveConfig({ kotlinLspPath: kotlinLspPath.trim() })}
+                >
+                  Save
+                </button>
+              </div>
+            </label>
           </div>
         </section>
 
@@ -393,9 +528,7 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
           <div className={sectionHeaderClass}>
             <span className={sectionLabelClass}>Gradle</span>
             <span
-              className={`text-[10px] ${
-                gradleStatus?.available ? "text-green-400" : "text-red-400"
-              }`}
+              className={`text-[11px] ${gradleStatus?.available ? "text-success" : "text-danger"}`}
             >
               {gradleStatus?.available
                 ? `${gradleStatus.source}${gradleStatus.version ? ` ${gradleStatus.version}` : ""}`
@@ -404,37 +537,62 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
           </div>
           <div className={sectionBodyClass}>
             {!projectReady && (
-              <div className="text-[11px] text-tertiary">Open a folder to inspect Gradle.</div>
+              <div className="text-[11.5px] text-tertiary">Open a folder to inspect Gradle.</div>
             )}
             {projectReady && gradleStatus && (
               <>
-                <div className="font-mono text-[10px] break-words text-tertiary">
-                  {gradleStatus.command || "—"}
+                <div className="space-y-2">
+                  <div className="text-[11px] text-tertiary">
+                    <span className="mb-1 block">Command</span>
+                    {gradleStatus.command ? (
+                      <PathValue label="Gradle command" value={gradleStatus.command} />
+                    ) : (
+                      <span className="font-mono text-[10.5px]">—</span>
+                    )}
+                  </div>
+                  {gradleStatus.javaHome && (
+                    <div className="text-[11px] text-tertiary">
+                      <span className="mb-1 block">Java home</span>
+                      <PathValue label="Gradle Java home" value={gradleStatus.javaHome} />
+                    </div>
+                  )}
+                  {gradleStatus.wrapper && (
+                    <div className="text-[11px] text-tertiary">
+                      <span className="mb-1 block">Wrapper</span>
+                      <PathValue label="Gradle wrapper" value={gradleStatus.wrapper} />
+                    </div>
+                  )}
                 </div>
-                {gradleStatus.javaHome && (
-                  <div className="text-[10px] text-tertiary">
-                    Java home: <span className="font-mono">{gradleStatus.javaHome}</span>
-                  </div>
-                )}
-                {gradleStatus.wrapper && (
-                  <div className="text-[10px] text-tertiary">
-                    Wrapper: <span className="font-mono">{gradleStatus.wrapper}</span>
-                  </div>
-                )}
                 {gradleStatus.error && (
-                  <div className="text-[11px] text-red-400">{gradleStatus.error}</div>
+                  <div className="text-[11.5px] text-danger">{gradleStatus.error}</div>
                 )}
                 {gradle && !gradle.isGradle && (
-                  <div className="text-[11px] text-yellow-400">
+                  <div className="text-[11.5px] text-warning">
                     No build.gradle(.kts) or settings.gradle(.kts) found at the workspace root.
                   </div>
                 )}
                 {gradle?.modules?.length ? (
-                  <div className="text-[10px] text-tertiary">
-                    Modules: {gradle.modules.map((m) => m.path).join(", ")}
+                  <div className="space-y-1 text-[11px] text-tertiary">
+                    <div>Modules ({gradle.modules.length})</div>
+                    <div className="flex flex-wrap gap-1">
+                      {gradle.modules.slice(0, 6).map((m) => (
+                        <span
+                          key={m.path}
+                          className="max-w-full truncate rounded border border-subtle bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-secondary"
+                          title={m.path}
+                        >
+                          {m.path}
+                        </span>
+                      ))}
+                      {gradle.modules.length > 6 && (
+                        <span className="text-[10px] text-tertiary">
+                          +{gradle.modules.length - 6} more
+                        </span>
+                      )}
+                    </div>
                   </div>
                 ) : null}
-                <label className="flex items-center gap-2 text-[11px] text-secondary">
+                <label className="flex items-center gap-2 text-[11.5px] text-secondary">
                   <input
                     type="checkbox"
                     checked={offline}
@@ -443,8 +601,8 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
                   />
                   Offline mode
                 </label>
-                <div className="text-[10px] text-tertiary">{OFFLINE_HINT}</div>
-                <div className="flex flex-wrap gap-2">
+                <div className="text-[11px] text-tertiary">{OFFLINE_HINT}</div>
+                <div className="flex flex-wrap gap-1.5">
                   <button
                     type="button"
                     className={primaryButtonClass}
@@ -487,8 +645,8 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
                   </button>
                 </div>
                 {gradleTasksList.length > 0 && (
-                  <details className="rounded border border-subtle">
-                    <summary className="cursor-pointer px-2 py-1 text-[11px] text-tertiary">
+                  <details className="-mx-3 border-y border-subtle">
+                    <summary className="cursor-pointer px-3 py-2.5 text-[11.5px] text-tertiary">
                       Tasks ({gradleTasksList.length})
                     </summary>
                     <div className="max-h-48 overflow-auto border-t border-subtle">
@@ -497,11 +655,9 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
                           type="button"
                           key={task}
                           disabled={busy}
-                          className="block w-full px-2 py-1 text-left font-mono text-[10px] text-secondary transition-colors hover:bg-hover disabled:opacity-40"
+                          className="block w-full px-3 py-2 text-left font-mono text-[11px] text-secondary transition-colors hover:bg-hover disabled:opacity-40"
                           onClick={() =>
-                            void runGradle(task, () =>
-                              GradleBuild(rootPath ?? "", [task]),
-                            )
+                            void runGradle(task, () => GradleBuild(rootPath ?? "", [task]))
                           }
                         >
                           {task}
@@ -510,50 +666,64 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
                     </div>
                   </details>
                 )}
-                <div className="flex items-end gap-2">
-                  <label className="min-w-0 flex-1 space-y-1">
-                    <span className="text-[11px] text-tertiary">
-                      Install managed Gradle (e.g. 9.9.4)
-                    </span>
-                    <input
-                      className={inputClass}
-                      value={installVersion}
-                      placeholder="9.9.4"
-                      disabled={busy}
-                      onChange={(e) => setInstallVersion(e.target.value)}
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    className={buttonClass}
-                    disabled={busy || !installVersion.trim()}
-                    onClick={() => {
-                      const version = installVersion.trim();
-                      setRunning("gradle");
-                      setMessage(null);
-                      setError(null);
-                      void GradleInstall(version)
-                        .then(async (status) => {
-                          setMessage(
-                            status.available
-                              ? `Gradle ${status.version || version} ready (${status.source}).`
-                              : status.error || "Install finished but Gradle is still unavailable.",
-                          );
-                          await loadEnvironment();
-                          await loadGradle();
-                        })
-                        .catch((err: unknown) => setError(errorText(err)))
-                        .finally(() => setRunning(null));
-                    }}
-                  >
-                    Install
-                  </button>
-                </div>
               </>
             )}
             {projectReady && !gradleStatus && (
-              <div className="text-[11px] text-tertiary">Reading Gradle status…</div>
+              <div className="text-[11.5px] text-tertiary">Reading Gradle status…</div>
             )}
+            <div className="-mx-3 space-y-3 border-t border-subtle px-3 pt-3">
+              <div className="flex items-end gap-2">
+                <label className="min-w-0 flex-1 space-y-1">
+                  <span className="text-[11.5px] text-tertiary">
+                    Install managed Gradle (default 9.9.4)
+                  </span>
+                  <input
+                    className={inputClass}
+                    value={installVersion}
+                    placeholder="9.9.4"
+                    disabled={busy}
+                    onChange={(e) => setInstallVersion(e.target.value)}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className={buttonClass}
+                  disabled={busy}
+                  onClick={() => {
+                    const version = installVersion.trim();
+                    setRunning("gradle-install");
+                    runningRef.current = true;
+                    setGradleInstallProgress("");
+                    setMessage(null);
+                    setError(null);
+                    void GradleInstall(version)
+                      .then(async (status) => {
+                        setMessage(
+                          status.available
+                            ? `Gradle ${status.version || version || "managed"} ready (${status.source}).`
+                            : status.error || "Install finished but Gradle is still unavailable.",
+                        );
+                        await loadEnvironment();
+                        await loadGradle();
+                      })
+                      .catch((err: unknown) => setError(errorText(err)))
+                      .finally(() => {
+                        runningRef.current = false;
+                        setRunning(null);
+                      });
+                  }}
+                >
+                  {installingGradle ? "Installing…" : "Install"}
+                </button>
+              </div>
+              {gradleInstallProgress && (
+                <div className="text-[11px] break-words text-tertiary">{gradleInstallProgress}</div>
+              )}
+              <p className="text-[10.5px] leading-snug text-tertiary">
+                Managed Gradle is downloaded from gradle.org, checksum-verified, and stored in
+                MervCode&apos;s data directory. It works even without an open project.
+              </p>
+            </div>
           </div>
         </section>
 
@@ -561,26 +731,16 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
         <section>
           <div className={sectionHeaderClass}>
             <span className={sectionLabelClass}>KPM</span>
-            <span
-              className={`text-[10px] ${
-                kpm?.available ? "text-green-400" : "text-red-400"
-              }`}
-            >
-              {kpm?.available
-                ? kpm.version
-                  ? `v${kpm.version}`
-                  : "available"
-                : "not installed"}
+            <span className={`text-[11px] ${kpm?.available ? "text-success" : "text-danger"}`}>
+              {kpm?.available ? (kpm.version ? `v${kpm.version}` : "available") : "not installed"}
             </span>
           </div>
           <div className={sectionBodyClass}>
-            {kpm?.path && (
-              <div className="font-mono text-[10px] break-words text-tertiary">{kpm.path}</div>
-            )}
-            {kpm?.error && <div className="text-[11px] text-red-400">{kpm.error}</div>}
+            {kpm?.path && <PathValue label="KPM path" value={kpm.path} />}
+            {kpm?.error && <div className="text-[11.5px] text-danger">{kpm.error}</div>}
             {kpm?.available && (
               <>
-                <label className="flex items-center gap-2 text-[11px] text-secondary">
+                <label className="flex items-center gap-2 text-[11.5px] text-secondary">
                   <input
                     type="checkbox"
                     checked={kpmOffline}
@@ -591,24 +751,24 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
                 </label>
                 {kpm.isProject ? (
                   <>
-                    <div className="text-[11px] text-secondary">
+                    <div className="text-[11.5px] text-secondary">
                       {manifest?.name || "project"}
                       {manifest?.version ? ` ${manifest.version}` : ""}
                       {manifest?.group ? ` · ${manifest.group}` : ""}
                     </div>
-                    <div className="text-[10px] text-tertiary">
-                      Lockfile: {kpm.hasLock ? "present" : "missing"} · Cache:{" "}
-                      <span className="font-mono">{shortPath(kpm.cacheDir || "—", 40)}</span>
+                    <div className="space-y-1 text-[11px] text-tertiary">
+                      <div>Lockfile: {kpm.hasLock ? "present" : "missing"}</div>
+                      {kpm.cacheDir ? (
+                        <PathValue label="KPM cache directory" value={kpm.cacheDir} />
+                      ) : null}
                     </div>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-1.5">
                       <button
                         type="button"
                         className={primaryButtonClass}
                         disabled={busy || !kpmTask}
                         onClick={() =>
-                          void runKpm(`kpm ${kpmTask}`, () =>
-                            KPMRun(rootPath ?? "", kpmTask, []),
-                          )
+                          void runKpm(`kpm ${kpmTask}`, () => KPMRun(rootPath ?? "", kpmTask, []))
                         }
                       >
                         Run task
@@ -622,7 +782,7 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
                         Cancel
                       </button>
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex min-w-0 gap-1.5">
                       <select
                         className={inputClass}
                         value={kpmTask}
@@ -638,31 +798,30 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
                       </select>
                     </div>
                     <div className="space-y-1">
-                      <div className="text-[11px] text-tertiary">Dependencies</div>
-                      {(manifest?.dependencies &&
-                        Object.keys(manifest.dependencies).length > 0) ||
+                      <div className="text-[11.5px] text-tertiary">Dependencies</div>
+                      {(manifest?.dependencies && Object.keys(manifest.dependencies).length > 0) ||
                       (manifest?.devDependencies &&
                         Object.keys(manifest.devDependencies).length > 0) ? (
                         <ul className="space-y-0.5">
                           {Object.entries(manifest?.dependencies ?? {}).map(([name, ver]) => (
-                            <li key={`dep-${name}`} className="font-mono text-[10px] text-secondary">
+                            <li
+                              key={`dep-${name}`}
+                              className="font-mono text-[11px] text-secondary"
+                            >
                               {name}: {String(ver)}
                             </li>
                           ))}
                           {Object.entries(manifest?.devDependencies ?? {}).map(([name, ver]) => (
-                            <li
-                              key={`dev-${name}`}
-                              className="font-mono text-[10px] text-tertiary"
-                            >
+                            <li key={`dev-${name}`} className="font-mono text-[11px] text-tertiary">
                               {name}: {String(ver)} (dev)
                             </li>
                           ))}
                         </ul>
                       ) : (
-                        <div className="text-[10px] text-tertiary">No dependencies recorded.</div>
+                        <div className="text-[11px] text-tertiary">No dependencies recorded.</div>
                       )}
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex min-w-0 gap-1.5">
                       <input
                         className={inputClass}
                         placeholder="group:artifact:version"
@@ -684,7 +843,7 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
                         Add
                       </button>
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex min-w-0 gap-1.5">
                       <input
                         className={inputClass}
                         placeholder="coordinate to remove"
@@ -709,7 +868,7 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
                   </>
                 ) : (
                   <>
-                    <div className="text-[11px] text-tertiary">
+                    <div className="text-[11.5px] text-tertiary">
                       No kpm.json in this folder. Create a KPM project:
                     </div>
                     <input
@@ -719,7 +878,7 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
                       disabled={busy || !projectReady}
                       onChange={(e) => setInitName(e.target.value)}
                     />
-                    <div className="flex gap-2">
+                    <div className="flex min-w-0 gap-1.5">
                       <input
                         className={inputClass}
                         placeholder="group"
@@ -759,7 +918,7 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
               </>
             )}
             {!kpm && projectReady && (
-              <div className="text-[11px] text-tertiary">Looking for a KPM binary…</div>
+              <div className="text-[11.5px] text-tertiary">Looking for a KPM binary…</div>
             )}
           </div>
         </section>
@@ -784,18 +943,18 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
           <div className={sectionBodyClass}>
             {message && (
               <div
-                className={`text-[11px] ${
-                  message.includes("succeeded") ? "text-green-400" : "text-yellow-400"
+                className={`text-[11.5px] ${
+                  message.includes("succeeded") ? "text-success" : "text-warning"
                 }`}
               >
                 {message}
               </div>
             )}
-            {error && <div className="text-[11px] text-red-400">{error}</div>}
+            {error && <div className="text-[11.5px] text-danger">{error}</div>}
             {output ? (
               <pre className={monoClass}>{output}</pre>
             ) : (
-              <div className="text-[11px] text-tertiary">
+              <div className="text-[11.5px] text-tertiary">
                 Run a Gradle or KPM action to see its output here.
               </div>
             )}

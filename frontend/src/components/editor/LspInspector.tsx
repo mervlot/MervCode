@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ListLSPServers, KillLSPServer } from "../../../wailsjs/go/main/App";
-import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import type { ConnectionSnapshot } from "../../editor/lsp/connection";
 import {
   getConnectionByKey,
@@ -90,13 +89,9 @@ export default function LspInspector({
 
     refresh();
     const interval = setInterval(refresh, 1000);
-    const unsubStart = EventsOn("lsp:serverStarted", refresh);
-    const unsubStop = EventsOn("lsp:serverStopped", refresh);
     return () => {
       cancelled = true;
       clearInterval(interval);
-      unsubStart();
-      unsubStop();
     };
   }, [open]);
 
@@ -109,7 +104,7 @@ export default function LspInspector({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex h-[85vh] w-[92vw] max-w-6xl overflow-hidden rounded-lg border border-subtle-strong bg-surface shadow-app"
+        className="flex h-[85vh] w-[92vw] max-w-6xl overflow-hidden rounded-md border border-subtle-strong bg-surface shadow-app"
       >
         <nav className="flex w-52 shrink-0 flex-col border-r border-subtle bg-panel py-2">
           <div className="px-3 pb-2 pt-1 text-[11px] font-semibold uppercase tracking-wider text-faint">
@@ -322,7 +317,7 @@ function DocumentsSection({
           key={`${conn.key}:${uri}`}
           className="flex items-center gap-2 border-b border-subtle/60 py-1.5"
         >
-          <span className="rounded bg-accent-soft px-1.5 py-0.5 text-[10.5px] text-accent">
+          <span className="rounded bg-accent-soft px-1.5 py-0.5 text-[10.5px] text-accent-fg">
             {conn.lang}
           </span>
           <span className="truncate text-secondary" title={uri}>
@@ -372,7 +367,7 @@ function CapabilitiesSection({
                 key={label}
                 className={`rounded px-1.5 py-0.5 ${
                   supported
-                    ? "bg-accent-soft text-accent"
+                    ? "bg-accent-soft text-accent-fg"
                     : "bg-hover text-faint line-through"
                 }`}
               >
@@ -600,7 +595,7 @@ function LogsSection({ entries }: { entries: readonly LogEntry[] }) {
             style={{ borderColor: color }}
           >
             <span className="text-faint">{time}</span>{" "}
-            <span className="text-accent">[{entry.lang}]</span>{" "}
+            <span className="text-accent-fg">[{entry.lang}]</span>{" "}
             {entry.kind === "lifecycle" ? (
               <span style={{ color }}>
                 {entry.event}

@@ -46,12 +46,22 @@ const extensionMap: Record<string, string> = {
 
   c: "c",
   h: "c",
+  i: "c",
   cpp: "cpp",
   cc: "cpp",
   cxx: "cpp",
+  "c++": "cpp",
   hpp: "cpp",
   hh: "cpp",
   hxx: "cpp",
+  "h++": "cpp",
+  inl: "cpp",
+  ipp: "cpp",
+  tpp: "cpp",
+  ii: "cpp",
+  asm: "asm",
+  s: "asm",
+  nasm: "asm",
 
   cs: "csharp",
 

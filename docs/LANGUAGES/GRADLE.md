@@ -51,6 +51,12 @@ in the panel so the choice is never ambiguous.
 
 ## Managed installation
 
+The **Java & Kotlin** panel's Gradle section exposes **Install managed Gradle**
+with an optional version input (default `9.9.4`). It is usable without an open
+project; after installation the panel refreshes the environment and Gradle status,
+and progress messages render from `gradle:installProgress`. Running tasks still
+requires an open project.
+
 `GradleInstall(version)`:
 
 1. Validates the version (`^[0-9]+\.[0-9]+(\.[0-9]+)?$`).

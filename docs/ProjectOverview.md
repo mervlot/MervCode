@@ -55,6 +55,9 @@ flowchart TD
 | `kotlin.go` | Bundled JetBrains Kotlin LSP resolution and launch helpers. |
 | `eslint.go`, `golangci-lint.go`, `checkstyle.go`, `ktlint.go` | Linter argument/parsing integrations. |
 | `google_java_format.go`, `ktfmt.go` | Formatter integrations. |
+| `jdk.go`, `gradle.go`, `kotlin_env.go`, `kpm.go`, `kpm_lsp.go` | JDK/config selection, Gradle actions/install, Kotlin component detection, KPM actions/JVM bridge. |
+| `go_toolchain.go`, `go_language.go`, `go_install.go`, `go_project.go` | Go environment detection/selection, managed installs, tool installs, project actions. |
+| `android.go`, `android_project.go`, `android_monitor.go`, `adb.go`, `scrcpy.go` | Android config/environment, build/run, device monitor, ADB, screen mirroring. |
 
 ## Frontend responsibilities
 
@@ -77,7 +80,7 @@ flowchart TD
 `Home.tsx` composes the app shell:
 
 - Header/menu/command palette.
-- Sidebar with explorer/search/git/settings/dev tools panels.
+- Sidebar with Explorer, Search, Source Control, Android, Java & Kotlin, Go, C/C++, and Rust panels (Settings is a full-window page from the rail).
 - Editor area with tab bar, editor host, and terminal.
 - Status bar.
 
@@ -94,6 +97,11 @@ Examples:
 - Go: `go.mod`
 - TypeScript family: `package.json`, `tsconfig.json`, `jsconfig.json`
 - Java/Kotlin: `pom.xml`, `build.gradle`, `build.gradle.kts`, `settings.gradle`, `kpm.json`, etc.
+- C/C++: `compile_commands.json`, `CMakeLists.txt`, `Makefile`, etc.
+- Rust: `Cargo.toml`, `Cargo.lock`, `.cargo/config.toml`, `rust-toolchain.toml`
+
+Cargo workspace members therefore resolve to the workspace root, giving the
+whole workspace one shared `LSPConnection`/rust-analyzer server.
 
 This allows a single opened folder to contain multiple language projects with separate LSP connections.
 
@@ -109,7 +117,32 @@ All language tools are registered in `toolchain.go` as `LanguageToolchain` objec
 - runtime binary and install URL
 - automatic installers and manual hints
 
-Formatter and linter execution is centralized in `FormatDocument` and `LintDocument`. Individual linter output formats are parsed by small focused files like `eslint.go`, `checkstyle.go`, and `ktlint.go`.
+Formatter and linter execution is centralized in `FormatDocument` and `LintDocument`. Individual linter output formats are parsed by small focused files like `eslint.go`, `checkstyle.go`, `rust_language.go`, and `ktlint.go`.
+
+## Rust model
+
+Rust is a canonical `rust` toolchain (`rust_toolchain.go`, `rust_language.go`,
+`rust_project.go`):
+
+- Host tooling is discovered by executing `rustc`, `cargo`, `rustup`,
+  `rust-analyzer`, `rustfmt`, and `cargo clippy --version`, with explicit path
+  overrides persisted in `MervCode/rust.json`. Rustup shims without their
+  component are reported installed-but-nonfunctional.
+- `ResolveRustLSP` launches rust-analyzer through the same bridge/connection
+  model; `GetLanguageProfile("rust", root)` returns direct rust-analyzer
+  initialization options built from Rust config (`checkOnSave`,
+  `check.command`, `cargo.target`/`features`/`extraEnv`/`extraArgs`).
+- Formatting is `rustfmt --edition <manifest edition> --emit stdout` over stdin;
+  linting is `cargo clippy --message-format=json --all-targets` on saved project
+  content, parsed and filtered to the open file.
+- Cargo actions (inspect, build, run, check, test, Clippy, format, clean,
+  dependency add/remove, create templates) stream `rust:started`/`rust:output`/
+  `rust:done`, support cancellation with process-tree kill, and never fake
+  package management.
+- The `rust:selected` terminal profile injects the selected Rust/Cargo
+  environment into the normal host shell. Detailed documentation:
+  [`LANGUAGES/RUST.md`](LANGUAGES/RUST.md). No DAP/CodeLLDB debugger is
+  implemented.
 
 ## TypeScript family model
 
@@ -137,7 +170,7 @@ Settings flow:
 1. Interface: `frontend/src/types.ts`
 2. Defaults/load/save/reset: `frontend/src/hooks/useEditorSettings.ts`
 3. UI schema: `frontend/src/editor/settingsSchema.ts`
-4. Panel renderer: `frontend/src/components/editor/SettingsPanel.tsx`
+4. Full-window page renderer: `frontend/src/components/editor/SettingsPanel.tsx` (opened via `Ctrl/Cmd+,`, `Esc`/Back to close)
 5. Monaco mapping: `frontend/src/editor/monaco/toMonacoOptions.ts`
 6. Terminal/editor behavior consumers: `Editor.tsx`, `EditorArea.tsx`, `TerminalPanel.tsx`
 

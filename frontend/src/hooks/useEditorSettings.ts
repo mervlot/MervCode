@@ -4,6 +4,10 @@ import type { EditorSettings } from "../types";
 const STORAGE_KEY = "mervcode:editorSettings";
 
 export const defaultEditorSettings: EditorSettings = {
+  showStatusBar: true,
+  showToolBar: true,
+  showTabIcons: true,
+
   fontSize: 14,
   fontFamily: "'Monaspace Argon', 'Fira Code', 'Cascadia Code', monospace",
   fontWeight: "normal",
@@ -17,7 +21,6 @@ export const defaultEditorSettings: EditorSettings = {
 
   wordWrap: "off",
   wordWrapColumn: 80,
-  wordWrapMinIndent: 1,
   wrappingIndent: "same",
   wrappingStrategy: "simple",
 
@@ -131,7 +134,13 @@ export const defaultEditorSettings: EditorSettings = {
   defaultShell: "",
   terminalFontSize: 13,
   terminalFontFamily: '"Cascadia Code", "JetBrains Mono", Consolas, monospace',
+  terminalCursorStyle: "bar",
+  terminalCursorWidth: 2,
   terminalCursorBlink: true,
+  terminalLineHeight: 1.3,
+  terminalLetterSpacing: 0,
+  terminalSmoothScroll: true,
+  terminalMinimumContrast: 1,
   terminalScrollback: 5000,
   terminalHeight: 260,
 
@@ -157,9 +166,10 @@ function mergeSettings<T extends object>(defaults: T, saved: unknown): T {
   const merged: Record<string, unknown> = { ...defaultRecord };
   for (const [key, value] of Object.entries(saved)) {
     const defaultValue = defaultRecord[key];
-    merged[key] = isPlainObject(defaultValue) && isPlainObject(value)
-      ? mergeSettings(defaultValue, value)
-      : value;
+    merged[key] =
+      isPlainObject(defaultValue) && isPlainObject(value)
+        ? mergeSettings(defaultValue, value)
+        : value;
   }
   return merged as T;
 }
@@ -187,12 +197,9 @@ export function useEditorSettings() {
     save(settings);
   }, [settings]);
 
-  const updateSettings = useCallback(
-    (patch: Partial<EditorSettings>) => {
-      setSettings((prev) => ({ ...prev, ...patch }));
-    },
-    [],
-  );
+  const updateSettings = useCallback((patch: Partial<EditorSettings>) => {
+    setSettings((prev) => ({ ...prev, ...patch }));
+  }, []);
 
   const resetSettings = useCallback(() => {
     setSettings({ ...defaultEditorSettings });

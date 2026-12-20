@@ -21,10 +21,12 @@ flowchart TD
     subgraph OS["OS processes"]
         S1["gopls -mode=stdio"]
         S2["typescript-language-server --stdio"]
+        S3["jdtls / kotlin-lsp / rust-analyzer / clangd ..."]
     end
     T <-->|"ws://127.0.0.1:<port>/lsp?token=..."| H
     H <-->|"Content-Length framing"| S1
     H <-->|"Content-Length framing"| S2
+    H <-->|"Content-Length framing"| S3
 ```
 
 ## Layers
@@ -67,8 +69,10 @@ Files and roles:
 
 `GetToolchain`/`canonicalToolchainLang` map Monaco language IDs to toolchain
 IDs (TypeScript family → `typescript`). Each `LanguageToolchain` may declare
-`LSP`, `Formatter`, `Linter`, markers, runtime, and installers. Java/Kotlin
-entries are commented out.
+`LSP`, `Formatter`, `Linter`, markers, runtime, installers, and manual hints.
+Go, TypeScript, Java, Kotlin, C/C++, and Rust entries are active. Java/Kotlin
+rely on bundled runtime assets and the JVM manager; Rust/C/C++ rely on host
+toolchains (rust-analyzer/clangd resolved at runtime).
 
 ## Data flow for one document open
 

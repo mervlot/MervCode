@@ -69,7 +69,7 @@ Key helpers:
 `IsAvailable` is a cheap, process-free check used by the settings UI and by
 `LSPConfig` validation. It must never download or start a server.
 
-### Adding a language (future Python / Rust)
+### Adding a language (example: Python; see Rust for a complete implementation)
 
 The registry is intentionally additive. To add a language without touching the
 LSP bridge:
@@ -150,6 +150,31 @@ export interface MonacoLanguage {
 `typescriptFamily.ts` opens the LSP using `BACKEND_TOOLCHAIN = "typescript"`
 while still passing the concrete Monaco language id to document sync so the
 server receives the correct `languageId` (`typescriptreact`, etc.).
+
+## Rust (reference implementation of a host-toolchain language)
+
+The Rust integration follows this architecture end to end and is the best
+reference for adding a language that depends on host-installed toolchains:
+
+- Backend: `rust_toolchain.go` (config/detection/probing/component installs),
+  `rust_language.go` (`ResolveRustLSP`, `ResolveRustFormatter`,
+  `ResolveRustLinter`, parsers, rust-analyzer initialization options),
+  `rust_project.go` (Cargo inspection/actions/templates/cancellation).
+- Registry: `toolchain.go` `"rust"` entry + `GetLanguageProfile` Rust branch;
+  `toolchain_manager.go` Rust check/install dispatch; `terminal.go`
+  `rust:selected` profile; `main.go` shutdown cleanup. `LSPConfig.Resolve`,
+  formatter/linter `Resolve` + `Env`, and `GetLanguageProfile` supply runtime
+  env/settings without adding Rust cases to the LSP bridge.
+- Frontend: `monaco/languages/rust.ts` (LSP + formatter + on-save linter),
+  `monaco/registry.ts`, `detectLang.ts` (`.rs`), `lsp/connection.ts` slow-server
+  list, `RustPanel.tsx` sidebar panel, `sideBarTabs.ts`/`Sidebar.tsx`/navigation
+  icon wiring, and Wails bindings/models (`App.ts/js`, `models.ts`).
+- Docs/tests: [`RUST.md`](RUST.md), `rust_toolchain_test.go`.
+
+Key pattern for new languages: keep language-specific behavior behind the
+existing `toolchain.go` registry hooks (`Resolve`, `IsAvailable`, `Env`,
+`Parse`, `GetLanguageProfile`) and a `MonacoLanguage` module; do not add
+language-specific branches to the LSP bridge or provider layer.
 
 ## Java / Kotlin project model
 

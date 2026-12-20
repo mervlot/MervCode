@@ -169,6 +169,7 @@ func (a *App) SetJVMConfig(cfg JVMConfig) (JVMConfig, error) {
 	jdkCache.mu.Lock()
 	jdkCache.key = ""
 	jdkCache.mu.Unlock()
+	invalidateKotlinCache()
 	return loadJVMConfig(), nil
 }
 
@@ -200,6 +201,17 @@ func (a *App) DetectJDKs() []JDKInfo {
 // discovered JDK. Returns a descriptive error when nothing usable exists.
 func (a *App) ResolveJDK() (JDKInfo, error) {
 	return resolveJDK(loadJVMConfig(), nil)
+}
+
+// resolveJavaRuntimeExecutable returns the java executable for bundled
+// Java/Kotlin helper jars. It shares JDTLS's JDK resolution so a configured or
+// discovered JDK works even when `java` is not on PATH.
+func resolveJavaRuntimeExecutable() (string, error) {
+	jdk, err := resolveJDK(loadJVMConfig(), nil)
+	if err != nil {
+		return "", err
+	}
+	return jdk.JavaExe, nil
 }
 
 // resolveJDKForProject picks the JDK for a project, honouring a project-local

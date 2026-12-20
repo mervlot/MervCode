@@ -31,9 +31,9 @@ flowchart TB
             App["App struct<br/>func.go"]
             WS["workspace.go + workspace_state.go"]
             LSPB["lsp_bridge.go<br/>HTTP + WebSocket server"]
-            TC["toolchain.go + toolchain_manager.go"]
+            TC["toolchain.go + toolchain_manager.go<br/>go_* / jdk / jdtls / kotlin* / rust_* / gradle"]
             PTY["terminal.go (go-pty)"]
-            ADB["adb.go"]
+            AND["android*.go + adb.go + scrcpy.go"]
         end
 
         UI <--> Bridge
@@ -41,10 +41,10 @@ flowchart TB
     end
 
     LSPB <-->|WebSocket JSON-RPC| LSPClient
-    LSPB <-->|stdio| Servers["gopls / typescript-language-server /<br/>(future) JDTLS / Kotlin LSP"]
+    LSPB <-->|stdio| Servers["gopls / typescript-language-server /<br/>JDTLS / Kotlin LSP / rust-analyzer"]
     PTY <-->|PTY| Shell["bash/zsh/fish/sh/pwsh/powershell/cmd"]
-    ADB -->|exec| AdbBin["adb"]
-    App -->|exec| Tools["prettier / eslint / golangci-lint / git"]
+    AND -->|exec| AdbBin["adb / scrcpy"]
+    App -->|exec| Tools["go / node / gradle / kpm / rustc / cargo /<br/>prettier / eslint / golangci-lint / git"]
 ```
 
 ## Startup sequence
@@ -92,6 +92,7 @@ Key details:
 app.StopWatcher()
 app.StopAllTerminals()
 app.StopLSPBridge()
+app.StopAllRustRuns()
 ```
 
 The frontend also listens for `pagehide` and calls `disposeAllConnections()` and
@@ -124,6 +125,9 @@ Generated in `frontend/wailsjs/go/main/App.d.ts`. Verified surface includes:
 | `LoadWorkspaceRegistry`, `ListRecentProjects`, `LoadProjectWorkspaceState`, `SaveProjectWorkspaceState` | UI→Go | Workspace persistence |
 | `AdbDevices()` | UI→Go | Android device list |
 | `StartTerminal`, `TerminalInput`, `ResizeTerminal`, `StopTerminal` | UI→Go | Terminal control |
+| `GetRustConfig`, `SetRustConfig`, `RustEnvironment` | UI→Go | Rust config/environment/tool probing |
+| `RustProjectInfo`, `RustBuild`, `RustCheck`, `RustTest`, `RustRun`, `RustClippy`, `RustFormat`, `RustClean` | UI→Go | Rust Cargo project inspection/actions |
+| `RustAddDependency`, `RustRemoveDependency`, `RustCreateProject`, `RustCancel` | UI→Go | Rust dependencies, templates, cancellation |
 | `Quit()` | UI→Go | App exit |
 
 ### Wails events (backend→frontend push)
@@ -133,8 +137,12 @@ Generated in `frontend/wailsjs/go/main/App.d.ts`. Verified surface includes:
 | `workspace-changed` | `{type, path}` | `func.go` watcher |
 | `terminal:output:<id>` | UTF-8 chunk | `terminal.go` |
 | `terminal:exit:<id>` | `{exitCode, ok, error?}` | `terminal.go` |
-| `toolchain:installProgress` | `{tool,status,message}` | `toolchain_manager.go` |
-| `toolchain:languageMissing` / `toolchain:toolsMissing` | — | **Listeners only — no Go emitter exists.** |
+| `toolchain:installProgress` | `{tool,status,message,line?,append?}` | `toolchain_manager.go` / `go_install.go` |
+| `go:started`, `go:output`, `go:done`, `go:installProgress` | action/install progress | `go_project.go`, `go_install.go` |
+| `rust:started`, `rust:output`, `rust:done`, `rust:installProgress` | action/install progress + diagnostics | `rust_project.go`, `rust_toolchain.go` |
+| `gradle:output`, `gradle:done`, `gradle:installProgress` | Gradle run/install progress | `gradle.go` |
+| `kpm:output`, `kpm:done` | KPM run progress | `kpm.go` |
+| `android:devicesChanged`, `android:buildOutput`, `android:buildFinished`, `android:scrcpyChanged`, `android:scrcpyExit` | Android state/output | `android_monitor.go`, `android_project.go`, `scrcpy.go` |
 | `lsp:serverStarted` / `lsp:serverStopped` | `LSPServerInfo` | `lsp_bridge.go` (crash sets `status: "crashed"` on the stopped event) |
 | `lsp:serverLog` | `{id, lang, line, time}` | `lsp_bridge.go` stderr drain (no current consumer) |
 | `mervcode:toggleSettings` | `true` | `OpenSettingsWindow` (no current listener) |
@@ -227,9 +235,10 @@ Windows paths when produced on Windows (see the committed example).
    on Unix, so the root package builds on Linux/macOS. Linux Wails builds that
    link WebKitGTK 4.1 still need the `-tags webkit2_41` tag (see
    `docs/DEVELOPMENT/BUILD_AND_RUN.md`).
-2. **Disabled JVM toolchains.** `java` and `kotlin` blocks in `toolchain.go` are
-   commented out while frontend modules remain registered, creating a reachable
-   "no toolchain configured" failure path.
+2. **JVM toolchains are active but runtime-dependent.** `java` and `kotlin` live in
+   `toolchain.go`; JDTLS/Kotlin LSP, formatters, and linters resolve from bundled
+   `runtime/` assets. Missing JDK or Kotlin components surface as manual hints and
+   in the Java & Kotlin panel rather than automatic downloads.
 3. **Global Monaco providers.** Formatting/lint providers are language-global, while
    LSP requests are routed per document connection. Correctness depends on closure
    routing in `providers.ts`/`connection.ts`.

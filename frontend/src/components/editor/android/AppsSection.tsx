@@ -274,8 +274,8 @@ export default function AppsSection({ serial }: AppsSectionProps) {
             </div>
           )}
 
-          {message && <p className="text-[11px] text-green-400 break-words">{message}</p>}
-          {error && <p className="text-[11px] text-red-400 whitespace-pre-wrap">{error}</p>}
+          {message && <p className="text-[11px] text-success break-words">{message}</p>}
+          {error && <p className="text-[11px] text-danger whitespace-pre-wrap">{error}</p>}
         </div>
       )}
     </section>

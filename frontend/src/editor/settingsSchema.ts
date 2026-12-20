@@ -50,7 +50,11 @@ export interface SelectField extends FieldCommon {
   set: (s: EditorSettings, value: string) => Partial<EditorSettings>;
 }
 
-export type SettingField = ToggleField | SliderField | SelectField;
+export interface ThemeField extends FieldCommon {
+  type: "theme";
+}
+
+export type SettingField = ToggleField | SliderField | SelectField | ThemeField;
 
 export interface SettingGroup {
   title: string;
@@ -276,20 +280,11 @@ export const SETTINGS_SECTIONS: SettingSection[] = [
           slider(
             "wordWrapColumn",
             "Wrap Column",
-            "The column at which lines wrap, used by \"Wrap at Column\" and \"Bounded\".",
+            'The column at which lines wrap, used by "Wrap at Column" and "Bounded".',
             40,
             160,
             (s) => s.wordWrapColumn,
             (_s, v) => ({ wordWrapColumn: v }),
-          ),
-          slider(
-            "wordWrapMinIndent",
-            "Wrap Minimum Indent",
-            "Lines with a leading indent under this many columns won't increase wrap indent further.",
-            0,
-            20,
-            (s) => s.wordWrapMinIndent,
-            (_s, v) => ({ wordWrapMinIndent: v }),
           ),
           select(
             "wrappingIndent",
@@ -307,7 +302,7 @@ export const SETTINGS_SECTIONS: SettingSection[] = [
           select(
             "wrappingStrategy",
             "Wrapping Strategy",
-            "Controls the algorithm used to compute wrapping points. \"Advanced\" is more correct but slower.",
+            'Controls the algorithm used to compute wrapping points. "Advanced" is more correct but slower.',
             [
               { value: "simple", label: "Simple (fast)" },
               { value: "advanced", label: "Advanced" },
@@ -371,6 +366,46 @@ export const SETTINGS_SECTIONS: SettingSection[] = [
             "Use rounded corners for selected text ranges.",
             (s) => s.roundedSelection,
             (_s, v) => ({ roundedSelection: v }),
+          ),
+        ],
+      },
+    ],
+  },
+  {
+    id: "workbench",
+    label: "Workbench",
+    icon: "layout",
+    groups: [
+      {
+        title: "Interface",
+        fields: [
+          {
+            id: "theme",
+            type: "theme",
+            label: "Color Theme",
+            description: "Choose between the dark and light MervCode color theme.",
+            keywords: "appearance dark light color theme",
+          },
+          toggle(
+            "showStatusBar",
+            "Show Status Bar",
+            "Show the status bar along the bottom of the window.",
+            (s) => s.showStatusBar,
+            (_s, v) => ({ showStatusBar: v }),
+          ),
+          toggle(
+            "showToolBar",
+            "Show Editor Toolbar",
+            "Show the breadcrumb and language toolbar above open files.",
+            (s) => s.showToolBar,
+            (_s, v) => ({ showToolBar: v }),
+          ),
+          toggle(
+            "showTabIcons",
+            "Show Tab Icons",
+            "Show file type icons next to names in editor tabs.",
+            (s) => s.showTabIcons,
+            (_s, v) => ({ showTabIcons: v }),
           ),
         ],
       },
@@ -753,7 +788,7 @@ export const SETTINGS_SECTIONS: SettingSection[] = [
           slider(
             "cursorWidth",
             "Cursor Width",
-            "Controls the width of the cursor when cursorStyle is \"line\".",
+            'Controls the width of the cursor when cursorStyle is "line".',
             1,
             8,
             (s) => s.cursorWidth,
@@ -785,8 +820,7 @@ export const SETTINGS_SECTIONS: SettingSection[] = [
             ],
             (s) => s.cursorSmoothCaretAnimation,
             (_s, v) => ({
-              cursorSmoothCaretAnimation:
-                v as EditorSettings["cursorSmoothCaretAnimation"],
+              cursorSmoothCaretAnimation: v as EditorSettings["cursorSmoothCaretAnimation"],
             }),
           ),
           slider(
@@ -801,7 +835,7 @@ export const SETTINGS_SECTIONS: SettingSection[] = [
           select(
             "cursorSurroundingLinesStyle",
             "Surrounding Lines Style",
-            "Controls when \"Cursor Surrounding Lines\" is enforced.",
+            'Controls when "Cursor Surrounding Lines" is enforced.',
             [
               { value: "default", label: "Default (keyboard only)" },
               { value: "all", label: "Always" },
@@ -920,9 +954,7 @@ export const SETTINGS_SECTIONS: SettingSection[] = [
             (s, v) => {
               if (typeof s.quickSuggestions === "boolean") {
                 return {
-                  quickSuggestions: v
-                    ? { other: true, comments: false, strings: false }
-                    : false,
+                  quickSuggestions: v ? { other: true, comments: false, strings: false } : false,
                 };
               }
               return { quickSuggestions: v };
@@ -1501,8 +1533,15 @@ export const SETTINGS_SECTIONS: SettingSection[] = [
           ),
         ],
       },
+    ],
+  },
+  {
+    id: "terminal",
+    label: "Terminal",
+    icon: "terminal",
+    groups: [
       {
-        title: "Terminal",
+        title: "Shell",
         fields: [
           select(
             "defaultShell",
@@ -1519,6 +1558,11 @@ export const SETTINGS_SECTIONS: SettingSection[] = [
             (s) => s.defaultShell,
             (_s, v) => ({ defaultShell: v }),
           ),
+        ],
+      },
+      {
+        title: "Typography",
+        fields: [
           select(
             "terminalFontFamily",
             "Terminal Font Family",
@@ -1537,12 +1581,77 @@ export const SETTINGS_SECTIONS: SettingSection[] = [
             (_s, v) => ({ terminalFontSize: v }),
             { suffix: "px" },
           ),
+          slider(
+            "terminalLineHeight",
+            "Terminal Line Height",
+            "Line height multiplier used by the terminal.",
+            1,
+            2.4,
+            (s) => s.terminalLineHeight,
+            (_s, v) => ({ terminalLineHeight: v }),
+            { step: 0.1 },
+          ),
+          slider(
+            "terminalLetterSpacing",
+            "Terminal Letter Spacing",
+            "Extra spacing between terminal characters.",
+            0,
+            4,
+            (s) => s.terminalLetterSpacing,
+            (_s, v) => ({ terminalLetterSpacing: v }),
+            { suffix: "px" },
+          ),
+          slider(
+            "terminalMinimumContrast",
+            "Minimum Contrast Ratio",
+            "Minimum contrast ratio for terminal text. 1 disables the adjustment.",
+            1,
+            21,
+            (s) => s.terminalMinimumContrast,
+            (_s, v) => ({ terminalMinimumContrast: v }),
+          ),
+        ],
+      },
+      {
+        title: "Cursor & Scrolling",
+        fields: [
+          select(
+            "terminalCursorStyle",
+            "Terminal Cursor Style",
+            "Shape of the integrated terminal cursor.",
+            [
+              { value: "bar", label: "Bar" },
+              { value: "block", label: "Block" },
+              { value: "underline", label: "Underline" },
+            ],
+            (s) => s.terminalCursorStyle,
+            (_s, v) => ({
+              terminalCursorStyle: v as EditorSettings["terminalCursorStyle"],
+            }),
+          ),
+          slider(
+            "terminalCursorWidth",
+            "Terminal Cursor Width",
+            "Width of the terminal cursor when the style is bar or underline.",
+            1,
+            4,
+            (s) => s.terminalCursorWidth,
+            (_s, v) => ({ terminalCursorWidth: v }),
+            { suffix: "px" },
+          ),
           toggle(
             "terminalCursorBlink",
             "Terminal Cursor Blink",
             "Blink the integrated terminal cursor.",
             (s) => s.terminalCursorBlink,
             (_s, v) => ({ terminalCursorBlink: v }),
+          ),
+          toggle(
+            "terminalSmoothScroll",
+            "Terminal Smooth Scrolling",
+            "Animate terminal scrolling.",
+            (s) => s.terminalSmoothScroll,
+            (_s, v) => ({ terminalSmoothScroll: v }),
           ),
           slider(
             "terminalScrollback",

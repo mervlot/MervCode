@@ -10,9 +10,9 @@ export default function PlaceholderPanel({
   const panelName = activeTab.replace(/-/g, " ");
   return (
     <div className='h-full bg-panel flex flex-col'>
-      <div className='flex items-center justify-between px-3 py-2 border-b border-subtle text-[11px] uppercase tracking-wider text-tertiary'>
+      <div className='flex h-9 shrink-0 items-center justify-between border-b border-subtle px-3 text-[11px] font-semibold uppercase tracking-wider text-tertiary'>
         <span>{panelName}</span>
-        <button className='rounded p-1 hover:bg-hover text-[11px]' onClick={onBack}>
+        <button type='button' className='rounded px-2 py-0.5 text-[11px] normal-case text-tertiary transition-colors hover:bg-hover hover:text-primary' onClick={onBack}>
           Back
         </button>
       </div>

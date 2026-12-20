@@ -106,14 +106,18 @@ tokens aggressively, and log connection attempts.
 - `runtime/` ships large third-party JVMs/JARs (JDTLS, Kotlin LSP, ktfmt, ktlint,
   SpotBugs, Checkstyle, google-java-format). Their provenance and checksums are not
   verified at runtime.
-- `external/zed/` is a full vendored editor under GPL; it is not linked today but is
-  a licensing and scanning liability if kept.
+- `external/zed/` was a full vendored editor under GPL; it was removed from the
+  working tree on 2026-12-20 after confirming no code/test/build references.
 - Global tool installs (`go install …@latest`, `npm install -g …`) are unpinned and
   execute remote code by design.
-- `go.sum` is **gitignored** (`.gitignore`), which weakens build reproducibility and
-  module integrity review. This is a security-relevant misconfiguration even though
-  `go` still verifies the module cache when a `go.sum` is generated locally.
-- Frontend lockfile `pnpm-lock.yaml` is also gitignored while the file is present.
+- `go.sum` and `frontend/pnpm-lock.yaml` were previously **gitignored**; the
+  patterns were removed from `.gitignore` on 2026-12-20. Both files are present but
+  still untracked and must be committed with the next change set.
+- `pnpm audit --prod` on 2026-12-20 reports 43 advisories in the current dependency
+  tree (3 critical, 19 high, 20 moderate, 1 low), including `form-data`, `lodash`,
+  `vite`, `react-router`, `brace-expansion`, `nanoid`, `postcss`, `source-map-js`,
+  `glob`, `qs`, `request`, `tough-cookie`, and `uuid`. Several are build-time or
+  transitive `material-icon-theme`/tooling paths; none were upgraded in this audit.
 
 ## WebView content risks
 
@@ -123,17 +127,37 @@ tokens aggressively, and log connection attempts.
 - File-link resolution opens local files by path; it does not execute them.
 - No Content-Security-Policy is configured in `index.html` in the audited source.
 
+## Hardening applied 2026-12-20
+
+- KPM coordinate validation (`internal/coord`) rejects traversal/separator input
+  from `kpm.json`, POMs, metadata, and `kpm.lock` before path or URL construction.
+- KPM `Fetcher` repository-provenance map is mutex-protected; cache and metadata
+  writes use unique temp files + atomic rename.
+- `gradle.go` downloads require HTTPS and HTTPS-only redirects and enforce a 2 GiB
+  limit; `unzip` rejects traversal, symlinks, non-regular entries, and archives
+  over 100,000 entries or 4 GiB extracted. `go_install.go` tar extraction has the
+  same entry/size caps.
+- `SearchInWorkspace` stops globally when `maxSearchResults` is reached.
+- Removed stray tracked binaries/logs/zero-byte files, unused `pending/` drafts,
+  and the unreferenced GPL `external/zed/` tree. `go.sum` and
+  `frontend/pnpm-lock.yaml` are no longer gitignored.
+
+Residual risks: KPM still accepts artifacts when no checksum sidecar is published;
+POMs are not checksum-verified by design; LSP session tokens remain in memory for
+the bridge lifetime; MervCode saves remain non-atomic; `runtime/` provenance is
+unverified; frontend dependency audit findings remain pending upgrades.
+
 ## Prioritized security actions
 
 | Priority | Action |
 | --- | --- |
-| P0 | Commit `go.sum` and `pnpm-lock.yaml`; remove them from `.gitignore`. |
+| P0 | Commit `go.sum` and `frontend/pnpm-lock.yaml` (both unignored but still untracked). |
 | P0 | Gate `installBackendTracing()` behind a dev flag so file content is not logged in production. |
 | P1 | Bind the LSP bridge to `127.0.0.1` explicitly and validate `Origin`. |
 | P1 | Add a workspace-root containment check for file operations, or document the deliberate full-disk access model. |
-| P1 | Decide the fate of `external/zed/` (remove or isolate) and document licenses. |
+| P1 | Done: `external/zed/` removed (4,006 files); document/verify `runtime/` licenses. |
 | P2 | Verify bundled runtime checksums or pin versions with hashes. |
-| P2 | Make writes atomic (temp + rename) and add a trash path for delete. |
+| P2 | KPM cache/metadata writes now use unique temp files + rename; MervCode file saves are still non-atomic. Add a trash path for delete. |
 | P2 | Sanitize rendered SVG or open it as text by default. |
 | P3 | Add a CSP and disable remote content in the WebView. |
 | P3 | Add dependency and secret scanning to CI. |

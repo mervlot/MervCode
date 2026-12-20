@@ -44,11 +44,11 @@ func resolveCheckstyleJar() (string, error) {
 }
 
 // checkstyleAvailable is a cheap, network-free check for whether
-// checkstyle can actually be launched right now: a JDK-capable `java`
-// exists on PATH and the bundled jar is present. Never panics - any
+// checkstyle can actually be launched right now: a JDK-capable java resolves
+// through the JVM manager and the bundled jar is present. Never panics - any
 // failure just makes it return false.
 func checkstyleAvailable() bool {
-	if _, err := findToolBinary("java"); err != nil {
+	if _, err := resolveJavaRuntimeExecutable(); err != nil {
 		return false
 	}
 	_, err := resolveCheckstyleJar()
@@ -60,9 +60,9 @@ func checkstyleAvailable() bool {
 // parseCheckstyleXML), and the file is passed by path since checkstyle has
 // no stdin mode.
 func ResolveCheckstyle(filePath string) (string, []string, error) {
-	javaPath, err := findToolBinary("java")
+	javaPath, err := resolveJavaRuntimeExecutable()
 	if err != nil {
-		return "", nil, fmt.Errorf("Java runtime not found. Checkstyle requires a JDK - install one and ensure `java` is available on PATH: %w", err)
+		return "", nil, fmt.Errorf("Java runtime not found. Checkstyle requires a JDK 17+ - install one and select it in the Java & Kotlin panel: %w", err)
 	}
 
 	jar, err := resolveCheckstyleJar()

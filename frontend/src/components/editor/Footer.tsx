@@ -4,7 +4,7 @@ const Footer = ({ fileType, line = 1, column = 1 }: { fileType: string; line: nu
   const langLabel = footerLangMap[fileType as keyof typeof footerLangMap] || "Plain Text";
 
   return (
-    <footer className="w-full h-6 bg-[#0e0e1c] border-t border-white/5 flex items-center justify-between px-3 text-[10.5px] text-white/40 select-none shrink-0">
+    <footer className="w-full h-6 bg-panel border-t border-subtle flex items-center justify-between px-3 text-[10.5px] text-tertiary select-none shrink-0">
       {/* LEFT */}
       <div className="flex items-center gap-3">
         {/* git / errors */}
@@ -45,7 +45,7 @@ const Footer = ({ fileType, line = 1, column = 1 }: { fileType: string; line: nu
           <span>0</span>
         </div>
 
-        <div className="w-px h-3 bg-white/10" />
+        <div className="w-px h-3 bg-subtle" />
 
         <div className="flex items-center gap-1">
           <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
@@ -60,32 +60,32 @@ const Footer = ({ fileType, line = 1, column = 1 }: { fileType: string; line: nu
           <span>Live share</span>
         </div>
 
-        <div className="w-px h-3 bg-white/10" />
+        <div className="w-px h-3 bg-subtle" />
 
-        <span className="text-white/25">● Auto saved: 5 min ago</span>
+        <span className="text-faint">● Auto saved: 5 min ago</span>
       </div>
 
       {/* RIGHT */}
       <div className="flex items-center gap-3">
         <span>{langLabel} 3.8.5 64-bit</span>
 
-        <div className="w-px h-3 bg-white/10" />
+        <div className="w-px h-3 bg-subtle" />
 
         <span>
           Ln {line}, Col {column}
         </span>
 
-        <div className="w-px h-3 bg-white/10" />
+        <div className="w-px h-3 bg-subtle" />
 
         <span>Spaces: 4</span>
 
-        <div className="w-px h-3 bg-white/10" />
+        <div className="w-px h-3 bg-subtle" />
 
-        <span className="text-white/50">UTF-8</span>
+        <span className="text-secondary">UTF-8</span>
 
-        <span className="text-white/50">CRLF</span>
+        <span className="text-secondary">CRLF</span>
 
-        <span className="text-purple-400/80">{langLabel}</span>
+        <span className="text-accent-fg">{langLabel}</span>
       </div>
     </footer>
   );

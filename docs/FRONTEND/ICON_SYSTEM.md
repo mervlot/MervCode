@@ -117,7 +117,7 @@ Extensions, Testing, Remote Development, Problems, Output and Debug Console are
 | `advanced` | `IconSettings2` | Settings → Advanced |
 
 The header branch indicator reuses `navigationIcons["source-control"]`, and the
-Settings panel header/search reuse the navigation settings/search icons, so
+Settings page sidebar/search reuse the UI/navigation icons, so
 there is one artwork source per concept.
 
 ### Technology logos (`technologyIcons`)
@@ -139,7 +139,7 @@ is documented; black-on-dark marks (Rust, Markdown, JSON, GitHub) inherit
 
 - Inactive Activity Bar items: outline artwork, `text-tertiary`.
 - Active items: genuine filled artwork where available, `text-primary` plus the
-  existing crimson accent bar. Concepts without a filled variant keep their
+  existing blue accent bar. Concepts without a filled variant keep their
   outline artwork and rely on colour + accent bar, per the "do not invent
   filled variants" rule.
 - Brand logos are never swapped between outline/filled; their official

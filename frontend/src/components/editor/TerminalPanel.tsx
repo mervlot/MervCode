@@ -7,6 +7,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import "@xterm/xterm/css/xterm.css";
 
+import { useTheme } from "../../contexts/ThemeContext";
+
 import {
   ListTerminalProfiles,
   ResizeTerminal,
@@ -22,7 +24,13 @@ interface TerminalPanelProps {
   defaultShell: string;
   fontSize: number;
   fontFamily: string;
+  cursorStyle: "bar" | "block" | "underline";
+  cursorWidth: number;
   cursorBlink: boolean;
+  lineHeight: number;
+  letterSpacing: number;
+  smoothScroll: boolean;
+  minimumContrast: number;
   scrollback: number;
   configuredHeight: number;
 }
@@ -111,13 +119,13 @@ function resolveShell(
   return { id: "shell:", label: "Default Shell", kind: "shell", serial: "" };
 }
 
-const XTERM_THEME = {
+const XTERM_DARK_THEME = {
   background: "#000000",
   foreground: "#e4e4e7",
-  cursor: "#fafafa",
-  cursorAccent: "#09090b",
-  selectionBackground: "#3f3f46",
-  black: "#18181b",
+  cursor: "#f5f5f5",
+  cursorAccent: "#000000",
+  selectionBackground: "#264f78",
+  black: "#000000",
   brightBlack: "#71717a",
   red: "#f87171",
   brightRed: "#fca5a5",
@@ -132,6 +140,30 @@ const XTERM_THEME = {
   cyan: "#22d3ee",
   brightCyan: "#67e8f9",
   white: "#d4d4d8",
+  brightWhite: "#fafafa",
+};
+
+const XTERM_LIGHT_THEME = {
+  background: "#ffffff",
+  foreground: "#1f1f1f",
+  cursor: "#1f1f1f",
+  cursorAccent: "#ffffff",
+  selectionBackground: "#add6ff",
+  black: "#1f1f1f",
+  brightBlack: "#666666",
+  red: "#c42b1c",
+  brightRed: "#d13438",
+  green: "#107c10",
+  brightGreen: "#2e7d4f",
+  yellow: "#8a6100",
+  brightYellow: "#9b7100",
+  blue: "#0066bf",
+  brightBlue: "#0078d4",
+  magenta: "#8e44ad",
+  brightMagenta: "#a55eea",
+  cyan: "#007c89",
+  brightCyan: "#0099a8",
+  white: "#e5e5e5",
   brightWhite: "#fafafa",
 };
 
@@ -152,16 +184,25 @@ export default function TerminalPanel({
   defaultShell,
   fontSize,
   fontFamily,
+  cursorStyle,
+  cursorWidth,
   cursorBlink,
+  lineHeight,
+  letterSpacing,
+  smoothScroll,
+  minimumContrast,
   scrollback,
   configuredHeight,
 }: TerminalPanelProps) {
+  const { theme } = useTheme();
   const [tabs, setTabs] = useState<TabInfo[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [height, setHeight] = useState(configuredHeight);
   const [profiles, setProfiles] = useState<Profile[]>(fallbackProfiles());
   const [menuOpen, setMenuOpen] = useState(false);
 
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
   const containers = useRef(new Map<string, HTMLDivElement>());
   const terms = useRef(new Map<string, Terminal>());
   const fits = useRef(new Map<string, FitAddon>());
@@ -229,7 +270,13 @@ export default function TerminalPanel({
     terms.current.forEach((term) => {
       term.options.fontSize = fontSize;
       term.options.fontFamily = fontFamily;
+      term.options.cursorStyle = cursorStyle;
+      term.options.cursorWidth = cursorWidth;
       term.options.cursorBlink = cursorBlink;
+      term.options.lineHeight = lineHeight;
+      term.options.letterSpacing = letterSpacing;
+      term.options.smoothScrollDuration = smoothScroll ? 100 : 0;
+      term.options.minimumContrastRatio = minimumContrast;
       term.options.scrollback = scrollback;
     });
     fits.current.forEach((fit, id) => {
@@ -237,21 +284,41 @@ export default function TerminalPanel({
       const term = terms.current.get(id);
       if (term) void ResizeTerminal(id, term.cols, term.rows).catch(console.error);
     });
-  }, [cursorBlink, fontFamily, fontSize, scrollback]);
+  }, [
+    cursorStyle,
+    cursorWidth,
+    cursorBlink,
+    fontFamily,
+    fontSize,
+    letterSpacing,
+    lineHeight,
+    minimumContrast,
+    scrollback,
+    smoothScroll,
+  ]);
+
+  useEffect(() => {
+    const nextTheme = theme === "light" ? XTERM_LIGHT_THEME : XTERM_DARK_THEME;
+    terms.current.forEach((term) => {
+      term.options.theme = nextTheme;
+    });
+  }, [theme]);
 
   const initTerminal = useCallback(
     (id: string, el: HTMLDivElement) => {
       const term = new Terminal({
         allowProposedApi: true,
         cursorBlink,
-        cursorStyle: "bar",
-        cursorWidth: 2,
+        cursorStyle,
+        cursorWidth,
         fontFamily,
         fontSize,
-        lineHeight: 1.3,
+        lineHeight,
+        letterSpacing,
+        minimumContrastRatio: minimumContrast,
         scrollback,
-        smoothScrollDuration: 100,
-        theme: XTERM_THEME,
+        smoothScrollDuration: smoothScroll ? 100 : 0,
+        theme: themeRef.current === "light" ? XTERM_LIGHT_THEME : XTERM_DARK_THEME,
       });
 
       const fitAddon = new FitAddon();
@@ -312,7 +379,18 @@ export default function TerminalPanel({
           );
         });
     },
-    [cursorBlink, fontFamily, fontSize, scrollback],
+    [
+      cursorBlink,
+      cursorStyle,
+      cursorWidth,
+      fontFamily,
+      fontSize,
+      letterSpacing,
+      lineHeight,
+      minimumContrast,
+      scrollback,
+      smoothScroll,
+    ],
   );
 
   const containerRefFor = useCallback(
@@ -345,7 +423,13 @@ export default function TerminalPanel({
           );
         })();
 
-      const id = `term-${++termCounter}`;
+      let id = `term-${++termCounter}`;
+      // Fast Refresh (or a second panel instance) can reset the module-level
+      // counter while existing tabs survive, which produced duplicate React
+      // keys. Skip any id that is still in use.
+      while (tabsRef.current.has(id)) {
+        id = `term-${++termCounter}`;
+      }
       const label =
         chosen.kind === "adb"
           ? `ADB: ${chosen.deviceName || chosen.label.replace(/^ADB Shell — /, "")}`
@@ -552,7 +636,7 @@ export default function TerminalPanel({
       {/* Drag handle */}
       <div
         onMouseDown={handleDragStart}
-        className="h-1 w-full shrink-0 cursor-ns-resize hover:bg-blue-500/40"
+        className="h-1 w-full shrink-0 cursor-ns-resize transition-colors hover:bg-accent/40"
       />
 
       {/* Tab bar */}
@@ -630,7 +714,7 @@ export default function TerminalPanel({
           {menuOpen && (
             <div
               role="menu"
-              className="absolute bottom-full right-0 mb-1 w-64 max-h-80 overflow-auto rounded-lg border border-subtle-strong bg-surface shadow-app py-1 z-50"
+              className="absolute bottom-full right-0 mb-1 w-64 max-h-80 overflow-auto rounded border border-subtle-strong bg-surface shadow-app py-1 z-50"
             >
               {(["shell", "adb"] as const).map((kind) => {
                 const items = profiles.filter((p) => p.kind === kind && p.available);

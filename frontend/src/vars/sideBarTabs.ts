@@ -32,5 +32,20 @@ const tabs: SideBarTab[] = [
     icon: "jvm",
     label: "Java & Kotlin",
   },
+  {
+    id: "go",
+    icon: "go",
+    label: "Go",
+  },
+  {
+    id: "rust",
+    icon: "rust",
+    label: "Rust",
+  },
+  {
+    id: "cpp",
+    icon: "cpp",
+    label: "C/C++",
+  },
 ];
 export default tabs;

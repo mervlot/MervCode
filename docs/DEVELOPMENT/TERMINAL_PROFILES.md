@@ -16,6 +16,12 @@ The terminal tab bar has two controls at the top-right:
   default when unset).
 - **Chevron (`▾`)** — opens the profile menu.
 
+Profiles also include `shell+cpp-env` (`cpp:<id>`) and `shell+rust-env`
+(`rust:selected`) host-shell profiles that start the normal shell with the
+selected toolchain environment injected. `rust:selected` appears when a
+functional Rust installation is detected; its detail shows version/toolchain/
+offline state.
+
 The menu groups profiles:
 
 ```text
@@ -62,6 +68,11 @@ Profile IDs:
 
 The system default entry has value `""` and `IsDefault: true` and only appears
 when the default shell binary exists.
+
+- `toolchain:installProgress` / `rust:installProgress` | Rust component install
+  progress | `rust_toolchain.go`
+- `rust:started` / `rust:output` / `rust:done` | Cargo action streaming +
+  diagnostics | `rust_project.go`
 
 ## Starting a session
 

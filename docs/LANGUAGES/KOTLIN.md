@@ -68,6 +68,24 @@ MervCode's `gradle.go` handles the action side (build/test/clean/sync/tasks,
 output, cancellation, error classification) and always prefers the project's
 `./gradlew`.
 
+## Side panel and tool status
+
+The **Java & Kotlin** side panel (`JvmPanel.tsx`) includes a Kotlin section driven
+by `KotlinEnvironment()`:
+
+- Shows compiler (`kotlinc`), launcher (`kotlin`), stdlib, language server, and
+  Java runtime independently with version/path/error/hint.
+- Accepts a Kotlin LSP directory override (`KotlinLSPPath` in `MervCode/jvm.json`);
+  saving invalidates the Kotlin environment cache.
+- Component versions are read from distribution `build.txt` files where
+  available, so refreshes do not launch a JVM solely to detect status.
+
+`CheckLanguageTools("kotlin")` treats Kotlin as installed when `kotlinc` or the
+bundled Kotlin LSP is available. Missing compiler with an available LSP is shown
+as a component warning in the panel, not a blocking language-missing prompt.
+MervCode does not auto-download Kotlin components; missing components include
+manual install hints in the panel and prompt.
+
 ## Formatting and linting
 
 - **ktfmt** is launched as `java -jar <bundled ktfmt jar>` with stdin. Like

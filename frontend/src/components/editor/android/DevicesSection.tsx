@@ -121,15 +121,15 @@ export default function DevicesSection({
         {loading && devices.length === 0 ? (
           <p className="px-3 py-2 text-xs text-tertiary">Detecting devices…</p>
         ) : error ? (
-          <p className="px-3 py-2 text-xs text-red-400" role="alert">
+          <p className="px-3 py-2 text-xs text-danger" role="alert">
             {error}
           </p>
         ) : devices.length === 0 ? (
           <div className="px-3 py-2 text-xs text-tertiary space-y-1">
             <p>No ADB devices connected.</p>
             <p>
-              Connect over USB, or use Wireless debugging and connect to
-              <code className="mx-1">host:port</code>below.
+              Connect over USB, or use Wireless debugging and connect to{" "}
+              <code className="font-mono text-secondary">host:port</code> below.
             </p>
           </div>
         ) : (
@@ -165,7 +165,7 @@ export default function DevicesSection({
       <div className={sectionBodyClass}>
         <button
           type="button"
-          className="text-[11px] text-accent hover:underline"
+          className="text-[11px] text-accent-fg hover:underline"
           onClick={() => setWirelessOpen((v) => !v)}
         >
           {wirelessOpen ? "Hide wireless debugging" : "Wireless debugging…"}
@@ -274,13 +274,13 @@ export default function DevicesSection({
           </div>
         )}
 
-        {message && <p className="text-[11px] text-green-400">{message}</p>}
+        {message && <p className="text-[11px] text-success">{message}</p>}
         {actionError && (
-          <p className="text-[11px] text-red-400 whitespace-pre-wrap">{actionError}</p>
+          <p className="text-[11px] text-danger whitespace-pre-wrap">{actionError}</p>
         )}
 
         {selected?.state === "unauthorized" && (
-          <p className="text-[11px] text-yellow-400">
+          <p className="text-[11px] text-warning">
             Unlock the device and accept the USB debugging authorization prompt, then refresh.
           </p>
         )}
@@ -437,9 +437,9 @@ function SelectedDevicePanel({
         </button>
       </div>
 
-      {message && <p className="text-[11px] text-green-400 break-words">{message}</p>}
+      {message && <p className="text-[11px] text-success break-words">{message}</p>}
       {detailsError && (
-        <p className="text-[11px] text-red-400 whitespace-pre-wrap">{detailsError}</p>
+        <p className="text-[11px] text-danger whitespace-pre-wrap">{detailsError}</p>
       )}
 
       {busy === "details" && !details ? (

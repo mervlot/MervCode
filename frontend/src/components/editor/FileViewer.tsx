@@ -1,23 +1,17 @@
 import type * as monaco from "monaco-editor";
+import { detectLang } from "../../editor/detectLang";
 import Editor from "../../pages/Editor";
 import ImageViewer from "../../pages/ImageViewer";
 import SpreadSheetViewer from "../../pages/SpreadSheetViewer";
-import ErrorBoundary from "./ErrorBoundary";
-import SettingsPanel from "./SettingsPanel";
-import { detectLang } from "../../editor/detectLang";
 import type { EditorSettings, FileTab } from "../../types";
+import ErrorBoundary from "./ErrorBoundary";
 
 interface FileViewerProps {
   tab: FileTab;
   language?: string;
   settings: EditorSettings;
-  onSettingsChange: (patch: Partial<EditorSettings>) => void;
-  onSettingsReset: () => void;
   onCursorChange: (pos: { line: number; column: number }) => void;
-  onEditorReady: (
-    path: string,
-    editor: monaco.editor.IStandaloneCodeEditor,
-  ) => void;
+  onEditorReady: (path: string, editor: monaco.editor.IStandaloneCodeEditor) => void;
   onChange: (path: string, content: string) => void;
   onSave: (path: string, content: string) => void | Promise<void>;
   rootPath?: string | undefined;
@@ -28,8 +22,6 @@ export default function FileViewer({
   tab,
   language,
   settings,
-  onSettingsChange,
-  onSettingsReset,
   onCursorChange,
   onEditorReady,
   onChange,
@@ -46,25 +38,11 @@ export default function FileViewer({
 
   return (
     <ErrorBoundary label={tab.name} resetKey={tab.path}>
-      {tab.category === "settings" ? (
-        <SettingsPanel
-          settings={settings}
-          onSettingsChange={onSettingsChange}
-          onSettingsReset={onSettingsReset}
-        />
-      ) : tab.category === "image" ? (
-        <ImageViewer
-          path={tab.path}
-          name={tab.name}
-          content={tab.content ?? ""}
-        />
+      {tab.category === "image" ? (
+        <ImageViewer path={tab.path} name={tab.name} content={tab.content ?? ""} />
       ) : tab.category === "video" ? (
         <div className="flex h-full items-center justify-center bg-canvas p-4">
-          <video
-            src={tab.content}
-            controls
-            className="max-h-full max-w-full rounded shadow-app"
-          />
+          <video src={tab.content} controls className="max-h-full max-w-full" />
         </div>
       ) : tab.category === "audio" ? (
         <div className="flex h-full flex-col items-center justify-center bg-canvas p-4 gap-4">
@@ -72,11 +50,7 @@ export default function FileViewer({
           <audio src={tab.content} controls className="w-80" />
         </div>
       ) : tab.category === "pdf" ? (
-        <iframe
-          src={tab.content}
-          className="w-full h-full border-0 bg-canvas"
-          title={tab.name}
-        />
+        <iframe src={tab.content} className="w-full h-full border-0 bg-canvas" title={tab.name} />
       ) : tab.category === "binary" ? (
         <div className="flex h-full flex-col items-center justify-center bg-canvas gap-2 text-tertiary">
           <i className="bi bi-file-earmark text-4xl text-tertiary" />

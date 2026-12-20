@@ -12,14 +12,14 @@ dependency is gone, so the root package compiles on Linux/macOS as well.
 
 ```go
 type termSession struct {
-	pty   pty.Pty
-	cmd   *pty.Cmd
-	shell string
+    pty   pty.Pty
+    cmd   *pty.Cmd
+    shell string
 }
 
 var (
-	terminalMu sync.Mutex
-	terminals  = map[string]*termSession{}
+    terminalMu sync.Mutex
+    terminals  = map[string]*termSession{}
 )
 ```
 
@@ -100,6 +100,14 @@ sequenceDiagram
 
 ## Frontend coupling
 
+- Terminal profiles (`StartTerminalProfile`) include local shells, ADB device
+  shells, C/C++ toolchain profiles, and `rust:selected`. Profile sessions start
+  the normal shell through `startTerminalSessionWithEnv` with `mergeEnv`, which
+  replaces matching keys (Windows names are case-insensitive) rather than
+  duplicating `PATH`/`CC`/`CXX`, and injects Rust's selected toolchain/Cargo
+  environment (`PATH` prepended with tool bin dirs, `RUSTUP_TOOLCHAIN`,
+  `CARGO_NET_OFFLINE` when configured).
+
 `frontend/src/components/editor/TerminalPanel.tsx`:
 
 - Creates an xterm terminal per tab.
@@ -127,6 +135,8 @@ sequenceDiagram
 - No scrollback limit enforcement beyond xterm's setting.
 - No explicit environment injection; inherits the app process environment.
 - No per-terminal shell override in the UI beyond the global setting.
+- The Rust/C/C++ "environment profiles" only inject environment into the normal
+  host shell; they are not custom shells.
 - Terminal output is emitted through Wails events, which is adequate for interactive
   use but not optimized for high-throughput output.
 

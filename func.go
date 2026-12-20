@@ -620,7 +620,7 @@ func (a *App) SearchInWorkspace(rootPath string, query string) ([]types.SearchMa
 			return nil // skip unreadable entries instead of aborting the whole search
 		}
 		if len(results) >= maxSearchResults {
-			return filepath.SkipDir
+			return filepath.SkipAll
 		}
 		if info.IsDir() {
 			if skippedSearchDirs[info.Name()] {
@@ -667,7 +667,7 @@ func (a *App) SearchInWorkspace(rootPath string, query string) ([]types.SearchMa
 					Preview: preview,
 				})
 				if len(results) >= maxSearchResults {
-					return filepath.SkipDir
+					return filepath.SkipAll
 				}
 			}
 		}

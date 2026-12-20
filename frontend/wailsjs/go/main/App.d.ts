@@ -83,6 +83,14 @@ export function CancelAndroidBuild():Promise<void>;
 
 export function CheckLanguageTools(arg1:string):Promise<main.ToolStatus>;
 
+export function CppBuildActiveFile(arg1:string):Promise<main.CppBuildResult>;
+
+export function CppEnvironment():Promise<main.CppEnvironment>;
+
+export function CppRunBinary(arg1:string):Promise<main.CppBuildResult>;
+
+export function CppToolchainCatalog():Promise<Array<main.CppToolchainPackage>>;
+
 export function CreateFile(arg1:string):Promise<void>;
 
 export function CreateFolder(arg1:string):Promise<void>;
@@ -101,9 +109,45 @@ export function FolderDialog():Promise<string>;
 
 export function FormatDocument(arg1:string,arg2:string,arg3:string):Promise<string>;
 
+export function GetCppConfig():Promise<main.CppConfig>;
+
 export function GetLanguageProfile(arg1:string,arg2:string):Promise<main.LanguageProfile>;
 
+export function GetRustConfig():Promise<main.RustConfig>;
+
 export function GitStatus(arg1:string):Promise<types.GitStatusResult>;
+
+export function GoAvailableVersions():Promise<Array<main.GoReleaseInfo>>;
+
+export function GoBuild(arg1:string,arg2:string,arg3:string):Promise<main.GoResult>;
+
+export function GoCancel(arg1:string):Promise<boolean>;
+
+export function GoCrossCompile(arg1:string,arg2:string,arg3:string,arg4:string,arg5:string):Promise<main.GoResult>;
+
+export function GoEnvironment(arg1:string):Promise<main.GoEnvironment>;
+
+export function GoInitModule(arg1:string,arg2:string):Promise<main.GoResult>;
+
+export function GoInstall(arg1:string):Promise<main.GoEnvironment>;
+
+export function GoInstallTool(arg1:string):Promise<main.GoEnvironment>;
+
+export function GoModDownload(arg1:string):Promise<main.GoResult>;
+
+export function GoModTidy(arg1:string):Promise<main.GoResult>;
+
+export function GoProjectInfo(arg1:string):Promise<main.GoProjectInfo>;
+
+export function GoRun(arg1:string,arg2:string,arg3:Array<string>):Promise<main.GoResult>;
+
+export function GoSelect(arg1:string):Promise<main.GoEnvironment>;
+
+export function GoSetConfig(arg1:main.GoConfig):Promise<main.GoEnvironment>;
+
+export function GoTest(arg1:string,arg2:string,arg3:boolean):Promise<main.GoResult>;
+
+export function GoUninstall(arg1:string):Promise<main.GoEnvironment>;
 
 export function GradleBuild(arg1:string,arg2:Array<string>):Promise<main.GradleResult>;
 
@@ -124,6 +168,8 @@ export function GradleTest(arg1:string,arg2:Array<string>):Promise<main.GradleRe
 export function Greet(arg1:string):Promise<string>;
 
 export function InspectAndReadFile(arg1:string):Promise<types.FileResponse>;
+
+export function InstallManagedCppToolchain(arg1:string):Promise<void>;
 
 export function InstallTools(arg1:string):Promise<void>;
 
@@ -151,9 +197,15 @@ export function KPMTasks(arg1:string):Promise<Array<string>>;
 
 export function KillLSPServer(arg1:string):Promise<void>;
 
+export function KotlinEnvironment():Promise<main.KotlinEnvironment>;
+
+export function KotlinInstallComponent(arg1:string):Promise<main.KotlinEnvironment>;
+
 export function LintDocument(arg1:string,arg2:string,arg3:string):Promise<Array<main.LintDiagnostic>>;
 
 export function ListLSPServers():Promise<Array<main.LSPServerInfo>>;
+
+export function ListManagedCppToolchains():Promise<Array<main.CppToolchainManifest>>;
 
 export function ListRecentProjects():Promise<Array<main.RecentProject>>;
 
@@ -197,6 +249,32 @@ export function ResolveJDK():Promise<main.JDKInfo>;
 
 export function ResolveProjectRoot(arg1:string,arg2:string,arg3:string):Promise<string>;
 
+export function RustAddDependency(arg1:main.RustDependencyRequest):Promise<main.RustResult>;
+
+export function RustBuild(arg1:string,arg2:string,arg3:string,arg4:string):Promise<main.RustResult>;
+
+export function RustCancel(arg1:string):Promise<boolean>;
+
+export function RustCheck(arg1:string,arg2:string,arg3:string,arg4:string):Promise<main.RustResult>;
+
+export function RustClean(arg1:string,arg2:string):Promise<main.RustResult>;
+
+export function RustClippy(arg1:string,arg2:string,arg3:string,arg4:string):Promise<main.RustResult>;
+
+export function RustCreateProject(arg1:string,arg2:string,arg3:string):Promise<main.RustResult>;
+
+export function RustEnvironment(arg1:string):Promise<main.RustEnvironment>;
+
+export function RustFormat(arg1:string):Promise<main.RustResult>;
+
+export function RustProjectInfo(arg1:string):Promise<main.RustProjectInfo>;
+
+export function RustRemoveDependency(arg1:string,arg2:string,arg3:string,arg4:boolean):Promise<main.RustResult>;
+
+export function RustRun(arg1:string,arg2:string,arg3:string,arg4:string,arg5:Array<string>):Promise<main.RustResult>;
+
+export function RustTest(arg1:string,arg2:string,arg3:string,arg4:string):Promise<main.RustResult>;
+
 export function SaveFileDialog(arg1:string,arg2:string):Promise<string>;
 
 export function SaveProjectWorkspaceState(arg1:main.ProjectWorkspaceState):Promise<void>;
@@ -207,7 +285,11 @@ export function SearchInWorkspace(arg1:string,arg2:string):Promise<Array<types.S
 
 export function SetAndroidConfig(arg1:main.AndroidConfig):Promise<main.AndroidEnvironment>;
 
+export function SetCppConfig(arg1:main.CppConfig):Promise<main.CppConfig>;
+
 export function SetJVMConfig(arg1:main.JVMConfig):Promise<main.JVMConfig>;
+
+export function SetRustConfig(arg1:main.RustConfig):Promise<main.RustEnvironment>;
 
 export function StartAndroidMonitor():Promise<void>;
 
@@ -218,6 +300,10 @@ export function StartTerminal(arg1:string,arg2:string):Promise<void>;
 export function StartTerminalProfile(arg1:string,arg2:string,arg3:string):Promise<void>;
 
 export function StartWatcher(arg1:string):Promise<void>;
+
+export function StopAllGoRuns():Promise<void>;
+
+export function StopAllRustRuns():Promise<void>;
 
 export function StopAllScrcpy():Promise<void>;
 
@@ -234,5 +320,7 @@ export function StopTerminal(arg1:string):Promise<void>;
 export function StopWatcher():Promise<void>;
 
 export function TerminalInput(arg1:string,arg2:string):Promise<void>;
+
+export function UninstallManagedCppToolchain(arg1:string):Promise<void>;
 
 export function WriteFile(arg1:string,arg2:string):Promise<void>;

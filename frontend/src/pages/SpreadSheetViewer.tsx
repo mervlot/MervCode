@@ -86,7 +86,7 @@ export default function SpreadsheetViewer({
         ) : (
           <table className='w-full border-collapse text-left font-sans text-[11.5px] table-fixed'>
             <thead>
-              <tr className='bg-panel sticky top-0 z-20 shadow-[0_1px_0_rgba(255,255,255,0.05)]'>
+              <tr className='bg-panel sticky top-0 z-20'>
                 <th className='w-12 bg-panel text-center border-r border-b border-subtle text-[9px] text-faint font-bold select-none h-6'></th>
                 {headers.map((_, idx) => (
                   <th
@@ -97,7 +97,7 @@ export default function SpreadsheetViewer({
                   </th>
                 ))}
               </tr>
-              <tr className='bg-panel sticky top-6 z-10 shadow-[0_1px_0_rgba(255,255,255,0.05)]'>
+              <tr className='bg-panel sticky top-6 z-10'>
                 <th className='w-12 text-center border-r border-b border-subtle text-[10px] text-faint font-mono select-none h-7 bg-panel'>
                   #
                 </th>

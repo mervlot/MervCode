@@ -1,5 +1,8 @@
 import {
   IconBrandAndroid,
+  IconBrandGolang,
+  IconBrandRust,
+  IconCode,
   IconCoffee,
   IconFiles,
   IconFilesFilled,
@@ -24,6 +27,9 @@ export const navigationIcons = {
   "source-control": { outline: IconGitBranch },
   android: { outline: IconBrandAndroid },
   jvm: { outline: IconCoffee },
+  go: { outline: IconBrandGolang },
+  rust: { outline: IconBrandRust },
+  cpp: { outline: IconCode },
   settings: { outline: IconSettings, filled: IconSettingsFilled },
 } satisfies Record<string, IconPair>;
 

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -206,18 +205,16 @@ func ResolveKotlinLS(_ context.Context, projectRoot string) (string, []string, [
 }
 
 // kotlinLSPJavaHome returns the java executable used for Kotlin helper jars
-// (ktfmt, ktlint), preferring the bundled JBR.
+// (ktfmt, ktlint), preferring the bundled JBR and otherwise using the same JDK
+// resolver as the language server.
 func kotlinLSPJavaHome() (string, error) {
 	if dir, err := resolveKotlinLSRuntimeDir(); err == nil {
 		if java := kotlinLSPJavaExecutable(kotlinLSPJBRDir(dir)); java != "" {
 			return java, nil
 		}
 	}
-	if p, err := exec.LookPath(javaExecutableName()); err == nil {
-		return p, nil
-	}
 	if jdk, err := resolveJDK(loadJVMConfig(), nil); err == nil {
 		return jdk.JavaExe, nil
 	}
-	return "", fmt.Errorf("no Java runtime available for Kotlin tools")
+	return "", fmt.Errorf("no Java runtime available for Kotlin tools; install a JDK 17+ or configure one in the Java & Kotlin panel")
 }

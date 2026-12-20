@@ -34,11 +34,11 @@ func resolveGoogleJavaFormatJar() (string, error) {
 }
 
 // googleJavaFormatAvailable is a cheap, network-free check for whether
-// google-java-format can actually be launched right now: a JDK-capable
-// `java` exists on PATH and the bundled jar is present. Never panics - any
-// failure just makes it return false.
+// google-java-format can actually be launched right now: a JDK-capable java
+// resolves through the JVM manager and the bundled jar is present. Never
+// panics - any failure just makes it return false.
 func googleJavaFormatAvailable() bool {
-	if _, err := findToolBinary("java"); err != nil {
+	if _, err := resolveJavaRuntimeExecutable(); err != nil {
 		return false
 	}
 	_, err := resolveGoogleJavaFormatJar()
@@ -50,9 +50,9 @@ func googleJavaFormatAvailable() bool {
 // and write the formatted result to stdout, matching FormatterConfig's
 // Stdin convention exactly - it never touches the file on disk itself.
 func ResolveGoogleJavaFormat(_ string) (string, []string, error) {
-	javaPath, err := findToolBinary("java")
+	javaPath, err := resolveJavaRuntimeExecutable()
 	if err != nil {
-		return "", nil, fmt.Errorf("Java runtime not found. google-java-format requires a JDK (not just a JRE) - install one and ensure `java` is available on PATH: %w", err)
+		return "", nil, fmt.Errorf("Java runtime not found. google-java-format requires a JDK 17+ - install one and select it in the Java & Kotlin panel: %w", err)
 	}
 
 	jar, err := resolveGoogleJavaFormatJar()

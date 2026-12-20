@@ -30,12 +30,21 @@ All items below are verified against the source.
 
 ## Toolchains
 
-- Java and Kotlin toolchain entries are commented out; JDTLS, Kotlin LSP,
-  ktfmt, ktlint, and the KPM JVM project model are not reachable.
-- The java/kotlin adapter files (checkstyle.go, google_java_format.go) are
-  live code but unreachable.
-- `kpm_lsp_test.go` is internally inconsistent (asserts generated files
-  that the commented-out implementation never creates).
+- Java and Kotlin toolchains are active (`toolchain.go`); JDTLS, Kotlin LSP,
+  google-java-format, Checkstyle, ktfmt, ktlint, and the KPM JVM bridge resolve
+  from bundled `runtime/` assets and the JVM manager.
+- Rust is active (`rust` toolchain) using host rustup/Cargo tooling:
+  `rust-analyzer`, `rustfmt`, and `cargo clippy`. Rustup shims that exist for
+  missing components are reported nonfunctional.
+- Java/Kotlin runtime components are not auto-downloaded. Missing JDK, Kotlin
+  compiler/LSP, or bundled assets surface as manual hints in `ToolchainPrompt`
+  and component status in the Java & Kotlin panel.
+- Rust component installation requires a functional host `rustup`; the Rust
+  panel reports exact per-tool probe errors.
+- Checkstyle, golangci-lint, and cargo clippy lint last-saved disk content (no
+  stdin mode), so unsaved edits are not reflected until save.
+- rust-analyzer LSP requires the `rust-analyzer` component; the Rust shim alone
+  is not accepted.
 
 ## Frontend duplication risks (latent)
 

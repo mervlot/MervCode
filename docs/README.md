@@ -33,6 +33,7 @@ repository README or existing prose alone.
 | [`BACKEND/`](BACKEND/README.md) | Go packages, bindings, file ops, workspace resolution, terminal, ADB. |
 | [`FRONTEND/`](FRONTEND/README.md) | React shell, Monaco, LSP client, linting, settings, components. |
 | [`PLATFORM/`](PLATFORM/README.md) | Windows-only behavior, cross-platform gaps, bundled runtime layout. |
+| [`DEBUGGING/`](DEBUGGING/GDB_LLDB.md) | GDB/LLDB detection and the current no-DAP / Rust debugging limitation. |
 | [`LSP/`](LSP/README.md) | LSP server inventory, architecture, lifecycle, protocol, testing, performance, external references, known limitations. |
 
 ### Subsystems
@@ -40,7 +41,7 @@ repository README or existing prose alone.
 | Document | Purpose |
 | --- | --- |
 | [`ANDROID/`](ANDROID/README.md) | Android SDK/toolchain detection, ADB service, device management, real ADB shell, scrcpy, and build/deploy workflow. |
-| [`LANGUAGES/`](LANGUAGES/LANGUAGE_ARCHITECTURE.md) | Language registry, Java/Kotlin/Gradle, TypeScript/React audit, and the JVM acceptance matrix. |
+| [`LANGUAGES/`](LANGUAGES/LANGUAGE_ARCHITECTURE.md) | Language registry, Java/Kotlin/Gradle, TypeScript/React audit, Rust toolchain/Cargo workflows, and the JVM acceptance matrix. |
 | [`KPM/`](KPM/KPM_ARCHITECTURE.md) | KPM internals, storage, real commands, and verified test results. |
 | [`PACKAGE_MANAGER/`](PACKAGE_MANAGER/README.md) | KPM Kotlin/JVM dependency manager: architecture, commands, maturity. |
 | [`FEATURES/`](FEATURES/README.md) | IMPLEMENTED / PARTIAL / PLANNED / BROKEN / UNVERIFIED classification. |
@@ -56,6 +57,7 @@ repository README or existing prose alone.
 | [`DEVELOPMENT/TERMINAL_PROFILES.md`](DEVELOPMENT/TERMINAL_PROFILES.md) | Terminal `+`/profile dropdown, local shells, ADB device shells, tabs and reconnect. |
 | [`ROADMAP/`](ROADMAP/README.md) | Prioritized P0–P4 engineering plan with acceptance criteria. |
 | [`CHANGELOG.md`](CHANGELOG.md) | Documentation-audit changelog and code-state notes. |
+| [`AUDIT_REPORT.md`](AUDIT_REPORT.md) | 2026-12-20 repository bug/security/stability audit, verification evidence, residual risks, and deletion log. |
 
 ## Legacy documents (preserved)
 

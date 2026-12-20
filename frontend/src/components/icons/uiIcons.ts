@@ -1,12 +1,15 @@
 import {
   IconAdjustmentsHorizontal,
+  IconArrowLeft,
   IconBulb,
   IconCursorText,
   IconKeyboard,
+  IconLayout,
   IconMenu2,
   IconMouse,
   IconPalette,
   IconSettings2,
+  IconTerminal2,
   IconTypography,
   IconX,
 } from "@tabler/icons-react";
@@ -18,6 +21,7 @@ import type { IconPair } from "./types";
  */
 export const uiIcons = {
   menu: { outline: IconMenu2 },
+  back: { outline: IconArrowLeft },
   close: { outline: IconX },
   keyboard: { outline: IconKeyboard },
   typography: { outline: IconTypography },
@@ -26,6 +30,8 @@ export const uiIcons = {
   bulb: { outline: IconBulb },
   sliders: { outline: IconAdjustmentsHorizontal },
   mouse: { outline: IconMouse },
+  layout: { outline: IconLayout },
+  terminal: { outline: IconTerminal2 },
   advanced: { outline: IconSettings2 },
 } satisfies Record<string, IconPair>;
 

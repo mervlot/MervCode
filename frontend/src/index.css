@@ -1,331 +1,357 @@
 @import "tailwindcss";
 
 /* ============================================================
-   DESIGN TOKEN → TAILWIND BRIDGE
-   The palette lives as plain CSS custom properties in :root (below) so
-   data-theme can swap it at runtime. Registering the tokens here as
-   `inline` theme colors is what makes every Tailwind utility that
-   references a token name actually exist: bg-surface, hover:bg-hover,
-   text-primary, hover:bg-hover, placeholder:text-tertiary,
-   text-success... Without this block those class names silently compile
-   to nothing. `inline` keeps the var() reference inside each utility so
-   the light/dark override resolves at usage time.
+   DESIGN TOKENS -> TAILWIND BRIDGE
+   The palette lives as plain CSS custom properties in :root so
+   data-theme can swap it at runtime. Registering the tokens as
+   inline Tailwind theme colors makes bg-surface, text-primary,
+   border-subtle, etc. resolve against the active theme.
    ============================================================ */
 @theme inline {
-    --shadow-app: 0 8px 24px var(--shadow-color);
+  --shadow-app: 0 4px 12px var(--shadow-color);
 
-    --color-app-surface: var(--bg-app);
-    --color-canvas: var(--bg-canvas);
-    --color-panel: var(--bg-panel);
-    --color-panel-alt: var(--bg-panel-alt);
-    --color-surface: var(--bg-surface);
-    --color-surface-2: var(--bg-surface-2);
-    --color-chip: var(--bg-chip);
-    --color-tab: var(--bg-tab);
-    --color-tab-active: var(--bg-tab-active);
-    --color-hover: var(--bg-hover);
-    --color-active: var(--bg-active);
+  --color-app-surface: var(--bg-app);
+  --color-canvas: var(--bg-canvas);
+  --color-panel: var(--bg-panel);
+  --color-panel-alt: var(--bg-panel-alt);
+  --color-surface: var(--bg-surface);
+  --color-surface-2: var(--bg-surface-2);
+  --color-chip: var(--bg-chip);
+  --color-tab: var(--bg-tab);
+  --color-tab-active: var(--bg-tab-active);
+  --color-hover: var(--bg-hover);
+  --color-active: var(--bg-active);
 
-    --color-subtle: var(--border);
-    --color-subtle-strong: var(--border-strong);
+  --color-subtle: var(--border);
+  --color-subtle-strong: var(--border-strong);
 
-    --color-primary: var(--text-primary);
-    --color-secondary: var(--text-secondary);
-    --color-tertiary: var(--text-tertiary);
-    --color-faint: var(--text-faint);
+  --color-primary: var(--text-primary);
+  --color-secondary: var(--text-secondary);
+  --color-tertiary: var(--text-tertiary);
+  --color-faint: var(--text-faint);
 
-    --color-accent: var(--accent);
-    --color-accent-strong: var(--accent-strong);
-    --color-accent-soft: var(--accent-soft);
-    --color-accent-soft-strong: var(--accent-soft-strong);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-soft-strong: var(--accent-soft-strong);
 
-    --color-danger: var(--danger);
-    --color-danger-soft: var(--danger-soft);
-    --color-success: var(--success);
-    --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
 }
 
 /* Every Monaspace variant actually shipped under assets/fonts/ gets its
    own @font-face here, matching the family names EditorSettings.fontFamily
-   can reference. Previously only "Monaspace" (Krypton) was declared while
-   the default editor font was named "Monaspace Argon" - a font with no
-   matching @font-face at all, despite the file existing on disk. Combined
-   with the old `!important` font-family override further down (removed -
-   see the .monaco-editor rule below), that mismatch let Monaco's internal
-   font-metrics cache (keyed off the fontFamily option) diverge from
-   whatever the browser actually rendered, which is what causes the caret
-   to visually land in the wrong place while the logical cursor position
-   stays correct. */
+   can reference. */
 @font-face {
-    font-family: "Monaspace Argon";
-    src: url("./assets/fonts/Variable Web Fonts/Monaspace Argon/Monaspace Argon Var.woff2")
-        format("woff2");
-    font-weight: 100 900;
-    font-style: normal;
+  font-family: "Monaspace Argon";
+  src: url("./assets/fonts/Variable Web Fonts/Monaspace Argon/Monaspace Argon Var.woff2")
+    format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
 }
 @font-face {
-    font-family: "Monaspace Krypton";
-    src: url("./assets/fonts/Variable Web Fonts/Monaspace Krypton/Monaspace Krypton Var.woff2")
-        format("woff2");
-    font-weight: 100 900;
-    font-style: normal;
+  font-family: "Monaspace Krypton";
+  src: url("./assets/fonts/Variable Web Fonts/Monaspace Krypton/Monaspace Krypton Var.woff2")
+    format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
 }
 @font-face {
-    font-family: "Monaspace Neon";
-    src: url("./assets/fonts/Variable Web Fonts/Monaspace Neon/Monaspace Neon Var.woff2")
-        format("woff2");
-    font-weight: 100 900;
-    font-style: normal;
+  font-family: "Monaspace Neon";
+  src: url("./assets/fonts/Variable Web Fonts/Monaspace Neon/Monaspace Neon Var.woff2")
+    format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
 }
 @font-face {
-    font-family: "Monaspace Radon";
-    src: url("./assets/fonts/Variable Web Fonts/Monaspace Radon/Monaspace Radon Var.woff2")
-        format("woff2");
-    font-weight: 100 900;
-    font-style: normal;
+  font-family: "Monaspace Radon";
+  src: url("./assets/fonts/Variable Web Fonts/Monaspace Radon/Monaspace Radon Var.woff2")
+    format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
 }
 @font-face {
-    font-family: "Monaspace Xenon";
-    src: url("./assets/fonts/Variable Web Fonts/Monaspace Xenon/Monaspace Xenon Var.woff2")
-        format("woff2");
-    font-weight: 100 900;
-    font-style: normal;
+  font-family: "Monaspace Xenon";
+  src: url("./assets/fonts/Variable Web Fonts/Monaspace Xenon/Monaspace Xenon Var.woff2")
+    format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
 }
 
 /* ============================================================
-   THEME TOKENS
+   THEME TOKENS — minimal VS Code-inspired neutral surfaces + blue accent
    ============================================================ */
 :root,
 :root[data-theme="dark"],
 [data-theme="dark"] {
-    color-scheme: dark;
+  color-scheme: dark;
 
-    --bg-app: #000000;
-    --bg-canvas: #0d0d0d;
-    --bg-panel: #0a0a0a;
-    --bg-panel-alt: #0a0a0a;
-    --bg-surface: #141414;
-    --bg-surface-2: #1a1a1a;
-    --bg-chip: #1a1a1a;
-    --bg-tab: #0a0a0a;
-    --bg-tab-active: #111111;
-    --bg-hover: rgba(255, 255, 255, 0.05);
-    --bg-active: rgba(255, 255, 255, 0.08);
+  --bg-app: #000000;
+  --bg-canvas: #000000;
+  --bg-panel: #000000;
+  --bg-panel-alt: #000000;
+  --bg-surface: #000000;
+  --bg-surface-2: #000000;
+  --bg-chip: #1c1c1c;
+  --bg-tab: #000000;
+  --bg-tab-active: #000000;
+  --bg-hover: #141414;
+  --bg-active: #202020;
 
-    --border: rgba(255, 255, 255, 0.08);
-    --border-strong: rgba(255, 255, 255, 0.12);
-    --border-focus: rgba(220, 20, 60, 0.4);
+  --border: #1e1e1e;
+  --border-strong: #333333;
+  --border-focus: #3b82f6;
 
-    --text-primary: rgba(255, 255, 255, 0.92);
-    --text-secondary: rgba(255, 255, 255, 0.6);
-    --text-tertiary: rgba(255, 255, 255, 0.38);
-    --text-faint: rgba(255, 255, 255, 0.2);
+  --text-primary: #e4e4e4;
+  --text-secondary: #a3a3a3;
+  --text-tertiary: #7a7a7a;
+  --text-faint: #5c5c5c;
 
-    --accent: #dc143c;
-    --accent-strong: #e8173d;
-    --accent-soft: rgba(220, 20, 60, 0.12);
-    --accent-soft-strong: rgba(220, 20, 60, 0.2);
-    --accent-border: rgba(220, 20, 60, 0.25);
+  --accent: #3b82f6;
+  --accent-fg: #60a5fa;
+  --accent-strong: #2563eb;
+  --accent-soft: rgba(59, 130, 246, 0.16);
+  --accent-soft-strong: rgba(59, 130, 246, 0.24);
+  --accent-border: rgba(59, 130, 246, 0.45);
 
-    --danger: #dc143c;
-    --danger-soft: rgba(220, 20, 60, 0.12);
-    --success: #22c55e;
-    --success-soft: rgba(34, 197, 94, 0.12);
-    --warning: #eab308;
+  --danger: #f14c4c;
+  --danger-soft: rgba(241, 76, 76, 0.12);
+  --success: #73c991;
+  --success-soft: rgba(115, 201, 145, 0.12);
+  --warning: #cca700;
 
-    --scrollbar-track: #0a0a0a;
-    --scrollbar-thumb: #2a2a2a;
-    --scrollbar-thumb-hover: #3a3a3a;
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: rgba(255, 255, 255, 0.18);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.3);
 
-    --shadow-color: rgba(0, 0, 0, 0.6);
-
-    /* Film-grain strength for the body::after noise overlay (below).
-       Tunable in one place per theme. */
-    --noise-opacity: 0.07;
+  --shadow-color: rgba(0, 0, 0, 0.7);
+  --selection: rgba(59, 130, 246, 0.28);
+  --terminal-bg: #000000;
+  --editor-bg: #000000;
 }
 
 :root[data-theme="light"] {
-    color-scheme: light;
+  color-scheme: light;
 
-    --bg-canvas: #FAFAFA;
-    --bg-panel:  #F4F4F5;
-    --bg-app:    #EFEFF1;
-    --bg-panel-alt: #f0f0f0;
-    --bg-surface: #ffffff;
-    --bg-surface-2: #f5f5f5;
-    --bg-chip: #e8e8e8;
-    --bg-tab: #f0f0f0;
-    --bg-tab-active: #ffffff;
-    --bg-hover: rgba(0, 0, 0, 0.05);
-    --bg-active: rgba(0, 0, 0, 0.08);
+  --bg-app: #fafafa;
+  --bg-canvas: #ffffff;
+  --bg-panel: #fafafa;
+  --bg-panel-alt: #f5f5f5;
+  --bg-surface: #ffffff;
+  --bg-surface-2: #f2f2f2;
+  --bg-chip: #ececec;
+  --bg-tab: #fafafa;
+  --bg-tab-active: #ffffff;
+  --bg-hover: #efefef;
+  --bg-active: #e4e4e4;
 
-    --border: rgba(0, 0, 0, 0.1);
-    --border-strong: rgba(0, 0, 0, 0.16);
-    --border-focus: rgba(220, 20, 60, 0.35);
+  --border: #e5e5e5;
+  --border-strong: #c9c9c9;
+  --border-focus: #0078d4;
 
-    /* Neutral near-black (no blue/navy cast) at higher opacity stops than
-       the dark theme's white-on-black equivalents. Light backgrounds
-       compress perceptual contrast at the light end far more than dark
-       backgrounds do at the dark end, so reusing the dark theme's alpha
-       values here (0.6/0.4/0.22) produced washed-out, low-contrast,
-       slightly purple-tinted gray text - recalibrated for real contrast
-       against a white/near-white surface. */
-    --text-primary: rgba(20, 20, 20, 0.92);
-    --text-secondary: rgba(20, 20, 20, 0.72);
-    --text-tertiary: rgba(20, 20, 20, 0.56);
-    --text-faint: rgba(20, 20, 20, 0.38);
+  --text-primary: #1a1a1a;
+  --text-secondary: #555555;
+  --text-tertiary: #767676;
+  --text-faint: #9e9e9e;
 
-    --accent: #b91030;
-    --accent-strong: #dc143c;
-    --accent-soft: rgba(185, 16, 48, 0.1);
-    --accent-soft-strong: rgba(185, 16, 48, 0.18);
-    --accent-border: rgba(185, 16, 48, 0.25);
+  --accent: #0078d4;
+  --accent-fg: #0066bf;
+  --accent-strong: #0066bf;
+  --accent-soft: rgba(0, 120, 212, 0.1);
+  --accent-soft-strong: rgba(0, 120, 212, 0.18);
+  --accent-border: rgba(0, 120, 212, 0.35);
 
-    --danger: #b91030;
-    --danger-soft: rgba(185, 16, 48, 0.1);
-    --success: #16a34a;
-    --success-soft: rgba(22, 163, 74, 0.1);
-    --warning: #ca8a04;
+  --danger: #d13438;
+  --danger-soft: rgba(209, 52, 56, 0.09);
+  --success: #2e7d4f;
+  --success-soft: rgba(46, 125, 79, 0.1);
+  --warning: #9b7100;
 
-    --scrollbar-track: #e8e8e8;
-    --scrollbar-thumb: #c0c0c0;
-    --scrollbar-thumb-hover: #a0a0a0;
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: rgba(100, 100, 100, 0.35);
+  --scrollbar-thumb-hover: rgba(80, 80, 80, 0.5);
 
-    --shadow-color: rgba(0, 0, 0, 0.1);
-
-    --noise-opacity: 0.06;
-}
-
-/* The hand-written token utilities that used to live here (bg-surface,
-   text-primary, border-subtle, hover-bg, shadow-app, ...) are gone on
-   purpose: they are generated from the @theme block at the top of this
-   file (plus standard Tailwind at the call sites), so every hover /
-   focus / placeholder / group-hover variant of a token actually
-   compiles — hand-written classes sat unlayered and silently beat
-   those variants out of the cascade. One source of truth. */
-
-html,
-body,
-#root {
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    overflow: hidden;
-    background-color: var(--bg-app);
-    color: var(--text-primary);
-}
-
-body {
-    transition: background-color 0.15s ease;
+  --shadow-color: rgba(0, 0, 0, 0.14);
+  --selection: rgba(0, 120, 212, 0.18);
+  --terminal-bg: #ffffff;
+  --editor-bg: #ffffff;
 }
 
 /* ============================================================
-   NOISE — Zen-style film grain over the entire app.
-   A single fixed layer above every surface (chrome, dropdowns,
-   editor, terminal, modals) so the whole UI reads as ONE material —
-   this is what keeps popups visually in sync with the background.
-   pointer-events:none keeps it purely visual; strength is themed
-   via --noise-opacity (dark/light). Tune it there, not here.
+   BASE
    ============================================================ */
-body::after {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: 9999;
-    pointer-events: none;
-    opacity: var(--noise-opacity);
-    background-repeat: repeat;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E");
+@layer base {
+  html,
+  body,
+  #root {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    background-color: var(--bg-app);
+  }
+
+  body {
+    color: var(--text-primary);
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  button {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--accent);
+  }
+
+  summary {
+    list-style: none;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
 }
 
-/* No font-family override here anymore - Monaco is given fontFamily as an
-   editor OPTION (see editor/monaco/toMonacoOptions.ts / EditorSettings),
-   which it applies consistently to both its visible text nodes and its
-   internal font-measurement nodes. Overriding font-family here with
-   !important used to win over Monaco's own inline style on those same
-   measurement nodes, silently decoupling what Monaco measured from what
-   actually rendered - the root cause of the caret/text misalignment bug.
+/* ============================================================
+   PANEL PATTERNS
+   ============================================================ */
+.panel-sections > section + section {
+  border-top: 1px solid var(--border);
+}
 
-   font-feature-settings used to be forced here unconditionally (including
-   "calt"/"liga", the actual ligature features) so Monaspace's stylistic
-   sets (ss01-ss09) would render even though Monaco's own boolean
-   fontLigatures option doesn't know about them. That made the "Font
-   Ligatures" setting a no-op: Monaco applies font-feature-settings as an
-   inline style on the same element, and inline styles always beat a
-   stylesheet rule, so toggling the setting only ever fought this rule
-   instead of changing what rendered. toMonacoOptions.ts now passes
-   fontLigatures as a full feature-settings string (calt/liga gated by the
-   setting, ss01-ss09 always on) as the single source of truth, so no CSS
-   override is needed here anymore. */
+.activity-tooltip {
+  position: absolute;
+  left: calc(100% + 8px);
+  top: 50%;
+  z-index: 60;
+  pointer-events: none;
+  white-space: nowrap;
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  padding: 3px 8px;
+  font-size: 11px;
+  line-height: 1.4;
+  transform: translateY(-50%);
+  opacity: 0;
+  transition: opacity 0.08s ease-out;
+}
+
+.group:hover > .activity-tooltip,
+.group:focus-visible > .activity-tooltip {
+  opacity: 1;
+  transition-delay: 0.32s;
+}
+
+/* ============================================================
+   FOCUS / INTERACTION
+   ============================================================ */
+:where(
+  button,
+  a,
+  [role="button"],
+  [role="slider"],
+  [role="tab"],
+  [role="option"],
+  [role="menuitem"]
+):focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: -1px;
+}
+
+.monaco-editor textarea:focus-visible {
+  outline: none !important;
+}
 
 .draggable {
-    --wails-draggable: drag;
+  --wails-draggable: drag;
 }
 
 .no-drag {
-    --wails-draggable: no-drag;
+  --wails-draggable: no-drag;
 }
 
+/* ============================================================
+   SCROLLBARS
+   ============================================================ */
 ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+  width: 10px;
+  height: 10px;
 }
 
 ::-webkit-scrollbar-track {
-    background: var(--scrollbar-track);
+  background: var(--scrollbar-track);
 }
 
 ::-webkit-scrollbar-thumb {
-    background: var(--scrollbar-thumb);
-    border-radius: 4px;
+  background: var(--scrollbar-thumb);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: 6px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-    background: var(--scrollbar-thumb-hover);
+  background: var(--scrollbar-thumb-hover);
 }
 
 * {
-    box-sizing: border-box;
-    scrollbar-width: thin;
-    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
-@keyframes overlay-in {
-    from {
-        opacity: 0;
-    }
-    to {
-        opacity: 1;
-    }
-}
-.animate-overlay-in {
-    animation: overlay-in 0.1s ease-out;
+/* ============================================================
+   MOTION
+   Menus, dialogs, panels and tabs appear immediately like native
+   desktop chrome. Only loading indicators use motion.
+   ============================================================ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
-/* xterm.js overrides for MervCode deep black theme */
+/* xterm.js overrides for the dark editor surface */
 .xterm {
-    padding: 4px 8px;
+  padding: 6px 10px;
 }
-.xterm-viewport {
-    background-color: #000000 !important;
+.xterm .xterm-viewport {
+  background-color: var(--terminal-bg) !important;
 }
 .xterm-viewport::-webkit-scrollbar {
-    width: 8px;
+  width: 8px;
 }
 .xterm-viewport::-webkit-scrollbar-track {
-    background: #000000;
+  background: transparent;
 }
 .xterm-viewport::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.1);
-    border-radius: 4px;
+  background: var(--scrollbar-thumb);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: 6px;
 }
 .xterm-viewport::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 255, 255, 0.2);
+  background: var(--scrollbar-thumb-hover);
 }
 .xterm-cursor-layer {
-    z-index: 10;
+  z-index: 10;
 }
-
 .xterm-screen {
-    height: 100% !important;
+  height: 100% !important;
 }

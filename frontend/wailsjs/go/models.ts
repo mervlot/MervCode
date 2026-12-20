@@ -460,6 +460,595 @@ export namespace main {
 	}
 	
 	
+	export class CppBuildResult {
+	    success: boolean;
+	    command: string;
+	    output: string;
+	    binary?: string;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new CppBuildResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.success = source["success"];
+	        this.command = source["command"];
+	        this.output = source["output"];
+	        this.binary = source["binary"];
+	        this.error = source["error"];
+	    }
+	}
+	export class CppConfig {
+	    selectedToolchain: string;
+	    compileCommandsDir?: string;
+	    standardC?: string;
+	    standardCxx?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new CppConfig(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.selectedToolchain = source["selectedToolchain"];
+	        this.compileCommandsDir = source["compileCommandsDir"];
+	        this.standardC = source["standardC"];
+	        this.standardCxx = source["standardCxx"];
+	    }
+	}
+	export class CppToolchainStatus {
+	    id: string;
+	    name: string;
+	    kind: string;
+	    compilerC: string;
+	    compilerCxx: string;
+	    version: string;
+	    target: string;
+	    installDir?: string;
+	    binDir?: string;
+	    includeDirs?: string[];
+	    libDirs?: string[];
+	    debugger?: string;
+	    clangd?: string;
+	    clangFormat?: string;
+	    clangTidy?: string;
+	    cmake?: string;
+	    ninja?: string;
+	    make?: string;
+	    nasm?: string;
+	    standardC: string;
+	    standardCxx: string;
+	    available: boolean;
+	    managed: boolean;
+	    source?: string;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new CppToolchainStatus(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.kind = source["kind"];
+	        this.compilerC = source["compilerC"];
+	        this.compilerCxx = source["compilerCxx"];
+	        this.version = source["version"];
+	        this.target = source["target"];
+	        this.installDir = source["installDir"];
+	        this.binDir = source["binDir"];
+	        this.includeDirs = source["includeDirs"];
+	        this.libDirs = source["libDirs"];
+	        this.debugger = source["debugger"];
+	        this.clangd = source["clangd"];
+	        this.clangFormat = source["clangFormat"];
+	        this.clangTidy = source["clangTidy"];
+	        this.cmake = source["cmake"];
+	        this.ninja = source["ninja"];
+	        this.make = source["make"];
+	        this.nasm = source["nasm"];
+	        this.standardC = source["standardC"];
+	        this.standardCxx = source["standardCxx"];
+	        this.available = source["available"];
+	        this.managed = source["managed"];
+	        this.source = source["source"];
+	        this.error = source["error"];
+	    }
+	}
+	export class CppEnvironment {
+	    selectedId: string;
+	    toolchains: CppToolchainStatus[];
+	    clangd: string;
+	    clangdPath: string;
+	    cmakeVersion: string;
+	    ninjaVersion: string;
+	    nasmVersion: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new CppEnvironment(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.selectedId = source["selectedId"];
+	        this.toolchains = this.convertValues(source["toolchains"], CppToolchainStatus);
+	        this.clangd = source["clangd"];
+	        this.clangdPath = source["clangdPath"];
+	        this.cmakeVersion = source["cmakeVersion"];
+	        this.ninjaVersion = source["ninjaVersion"];
+	        this.nasmVersion = source["nasmVersion"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class CppToolchainPackage {
+	    id: string;
+	    name: string;
+	    kind: string;
+	    category?: string;
+	    tool?: string;
+	    buildKind?: string;
+	    platform: string;
+	    arch: string;
+	    version: string;
+	    source: string;
+	    url: string;
+	    archiveType: string;
+	    sha256?: string;
+	    license: string;
+	    components: string[];
+	    notes?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new CppToolchainPackage(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.kind = source["kind"];
+	        this.category = source["category"];
+	        this.tool = source["tool"];
+	        this.buildKind = source["buildKind"];
+	        this.platform = source["platform"];
+	        this.arch = source["arch"];
+	        this.version = source["version"];
+	        this.source = source["source"];
+	        this.url = source["url"];
+	        this.archiveType = source["archiveType"];
+	        this.sha256 = source["sha256"];
+	        this.license = source["license"];
+	        this.components = source["components"];
+	        this.notes = source["notes"];
+	    }
+	}
+	export class CppToolchainManifest {
+	    package: CppToolchainPackage;
+	    installedAt: string;
+	    installPath: string;
+	    binDir: string;
+	    actualSha256?: string;
+	    health: string;
+	    healthError?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new CppToolchainManifest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.package = this.convertValues(source["package"], CppToolchainPackage);
+	        this.installedAt = source["installedAt"];
+	        this.installPath = source["installPath"];
+	        this.binDir = source["binDir"];
+	        this.actualSha256 = source["actualSha256"];
+	        this.health = source["health"];
+	        this.healthError = source["healthError"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	
+	export class GoConfig {
+	    goPath: string;
+	    managedVersion: string;
+	    managedRoot: string;
+	    formatter: string;
+	    linter: string;
+	    goplsPath: string;
+	    dlvPath: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new GoConfig(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.goPath = source["goPath"];
+	        this.managedVersion = source["managedVersion"];
+	        this.managedRoot = source["managedRoot"];
+	        this.formatter = source["formatter"];
+	        this.linter = source["linter"];
+	        this.goplsPath = source["goplsPath"];
+	        this.dlvPath = source["dlvPath"];
+	    }
+	}
+	export class GoStdlibInfo {
+	    goroot: string;
+	    srcDir: string;
+	    docDir: string;
+	    version: string;
+	    available: boolean;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new GoStdlibInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.goroot = source["goroot"];
+	        this.srcDir = source["srcDir"];
+	        this.docDir = source["docDir"];
+	        this.version = source["version"];
+	        this.available = source["available"];
+	        this.error = source["error"];
+	    }
+	}
+	export class GoToolStatus {
+	    id: string;
+	    name: string;
+	    path: string;
+	    version: string;
+	    installed: boolean;
+	    required: boolean;
+	    functional: boolean;
+	    error?: string;
+	    installable: boolean;
+	    installHint?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new GoToolStatus(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.path = source["path"];
+	        this.version = source["version"];
+	        this.installed = source["installed"];
+	        this.required = source["required"];
+	        this.functional = source["functional"];
+	        this.error = source["error"];
+	        this.installable = source["installable"];
+	        this.installHint = source["installHint"];
+	    }
+	}
+	export class GoWorkspaceInfo {
+	    root: string;
+	    file: string;
+	    use: string[];
+	    go?: string;
+	    vendored: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new GoWorkspaceInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.root = source["root"];
+	        this.file = source["file"];
+	        this.use = source["use"];
+	        this.go = source["go"];
+	        this.vendored = source["vendored"];
+	    }
+	}
+	export class GoModuleInfo {
+	    root: string;
+	    path: string;
+	    goVersion: string;
+	    toolchain?: string;
+	    hasSum: boolean;
+	    vendored: boolean;
+	    dirs: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new GoModuleInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.root = source["root"];
+	        this.path = source["path"];
+	        this.goVersion = source["goVersion"];
+	        this.toolchain = source["toolchain"];
+	        this.hasSum = source["hasSum"];
+	        this.vendored = source["vendored"];
+	        this.dirs = source["dirs"];
+	    }
+	}
+	export class GoInstallation {
+	    path: string;
+	    root: string;
+	    version: string;
+	    goVersion: string;
+	    os: string;
+	    arch: string;
+	    source: string;
+	    managed: boolean;
+	    functional: boolean;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new GoInstallation(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.root = source["root"];
+	        this.version = source["version"];
+	        this.goVersion = source["goVersion"];
+	        this.os = source["os"];
+	        this.arch = source["arch"];
+	        this.source = source["source"];
+	        this.managed = source["managed"];
+	        this.functional = source["functional"];
+	        this.error = source["error"];
+	    }
+	}
+	export class GoEnvironment {
+	    installations: GoInstallation[];
+	    selected?: GoInstallation;
+	    config: GoConfig;
+	    goroot: string;
+	    gopath: string;
+	    gobin: string;
+	    gomod: string;
+	    gowork: string;
+	    goos: string;
+	    goarch: string;
+	    cgoEnabled: boolean;
+	    module?: GoModuleInfo;
+	    workspace?: GoWorkspaceInfo;
+	    vendor: boolean;
+	    tools: GoToolStatus[];
+	    stdlib: GoStdlibInfo;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new GoEnvironment(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.installations = this.convertValues(source["installations"], GoInstallation);
+	        this.selected = this.convertValues(source["selected"], GoInstallation);
+	        this.config = this.convertValues(source["config"], GoConfig);
+	        this.goroot = source["goroot"];
+	        this.gopath = source["gopath"];
+	        this.gobin = source["gobin"];
+	        this.gomod = source["gomod"];
+	        this.gowork = source["gowork"];
+	        this.goos = source["goos"];
+	        this.goarch = source["goarch"];
+	        this.cgoEnabled = source["cgoEnabled"];
+	        this.module = this.convertValues(source["module"], GoModuleInfo);
+	        this.workspace = this.convertValues(source["workspace"], GoWorkspaceInfo);
+	        this.vendor = source["vendor"];
+	        this.tools = this.convertValues(source["tools"], GoToolStatus);
+	        this.stdlib = this.convertValues(source["stdlib"], GoStdlibInfo);
+	        this.error = source["error"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	
+	export class GoProjectInfo {
+	    root: string;
+	    modulePath: string;
+	    goVersion: string;
+	    toolchain?: string;
+	    hasMod: boolean;
+	    hasSum: boolean;
+	    hasWork: boolean;
+	    workFile?: string;
+	    use?: string[];
+	    vendored: boolean;
+	    dirs: string[];
+	    packages?: string[];
+	    stdlib: GoStdlibInfo;
+	    selected?: GoInstallation;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new GoProjectInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.root = source["root"];
+	        this.modulePath = source["modulePath"];
+	        this.goVersion = source["goVersion"];
+	        this.toolchain = source["toolchain"];
+	        this.hasMod = source["hasMod"];
+	        this.hasSum = source["hasSum"];
+	        this.hasWork = source["hasWork"];
+	        this.workFile = source["workFile"];
+	        this.use = source["use"];
+	        this.vendored = source["vendored"];
+	        this.dirs = source["dirs"];
+	        this.packages = source["packages"];
+	        this.stdlib = this.convertValues(source["stdlib"], GoStdlibInfo);
+	        this.selected = this.convertValues(source["selected"], GoInstallation);
+	        this.error = source["error"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class GoReleaseInfo {
+	    version: string;
+	    stable: boolean;
+	    installed: boolean;
+	    selected: boolean;
+	    current: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new GoReleaseInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.version = source["version"];
+	        this.stable = source["stable"];
+	        this.installed = source["installed"];
+	        this.selected = source["selected"];
+	        this.current = source["current"];
+	    }
+	}
+	export class LintDiagnostic {
+	    severity: string;
+	    message: string;
+	    ruleId?: string;
+	    line: number;
+	    column: number;
+	    endLine?: number;
+	    endColumn?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new LintDiagnostic(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.severity = source["severity"];
+	        this.message = source["message"];
+	        this.ruleId = source["ruleId"];
+	        this.line = source["line"];
+	        this.column = source["column"];
+	        this.endLine = source["endLine"];
+	        this.endColumn = source["endColumn"];
+	    }
+	}
+	export class GoResult {
+	    runId?: string;
+	    command: string;
+	    output: string;
+	    exitCode: number;
+	    success: boolean;
+	    durationMs: number;
+	    diagnostics?: LintDiagnostic[];
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new GoResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.runId = source["runId"];
+	        this.command = source["command"];
+	        this.output = source["output"];
+	        this.exitCode = source["exitCode"];
+	        this.success = source["success"];
+	        this.durationMs = source["durationMs"];
+	        this.diagnostics = this.convertValues(source["diagnostics"], LintDiagnostic);
+	        this.error = source["error"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	
+	
 	export class GradleError {
 	    kind: string;
 	    message: string;
@@ -797,6 +1386,74 @@ export namespace main {
 	        this.error = source["error"];
 	    }
 	}
+	export class KotlinComponentStatus {
+	    id: string;
+	    name: string;
+	    path?: string;
+	    version?: string;
+	    installed: boolean;
+	    required: boolean;
+	    functional: boolean;
+	    error?: string;
+	    installHint?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new KotlinComponentStatus(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.path = source["path"];
+	        this.version = source["version"];
+	        this.installed = source["installed"];
+	        this.required = source["required"];
+	        this.functional = source["functional"];
+	        this.error = source["error"];
+	        this.installHint = source["installHint"];
+	    }
+	}
+	export class KotlinEnvironment {
+	    compiler: KotlinComponentStatus;
+	    runtime: KotlinComponentStatus;
+	    stdlib: KotlinComponentStatus;
+	    languageServer: KotlinComponentStatus;
+	    javaRuntime: KotlinComponentStatus;
+	    components: KotlinComponentStatus[];
+	
+	    static createFrom(source: any = {}) {
+	        return new KotlinEnvironment(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.compiler = this.convertValues(source["compiler"], KotlinComponentStatus);
+	        this.runtime = this.convertValues(source["runtime"], KotlinComponentStatus);
+	        this.stdlib = this.convertValues(source["stdlib"], KotlinComponentStatus);
+	        this.languageServer = this.convertValues(source["languageServer"], KotlinComponentStatus);
+	        this.javaRuntime = this.convertValues(source["javaRuntime"], KotlinComponentStatus);
+	        this.components = this.convertValues(source["components"], KotlinComponentStatus);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class LSPServerInfo {
 	    id: string;
 	    lang: string;
@@ -858,30 +1515,7 @@ export namespace main {
 	        this.settings = source["settings"];
 	    }
 	}
-	export class LintDiagnostic {
-	    severity: string;
-	    message: string;
-	    ruleId?: string;
-	    line: number;
-	    column: number;
-	    endLine?: number;
-	    endColumn?: number;
 	
-	    static createFrom(source: any = {}) {
-	        return new LintDiagnostic(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.severity = source["severity"];
-	        this.message = source["message"];
-	        this.ruleId = source["ruleId"];
-	        this.line = source["line"];
-	        this.column = source["column"];
-	        this.endLine = source["endLine"];
-	        this.endColumn = source["endColumn"];
-	    }
-	}
 	export class WorkspaceToolchainState {
 	    language: string;
 	    lsp?: string;
@@ -996,6 +1630,294 @@ export namespace main {
 	        this.line = source["line"];
 	    }
 	}
+	export class RustConfig {
+	    rustcPath: string;
+	    cargoPath: string;
+	    rustupPath: string;
+	    analyzerPath: string;
+	    rustfmtPath: string;
+	    defaultProfile: string;
+	    target: string;
+	    toolchain: string;
+	    offline: boolean;
+	    locked: boolean;
+	    features?: string[];
+	    allFeatures?: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new RustConfig(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.rustcPath = source["rustcPath"];
+	        this.cargoPath = source["cargoPath"];
+	        this.rustupPath = source["rustupPath"];
+	        this.analyzerPath = source["analyzerPath"];
+	        this.rustfmtPath = source["rustfmtPath"];
+	        this.defaultProfile = source["defaultProfile"];
+	        this.target = source["target"];
+	        this.toolchain = source["toolchain"];
+	        this.offline = source["offline"];
+	        this.locked = source["locked"];
+	        this.features = source["features"];
+	        this.allFeatures = source["allFeatures"];
+	    }
+	}
+	export class RustDependencyRequest {
+	    root: string;
+	    name: string;
+	    version?: string;
+	    path?: string;
+	    git?: string;
+	    branch?: string;
+	    tag?: string;
+	    rev?: string;
+	    features?: string[];
+	    optional?: boolean;
+	    dev?: boolean;
+	    build?: boolean;
+	    noDefaultFeatures?: boolean;
+	    package?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new RustDependencyRequest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.root = source["root"];
+	        this.name = source["name"];
+	        this.version = source["version"];
+	        this.path = source["path"];
+	        this.git = source["git"];
+	        this.branch = source["branch"];
+	        this.tag = source["tag"];
+	        this.rev = source["rev"];
+	        this.features = source["features"];
+	        this.optional = source["optional"];
+	        this.dev = source["dev"];
+	        this.build = source["build"];
+	        this.noDefaultFeatures = source["noDefaultFeatures"];
+	        this.package = source["package"];
+	    }
+	}
+	export class RustPackageInfo {
+	    name: string;
+	    version?: string;
+	    manifestPath: string;
+	    kind?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new RustPackageInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.version = source["version"];
+	        this.manifestPath = source["manifestPath"];
+	        this.kind = source["kind"];
+	    }
+	}
+	export class RustProjectInfo {
+	    root: string;
+	    manifestPath?: string;
+	    packageName?: string;
+	    version?: string;
+	    edition?: string;
+	    workspace: boolean;
+	    members?: string[];
+	    packages: RustPackageInfo[];
+	    dependencies?: string[];
+	    selected?: RustInstallation;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new RustProjectInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.root = source["root"];
+	        this.manifestPath = source["manifestPath"];
+	        this.packageName = source["packageName"];
+	        this.version = source["version"];
+	        this.edition = source["edition"];
+	        this.workspace = source["workspace"];
+	        this.members = source["members"];
+	        this.packages = this.convertValues(source["packages"], RustPackageInfo);
+	        this.dependencies = source["dependencies"];
+	        this.selected = this.convertValues(source["selected"], RustInstallation);
+	        this.error = source["error"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class RustToolStatus {
+	    id: string;
+	    name: string;
+	    path: string;
+	    version: string;
+	    installed: boolean;
+	    required: boolean;
+	    functional: boolean;
+	    error?: string;
+	    installable: boolean;
+	    installHint?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new RustToolStatus(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.path = source["path"];
+	        this.version = source["version"];
+	        this.installed = source["installed"];
+	        this.required = source["required"];
+	        this.functional = source["functional"];
+	        this.error = source["error"];
+	        this.installable = source["installable"];
+	        this.installHint = source["installHint"];
+	    }
+	}
+	export class RustInstallation {
+	    path: string;
+	    root?: string;
+	    version: string;
+	    cargoPath?: string;
+	    rustupPath?: string;
+	    analyzerPath?: string;
+	    rustfmtPath?: string;
+	    source?: string;
+	    functional: boolean;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new RustInstallation(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.root = source["root"];
+	        this.version = source["version"];
+	        this.cargoPath = source["cargoPath"];
+	        this.rustupPath = source["rustupPath"];
+	        this.analyzerPath = source["analyzerPath"];
+	        this.rustfmtPath = source["rustfmtPath"];
+	        this.source = source["source"];
+	        this.functional = source["functional"];
+	        this.error = source["error"];
+	    }
+	}
+	export class RustEnvironment {
+	    installations: RustInstallation[];
+	    selected?: RustInstallation;
+	    config: RustConfig;
+	    tools: RustToolStatus[];
+	    project?: RustProjectInfo;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new RustEnvironment(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.installations = this.convertValues(source["installations"], RustInstallation);
+	        this.selected = this.convertValues(source["selected"], RustInstallation);
+	        this.config = this.convertValues(source["config"], RustConfig);
+	        this.tools = this.convertValues(source["tools"], RustToolStatus);
+	        this.project = this.convertValues(source["project"], RustProjectInfo);
+	        this.error = source["error"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	
+	
+	export class RustResult {
+	    runId?: string;
+	    command: string;
+	    output: string;
+	    exitCode: number;
+	    success: boolean;
+	    durationMs: number;
+	    diagnostics?: LintDiagnostic[];
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new RustResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.runId = source["runId"];
+	        this.command = source["command"];
+	        this.output = source["output"];
+	        this.exitCode = source["exitCode"];
+	        this.success = source["success"];
+	        this.durationMs = source["durationMs"];
+	        this.diagnostics = this.convertValues(source["diagnostics"], LintDiagnostic);
+	        this.error = source["error"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
 	export class ScrcpyOptions {
 	    maxSize: number;
 	    maxFps: number;
@@ -1100,8 +2022,13 @@ export namespace main {
 	    languageInstalled: boolean;
 	    toolsInstalled: boolean;
 	    missingTools: string[];
+	    optionalMissingTools?: string[];
 	    languageBinary: string;
-	    installCommand: string;
+	    installCommand?: string;
+	    installHint?: string;
+	    runtimePath?: string;
+	    runtimeVersion?: string;
+	    autoInstallable: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new ToolStatus(source);
@@ -1112,8 +2039,13 @@ export namespace main {
 	        this.languageInstalled = source["languageInstalled"];
 	        this.toolsInstalled = source["toolsInstalled"];
 	        this.missingTools = source["missingTools"];
+	        this.optionalMissingTools = source["optionalMissingTools"];
 	        this.languageBinary = source["languageBinary"];
 	        this.installCommand = source["installCommand"];
+	        this.installHint = source["installHint"];
+	        this.runtimePath = source["runtimePath"];
+	        this.runtimeVersion = source["runtimeVersion"];
+	        this.autoInstallable = source["autoInstallable"];
 	    }
 	}
 	

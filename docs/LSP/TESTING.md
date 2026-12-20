@@ -59,17 +59,11 @@ mock LSP server harness. Those tests are planned; see
 - There is no frontend test runner (no Vitest/Jest/Playwright); frontend
   validation is typecheck/lint only.
 
-## Pre-existing unrelated failures
+## Current test status
 
-`go test ./...` currently reports failures outside the LSP bridge:
-
-- `TestResolveProjectRoot*` (3 tests): fail with `no toolchain configured for
-  kotlin` because the kotlin toolchain entry is commented out in `toolchain.go`.
-- `TestEnsureKPMJVMProjectModelGeneratesBridgeFiles`: stale test; the KPM/JVM
-  model implementation it exercises is commented out.
-
-These are not caused by (and were not fixed by) the LSP audit. The LSP-specific
-selection above passes in full.
+`go test -count=1 ./...` passes for the root package and `internal/logging`;
+Java/Kotlin toolchains and the KPM JVM bridge are active, and their tests run.
+Env-gated LSP handshake tests only run when the bundled runtimes are configured.
 
 ## Real-server integration prerequisites
 

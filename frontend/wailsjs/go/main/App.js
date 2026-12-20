@@ -162,6 +162,22 @@ export function CheckLanguageTools(arg1) {
   return window['go']['main']['App']['CheckLanguageTools'](arg1);
 }
 
+export function CppBuildActiveFile(arg1) {
+  return window['go']['main']['App']['CppBuildActiveFile'](arg1);
+}
+
+export function CppEnvironment() {
+  return window['go']['main']['App']['CppEnvironment']();
+}
+
+export function CppRunBinary(arg1) {
+  return window['go']['main']['App']['CppRunBinary'](arg1);
+}
+
+export function CppToolchainCatalog() {
+  return window['go']['main']['App']['CppToolchainCatalog']();
+}
+
 export function CreateFile(arg1) {
   return window['go']['main']['App']['CreateFile'](arg1);
 }
@@ -198,12 +214,84 @@ export function FormatDocument(arg1, arg2, arg3) {
   return window['go']['main']['App']['FormatDocument'](arg1, arg2, arg3);
 }
 
+export function GetCppConfig() {
+  return window['go']['main']['App']['GetCppConfig']();
+}
+
 export function GetLanguageProfile(arg1, arg2) {
   return window['go']['main']['App']['GetLanguageProfile'](arg1, arg2);
 }
 
+export function GetRustConfig() {
+  return window['go']['main']['App']['GetRustConfig']();
+}
+
 export function GitStatus(arg1) {
   return window['go']['main']['App']['GitStatus'](arg1);
+}
+
+export function GoAvailableVersions() {
+  return window['go']['main']['App']['GoAvailableVersions']();
+}
+
+export function GoBuild(arg1, arg2, arg3) {
+  return window['go']['main']['App']['GoBuild'](arg1, arg2, arg3);
+}
+
+export function GoCancel(arg1) {
+  return window['go']['main']['App']['GoCancel'](arg1);
+}
+
+export function GoCrossCompile(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['main']['App']['GoCrossCompile'](arg1, arg2, arg3, arg4, arg5);
+}
+
+export function GoEnvironment(arg1) {
+  return window['go']['main']['App']['GoEnvironment'](arg1);
+}
+
+export function GoInitModule(arg1, arg2) {
+  return window['go']['main']['App']['GoInitModule'](arg1, arg2);
+}
+
+export function GoInstall(arg1) {
+  return window['go']['main']['App']['GoInstall'](arg1);
+}
+
+export function GoInstallTool(arg1) {
+  return window['go']['main']['App']['GoInstallTool'](arg1);
+}
+
+export function GoModDownload(arg1) {
+  return window['go']['main']['App']['GoModDownload'](arg1);
+}
+
+export function GoModTidy(arg1) {
+  return window['go']['main']['App']['GoModTidy'](arg1);
+}
+
+export function GoProjectInfo(arg1) {
+  return window['go']['main']['App']['GoProjectInfo'](arg1);
+}
+
+export function GoRun(arg1, arg2, arg3) {
+  return window['go']['main']['App']['GoRun'](arg1, arg2, arg3);
+}
+
+export function GoSelect(arg1) {
+  return window['go']['main']['App']['GoSelect'](arg1);
+}
+
+export function GoSetConfig(arg1) {
+  return window['go']['main']['App']['GoSetConfig'](arg1);
+}
+
+export function GoTest(arg1, arg2, arg3) {
+  return window['go']['main']['App']['GoTest'](arg1, arg2, arg3);
+}
+
+export function GoUninstall(arg1) {
+  return window['go']['main']['App']['GoUninstall'](arg1);
 }
 
 export function GradleBuild(arg1, arg2) {
@@ -244,6 +332,10 @@ export function Greet(arg1) {
 
 export function InspectAndReadFile(arg1) {
   return window['go']['main']['App']['InspectAndReadFile'](arg1);
+}
+
+export function InstallManagedCppToolchain(arg1) {
+  return window['go']['main']['App']['InstallManagedCppToolchain'](arg1);
 }
 
 export function InstallTools(arg1) {
@@ -298,12 +390,24 @@ export function KillLSPServer(arg1) {
   return window['go']['main']['App']['KillLSPServer'](arg1);
 }
 
+export function KotlinEnvironment() {
+  return window['go']['main']['App']['KotlinEnvironment']();
+}
+
+export function KotlinInstallComponent(arg1) {
+  return window['go']['main']['App']['KotlinInstallComponent'](arg1);
+}
+
 export function LintDocument(arg1, arg2, arg3) {
   return window['go']['main']['App']['LintDocument'](arg1, arg2, arg3);
 }
 
 export function ListLSPServers() {
   return window['go']['main']['App']['ListLSPServers']();
+}
+
+export function ListManagedCppToolchains() {
+  return window['go']['main']['App']['ListManagedCppToolchains']();
 }
 
 export function ListRecentProjects() {
@@ -390,6 +494,58 @@ export function ResolveProjectRoot(arg1, arg2, arg3) {
   return window['go']['main']['App']['ResolveProjectRoot'](arg1, arg2, arg3);
 }
 
+export function RustAddDependency(arg1) {
+  return window['go']['main']['App']['RustAddDependency'](arg1);
+}
+
+export function RustBuild(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['RustBuild'](arg1, arg2, arg3, arg4);
+}
+
+export function RustCancel(arg1) {
+  return window['go']['main']['App']['RustCancel'](arg1);
+}
+
+export function RustCheck(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['RustCheck'](arg1, arg2, arg3, arg4);
+}
+
+export function RustClean(arg1, arg2) {
+  return window['go']['main']['App']['RustClean'](arg1, arg2);
+}
+
+export function RustClippy(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['RustClippy'](arg1, arg2, arg3, arg4);
+}
+
+export function RustCreateProject(arg1, arg2, arg3) {
+  return window['go']['main']['App']['RustCreateProject'](arg1, arg2, arg3);
+}
+
+export function RustEnvironment(arg1) {
+  return window['go']['main']['App']['RustEnvironment'](arg1);
+}
+
+export function RustFormat(arg1) {
+  return window['go']['main']['App']['RustFormat'](arg1);
+}
+
+export function RustProjectInfo(arg1) {
+  return window['go']['main']['App']['RustProjectInfo'](arg1);
+}
+
+export function RustRemoveDependency(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['RustRemoveDependency'](arg1, arg2, arg3, arg4);
+}
+
+export function RustRun(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['main']['App']['RustRun'](arg1, arg2, arg3, arg4, arg5);
+}
+
+export function RustTest(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['RustTest'](arg1, arg2, arg3, arg4);
+}
+
 export function SaveFileDialog(arg1, arg2) {
   return window['go']['main']['App']['SaveFileDialog'](arg1, arg2);
 }
@@ -410,8 +566,16 @@ export function SetAndroidConfig(arg1) {
   return window['go']['main']['App']['SetAndroidConfig'](arg1);
 }
 
+export function SetCppConfig(arg1) {
+  return window['go']['main']['App']['SetCppConfig'](arg1);
+}
+
 export function SetJVMConfig(arg1) {
   return window['go']['main']['App']['SetJVMConfig'](arg1);
+}
+
+export function SetRustConfig(arg1) {
+  return window['go']['main']['App']['SetRustConfig'](arg1);
 }
 
 export function StartAndroidMonitor() {
@@ -432,6 +596,14 @@ export function StartTerminalProfile(arg1, arg2, arg3) {
 
 export function StartWatcher(arg1) {
   return window['go']['main']['App']['StartWatcher'](arg1);
+}
+
+export function StopAllGoRuns() {
+  return window['go']['main']['App']['StopAllGoRuns']();
+}
+
+export function StopAllRustRuns() {
+  return window['go']['main']['App']['StopAllRustRuns']();
 }
 
 export function StopAllScrcpy() {
@@ -464,6 +636,10 @@ export function StopWatcher() {
 
 export function TerminalInput(arg1, arg2) {
   return window['go']['main']['App']['TerminalInput'](arg1, arg2);
+}
+
+export function UninstallManagedCppToolchain(arg1) {
+  return window['go']['main']['App']['UninstallManagedCppToolchain'](arg1);
 }
 
 export function WriteFile(arg1, arg2) {

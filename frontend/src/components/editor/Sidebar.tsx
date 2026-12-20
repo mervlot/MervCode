@@ -1,10 +1,13 @@
 import type { FileTab, WorkspaceRoot } from "../../types";
 import AndroidPanel from "./AndroidPanel";
+import CppPanel from "./CppPanel";
 import ErrorBoundary from "./ErrorBoundary";
 import ExplorerPanel from "./ExplorerPanel";
+import GoPanel from "./GoPanel";
 import JvmPanel from "./JvmPanel";
 import LeftBar from "./LeftBar";
 import PlaceholderPanel from "./PlaceHolderPanel";
+import RustPanel from "./RustPanel";
 import SearchPanel from "./SearchPanel";
 import SourceControlPanel from "./SourceControlPanel";
 
@@ -23,7 +26,9 @@ interface SidebarProps {
   onOpenDirsChange: (openDirs: string[]) => void;
   openFile: (file: FileTab, revealLine?: number) => void;
   openPathByString: (path: string, line?: number) => void;
-  onOpenSettingsTab: () => void;
+  onOpenSettings: () => void;
+  openFolderRequest: number;
+  onOpenFolderRequestHandled: () => void;
 }
 
 export default function Sidebar({
@@ -41,7 +46,9 @@ export default function Sidebar({
   onOpenDirsChange,
   openFile,
   openPathByString,
-  onOpenSettingsTab,
+  onOpenSettings,
+  openFolderRequest,
+  onOpenFolderRequestHandled,
 }: SidebarProps) {
   function handleTabChange(tab: string) {
     if (sidebarCollapsed && tab === activeTab) {
@@ -59,13 +66,13 @@ export default function Sidebar({
       <LeftBar
         activeTab={activeTab}
         onTabChange={handleTabChange}
-        onOpenSettingsTab={onOpenSettingsTab}
+        onOpenSettings={onOpenSettings}
       />
 
       {!sidebarCollapsed && (
         <div
           style={{ width: sidebarWidth }}
-          className="h-full shrink-0 relative border-r border-subtle"
+          className="relative h-full min-w-0 shrink-0 overflow-hidden border-r border-subtle bg-panel"
         >
           <ErrorBoundary label={`${activeTab} panel`} resetKey={activeTab}>
             {activeTab === "explorer" ? (
@@ -75,6 +82,8 @@ export default function Sidebar({
                 onRootChange={setWorkspaceRoot}
                 restoredOpenDirs={openDirs}
                 onOpenDirsChange={onOpenDirsChange}
+                openFolderRequest={openFolderRequest}
+                onOpenFolderRequestHandled={onOpenFolderRequestHandled}
               />
             ) : activeTab === "search" ? (
               <SearchPanel
@@ -96,13 +105,30 @@ export default function Sidebar({
                 rootPath={workspaceRoot?.path ?? null}
                 onBack={() => setActiveTab("explorer")}
               />
+            ) : activeTab === "go" ? (
+              <GoPanel
+                rootPath={workspaceRoot?.path ?? null}
+                onBack={() => setActiveTab("explorer")}
+              />
+            ) : activeTab === "cpp" ? (
+              <CppPanel
+                rootPath={workspaceRoot?.path ?? null}
+                onBack={() => setActiveTab("explorer")}
+              />
+            ) : activeTab === "rust" ? (
+              <RustPanel
+                rootPath={workspaceRoot?.path ?? null}
+                onBack={() => setActiveTab("explorer")}
+              />
             ) : (
               <PlaceholderPanel activeTab={activeTab} onBack={() => setActiveTab("explorer")} />
             )}
           </ErrorBoundary>
-          <div
+          <button
+            type="button"
+            aria-label="Resize sidebar"
             onMouseDown={startResize}
-            className={`absolute top-0 right-0 w-1 h-full cursor-col-resize transition-colors ${
+            className={`absolute top-0 right-0 h-full w-1 cursor-col-resize border-0 p-0 transition-colors ${
               dragging ? "bg-accent-soft-strong" : "hover:bg-hover"
             }`}
           />

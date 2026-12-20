@@ -41,6 +41,31 @@ method signature requires regenerating bindings through the Wails build workflow
 | `FormatDocument` | `lang`, `filePath`, `content` | formatted text |
 | `LintDocument` | `lang`, `filePath`, `content` | `LintDiagnostic[]` |
 
+### Rust toolchain and Cargo workflows
+
+| Binding | Inputs | Output |
+| --- | --- | --- |
+| `GetRustConfig` | — | `RustConfig` |
+| `SetRustConfig` | `RustConfig` | `RustEnvironment` (validates/persists, refreshes environment) |
+| `RustEnvironment` | `projectRoot` | `RustEnvironment` (installations, selected, tools, optional project info) |
+| `RustProjectInfo` | `root` | `RustProjectInfo` (read-only manifest/workspace/packages/dependencies) |
+| `RustBuild` / `RustCheck` / `RustTest` / `RustClippy` | `root`, `pkg`, `profile`, `target` | `RustResult` (command/output/exitCode/diagnostics/runId) |
+| `RustRun` | `root`, `pkg`, `profile`, `target`, `runArgs` | `RustResult` |
+| `RustFormat` | `root` | `RustResult` |
+| `RustClean` | `root`, `pkg` | `RustResult` |
+| `RustAddDependency` | `RustDependencyRequest` | `RustResult` |
+| `RustRemoveDependency` | `root`, `pkg`, `name`, `dev` | `RustResult` |
+| `RustCreateProject` | `root`, `kind`, `name` | `RustResult` (binary/cli/library/workspace/multi-module) |
+| `RustCancel` | `runId` | `boolean` |
+
+Rust events: `rust:started` `{runId, kind, command}`, `rust:output`
+`{runId, chunk}`, `rust:done` `{runId, kind, status, exitCode, durationMs,
+error, diagnostics}`, and `rust:installProgress` `{tool, status, message}`
+(mirrored on `toolchain:installProgress`). Rust model types (`RustConfig`,
+`RustInstallation`, `RustToolStatus`, `RustEnvironment`, `RustPackageInfo`,
+`RustProjectInfo`, `RustResult`, `RustDependencyRequest`) live in
+`frontend/wailsjs/go/models.ts`. See [`../LANGUAGES/RUST.md`](../LANGUAGES/RUST.md).
+
 ### LSP bridge
 
 | Binding | Inputs | Output |
@@ -166,22 +191,30 @@ type LSPServerInfo struct {
 
 | Event | Payload | Notes |
 | --- | --- | --- |
-| `workspace-changed` | `{type, path}` | Debounced 200 ms; note hyphen, not colon. |
+| `workspace-changed` | `{type, path}` | Debounced 200 ms; note hyphen, not colon. Consumed by Explorer and Source Control. |
 | `terminal:output:<id>` | string chunk | Raw PTY output. |
 | `terminal:exit:<id>` | `{exitCode, ok, error?}` | Exactly one authoritative exit. |
-| `toolchain:installProgress` | `{tool,status,message}` | `status` ∈ installing/success/error. |
-| `toolchain:languageMissing` | — | **No Go emitter.** The UI subscribes, but nothing sends it. |
-| `toolchain:toolsMissing` | — | **No Go emitter.** The UI subscribes, but nothing sends it. |
-| `lsp:serverStarted` | `LSPServerInfo` | On successful spawn. |
-| `lsp:serverStopped` | `LSPServerInfo` | On stop **or crash**; inspect `status` (`stopped`/`crashed`). |
+| `toolchain:installProgress` | `{tool,status,message,line?,append?}` | `status` ∈ installing/success/error. Consumed by `ToolchainPrompt`. |
+| `go:started` / `go:output` / `go:done` | run metadata / chunk / result summary | Go project actions; consumed by `GoPanel`. |
+| `go:installProgress` | `{phase,percent,message,line?,append?}` | Managed Go/tool installs; mirrored to `toolchain:installProgress`. |
+| `gradle:output` / `gradle:done` | chunk / result summary | Gradle actions; `JvmPanel` consumes `gradle:output`. |
+| `gradle:installProgress` | `{status,message,percent}` | Managed Gradle install; consumed by `JvmPanel`. |
+| `kpm:output` / `kpm:done` | chunk / result summary | KPM actions; `JvmPanel` consumes `kpm:output`. |
+| `android:devicesChanged` | device list | Emitted by the device monitor; consumed by `AndroidPanel`. |
+| `android:buildOutput` / `android:buildFinished` | chunk / result summary | Build section consumes `android:buildOutput`. |
+| `android:scrcpyChanged` / `android:scrcpyExit` | scrcpy state/exit | Mirror section state. |
+| `lsp:serverStarted` / `lsp:serverStopped` | `LSPServerInfo` | On spawn/stop/crash. The LSP Inspector polls `ListLSPServers` rather than subscribing. |
 | `lsp:serverLog` | `{id, lang, line, time}` | Server stderr lines; **no frontend listener currently consumes it**. |
-| `mervcode:toggleSettings` | `true` | From `OpenSettingsWindow`; **no frontend listener currently consumes it** (settings open via `Home.tsx` `openSettingsTab`). |
+| `mervcode:toggleSettings` | `true` | From `OpenSettingsWindow`; **no frontend listener currently consumes it** (settings open via `Home.tsx`). |
+
+`toolchain:languageMissing` and `toolchain:toolsMissing` are **not emitted** and
+have no current frontend subscribers.
 
 ## Notes and caveats
 
 - `Greet` is a Wails template leftover and is not part of the IDE feature set.
-- `checkstyle.go` / `google_java_format.go` compile but their toolchain entries are
-  commented out, so they are unreachable at runtime.
+- Java, Kotlin, Go, TypeScript, Android, Gradle, and KPM bindings are active;
+  generated bindings live under `frontend/wailsjs/`.
 - The older direct LSP bindings (`LSPOpenFile`, `LSPHover`, …) are commented out in
   `func.go`; do not reintroduce them without deciding how they coexist with the
   WebSocket bridge.

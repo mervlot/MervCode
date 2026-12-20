@@ -60,7 +60,7 @@ frontend/src/
 | LSP connections | `editor/lsp/connectionRegistry.ts` |
 | LSP UI snapshots | `LspInspector.tsx` |
 | Terminal sessions | `TerminalPanel.tsx` |
-| Settings tab | synthetic path `mervcode://settings` |
+| Settings page | full-window overlay state in `Home.tsx` |
 
 ## Keyboard shortcuts (verified)
 
@@ -74,7 +74,7 @@ frontend/src/
 | `Ctrl/Cmd+Shift+P` | Command palette | `Home.tsx` |
 | `Ctrl/Cmd+Shift+L` | Toggle LSP Inspector | `Home.tsx` |
 | `Ctrl/Cmd+Alt+F` | Format document | `Editor.tsx` Monaco command |
-| `Ctrl/Cmd+,` | **Not bound** despite being shown in the palette | discrepancy |
+| `Ctrl/Cmd+,` | Open/toggle full-window Settings page | `Home.tsx` keydown |
 
 Shortcuts are suppressed while focus is in an input/textarea unless it is inside
 Monaco, except save which works everywhere.

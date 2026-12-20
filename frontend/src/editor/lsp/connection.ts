@@ -53,7 +53,7 @@ const DEFAULT_REQUEST_TIMEOUT_MS = 10000;
 // window silently resolved to null - looking exactly like "hover doesn't
 // work at all" even though the server would have answered given more time.
 const SLOW_SERVER_TIMEOUT_MS = 60000;
-const SLOW_SERVER_LANGS = new Set(["java", "kotlin"]);
+const SLOW_SERVER_LANGS = new Set(["java", "kotlin", "rust"]);
 
 function requestTimeoutFor(lang: string): number {
   return SLOW_SERVER_LANGS.has(lang) ? SLOW_SERVER_TIMEOUT_MS : DEFAULT_REQUEST_TIMEOUT_MS;

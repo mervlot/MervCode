@@ -1,17 +1,17 @@
 import { useEffect, useState } from "react";
-import ToolBar from "./ToolBar";
-import TabBar from "./TabBar";
-import TabContextMenu from "./TabContextMenu";
-import FileViewer from "./FileViewer";
-import EmptyState from "./EmptyState";
-import TerminalPanel from "./TerminalPanel";
-import ErrorBoundary from "./ErrorBoundary";
-import ToolchainPrompt from "./ToolchainPrompt";
 import { CheckLanguageTools } from "../../../wailsjs/go/main/App";
 import { detectLang } from "../../editor/detectLang";
 import { languageLabel, toolchainLanguageId } from "../../editor/languageIds";
-import type { EditorSettings, FileTab } from "../../types";
 import type { ContextMenuState } from "../../hooks/useTabManager";
+import type { EditorSettings, FileTab } from "../../types";
+import EmptyState from "./EmptyState";
+import ErrorBoundary from "./ErrorBoundary";
+import FileViewer from "./FileViewer";
+import TabBar from "./TabBar";
+import TabContextMenu from "./TabContextMenu";
+import TerminalPanel from "./TerminalPanel";
+import ToolBar from "./ToolBar";
+import ToolchainPrompt from "./ToolchainPrompt";
 
 interface EditorAreaProps {
   tabs: FileTab[];
@@ -19,12 +19,8 @@ interface EditorAreaProps {
   setActivePath: React.Dispatch<React.SetStateAction<string | null>>;
   language: string;
   settings: EditorSettings;
-  onSettingsChange: (patch: Partial<EditorSettings>) => void;
-  onSettingsReset: () => void;
   cursor: { line: number; column: number };
-  setCursor: React.Dispatch<
-    React.SetStateAction<{ line: number; column: number }>
-  >;
+  setCursor: React.Dispatch<React.SetStateAction<{ line: number; column: number }>>;
   activeFile: FileTab | undefined;
   terminalOpen: boolean;
   setTerminalOpen: React.Dispatch<React.SetStateAction<boolean>>;
@@ -37,22 +33,10 @@ interface EditorAreaProps {
   closeOthers: (path: string) => void;
   closeTabsToRight: (path: string) => void;
   closeAllTabs: () => void;
-  handleContextMenu: (
-    event: React.MouseEvent<HTMLDivElement>,
-    path: string,
-  ) => void;
-  handleTabDragStart: (
-    event: React.DragEvent<HTMLDivElement>,
-    path: string,
-  ) => void;
-  handleTabDragOver: (
-    event: React.DragEvent<HTMLDivElement>,
-    targetPath: string,
-  ) => void;
-  handleTabDrop: (
-    event: React.DragEvent<HTMLDivElement>,
-    targetPath: string,
-  ) => void;
+  handleContextMenu: (event: React.MouseEvent<HTMLDivElement>, path: string) => void;
+  handleTabDragStart: (event: React.DragEvent<HTMLDivElement>, path: string) => void;
+  handleTabDragOver: (event: React.DragEvent<HTMLDivElement>, targetPath: string) => void;
+  handleTabDrop: (event: React.DragEvent<HTMLDivElement>, targetPath: string) => void;
   handleTabDragEnd: () => void;
   copyTabPath: (path: string) => void;
   revealTabInExplorer: (path: string) => void;
@@ -69,8 +53,6 @@ export default function EditorArea({
   setActivePath,
   language,
   settings,
-  onSettingsChange,
-  onSettingsReset,
   cursor,
   setCursor,
   activeFile,
@@ -101,7 +83,10 @@ export default function EditorArea({
   const [toolchainLang, setToolchainLang] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!language || language === "plaintext") return;
+    if (!language || language === "plaintext") {
+      setToolchainLang(null);
+      return;
+    }
     let cancelled = false;
 
     // Monaco has four concrete TypeScript-family IDs, but the backend exposes
@@ -111,7 +96,7 @@ export default function EditorArea({
     const toolchainLang = toolchainLanguageId(language);
 
     console.log(
-      `[toolchain] check active language=${languageLabel(language)} (${language}) via toolchain=${toolchainLang}`,
+      `[toolchain] check active language=${languageLabel(language)} (${language}) via toolchain=${toolchainLang} file=${activePath ?? "none"}`,
     );
 
     CheckLanguageTools(toolchainLang)
@@ -123,9 +108,7 @@ export default function EditorArea({
         if (needsPrompt) {
           setToolchainLang(toolchainLang);
         } else {
-          setToolchainLang((current) =>
-            current === toolchainLang ? null : current,
-          );
+          setToolchainLang((current) => (current === toolchainLang ? null : current));
         }
       })
       .catch((err) => {
@@ -142,13 +125,12 @@ export default function EditorArea({
     <main className="flex-1 h-full min-w-0 flex flex-col bg-canvas relative">
       {toolchainLang && (
         <ToolchainPrompt
+          key={toolchainLang}
           language={toolchainLang}
           onResolved={() => setToolchainLang(null)}
           onDismiss={() => setToolchainLang(null)}
         />
       )}
-      <ToolBar activeFile={activeFile} />
-
       {tabs.length > 0 && (
         <TabBar
           tabs={tabs}
@@ -156,6 +138,7 @@ export default function EditorArea({
           draggedTabPath={draggedTabPath}
           dropTargetPath={dropTargetPath}
           isDirty={isDirty}
+          showIcons={settings.showTabIcons}
           onTabClick={setActivePath}
           onTabClose={closeTab}
           onContextMenu={handleContextMenu}
@@ -166,6 +149,8 @@ export default function EditorArea({
           onCloseAll={closeAllTabs}
         />
       )}
+
+      {tabs.length > 0 && activeFile && settings.showToolBar && <ToolBar activeFile={activeFile} />}
 
       {contextMenu && (
         <TabContextMenu
@@ -187,16 +172,11 @@ export default function EditorArea({
             <EmptyState onOpenFolder={onOpenFolder} />
           ) : (
             tabs.map((t) => (
-              <div
-                key={t.path}
-                className={`h-full ${t.path === activePath ? "block" : "hidden"}`}
-              >
+              <div key={t.path} className={`h-full ${t.path === activePath ? "block" : "hidden"}`}>
                 <FileViewer
                   tab={t}
                   language={detectLang(t.name)}
                   settings={settings}
-                  onSettingsChange={onSettingsChange}
-                  onSettingsReset={onSettingsReset}
                   onCursorChange={setCursor}
                   onEditorReady={onEditorReady}
                   onChange={onChange}
@@ -214,7 +194,13 @@ export default function EditorArea({
           defaultShell={settings.defaultShell}
           fontSize={settings.terminalFontSize}
           fontFamily={settings.terminalFontFamily}
+          cursorStyle={settings.terminalCursorStyle}
+          cursorWidth={settings.terminalCursorWidth}
           cursorBlink={settings.terminalCursorBlink}
+          lineHeight={settings.terminalLineHeight}
+          letterSpacing={settings.terminalLetterSpacing}
+          smoothScroll={settings.terminalSmoothScroll}
+          minimumContrast={settings.terminalMinimumContrast}
           scrollback={settings.terminalScrollback}
           configuredHeight={settings.terminalHeight}
         />

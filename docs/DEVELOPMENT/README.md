@@ -6,7 +6,7 @@
 | --- | --- |
 | Go 1.23+ | Backend build/test |
 | Wails v2 CLI | Desktop build/dev |
-| pnpm | Wails frontend hooks (npm-compatible scripts also work) |
+| pnpm | All frontend commands and Wails hooks (preferred) |
 | Node.js 20+ | Frontend build/lint |
 | Windows + WebView2 | Running the desktop app |
 | `gopls`, `gofmt`, `golangci-lint` | Go editor features |
@@ -31,11 +31,6 @@ pnpm --dir frontend install
 pnpm --dir frontend run typecheck
 pnpm --dir frontend run lint
 pnpm --dir frontend run build
-
-# Equivalent with npm
-npm --prefix frontend run typecheck
-npm --prefix frontend run lint
-npm --prefix frontend run build
 
 # Desktop build
 wails build
@@ -123,12 +118,15 @@ Then launch the built binary and verify:
 
 ## Environment hygiene
 
-`.gitignore` currently ignores `go.sum`, `pnpm-lock.yaml`, `KPM`, `runtime/`,
-`.mervcode/`, and `AGENTS.md`, yet several of these are present and committed. Decide
-the intended policy before adding/removing lockfiles or bundled assets. Stray build
-artifacts (`merv-code.exe`, logs, `w.csv`, `KPM/kpm`, `KPM/kpm.exe`,
-`frontend/errors.txt`, `frontend/tsc-errors.txt`) should be cleaned up deliberately,
-not by broad deletion.
+`.gitignore` still ignores `KPM`, `runtime/`, `.mervcode/`, and `AGENTS.md`, yet
+these are present in the working tree. Lockfiles `go.sum` and
+`frontend/pnpm-lock.yaml` are no longer ignored (they are present and untracked after
+the 2026-12-20 audit) and should be committed with the next change set. The stray
+tracked build artifacts (`merv-code.exe`, `wails-err.log`, `wails-out.log`, `w.csv`,
+`frontend/errors.txt`, `frontend/tsc-errors.txt`), the unused `pending/` drafts, and
+the vendored `external/zed/` tree were removed during that audit (see
+[`../AUDIT_REPORT.md`](../AUDIT_REPORT.md)). Untracked generated `KPM/` binaries and
+the active `runtime/` tree were left in place.
 
 ## Related
 

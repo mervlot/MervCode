@@ -320,9 +320,9 @@ export default function MirrorSection({ serial, available }: MirrorSectionProps)
                 </button>
               </div>
 
-              {message && <p className="text-[11px] text-green-400 break-words">{message}</p>}
+              {message && <p className="text-[11px] text-success break-words">{message}</p>}
               {error && (
-                <p className="text-[11px] text-red-400 whitespace-pre-wrap break-words">{error}</p>
+                <p className="text-[11px] text-danger whitespace-pre-wrap break-words">{error}</p>
               )}
 
               {sessions.length > 0 && (

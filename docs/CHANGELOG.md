@@ -5,6 +5,44 @@ records what the audit established and what was added to `docs/`. It is **not** 
 product release history — the application has no embedded versioning, and no
 git tags were used to produce this document.
 
+## Update: 2026-12-20 Rust language integration
+
+- Added a first-class `rust` toolchain (host rustup/Cargo, no bundled Rust):
+  `rust_toolchain.go` probes/configures `rustc`, `cargo`, `rustup`,
+  `rust-analyzer`, `rustfmt`, and Clippy; rustup shims without installed
+  components are reported `installed: true, functional: false`.
+- Added rust-analyzer LSP wiring (`rust_language.go`) through the existing
+  bridge/connection cache, `rustfmt` formatting, and save-triggered
+  `cargo clippy` lint diagnostics filtered to the open file.
+- Added real Cargo workflows (`rust_project.go`): project inspection, build,
+  check, test, run, Clippy, format, clean, dependency add/remove, and
+  cancellable streamed runs (`rust:*` events). Project templates: binary, CLI,
+  library, workspace, multi-module.
+- Added `RustPanel` sidebar UI, Monaco `rust` module/registry wiring, Rust
+  terminal profile (`rust:selected`), Wails bindings/models, and
+  `docs/LANGUAGES/RUST.md`.
+- Debugging: no DAP/CodeLLDB UI integrated; external `rust-gdb`/`rust-lldb` may
+  be used from the terminal. Linux host had rust-analyzer component missing, so
+  live rust-analyzer runtime was not verified there (backend reports the missing
+  component).
+
+## Update: 2026-12-20 repository audit, security fixes, and cleanup
+
+- Fixed KPM `Fetcher.repoUsed` concurrent map race with mutex-protected access.
+- Added `KPM/internal/coord` validation at manifest, POM/BOM, lockfile, classpath,
+  metadata, cache, and resolver boundaries to reject coordinate path traversal.
+- Made KPM cache and metadata writes use unique temp files + rename.
+- Hardened `gradle.go` downloads (`HTTPS`-only + redirects + size limits) and
+  `unzip` (entry/size limits, traversal/link/non-regular rejection); added tar
+  extraction limits in `go_install.go`.
+- Fixed `SearchInWorkspace` result cap to stop the whole walk with `filepath.SkipAll`.
+- Removed tracked stray artifacts, unused `pending/` drafts (5 files), and the
+  unreferenced GPL `external/zed/` tree (4,006 files); stopped ignoring `go.sum`
+  and `pnpm-lock.yaml`.
+- Added regression tests for KPM concurrency/coordinate validation, Gradle
+  HTTPS/archive handling, and search caps. Full report:
+  [`AUDIT_REPORT.md`](AUDIT_REPORT.md).
+
 ## Update: Java / Kotlin / Gradle / KPM language support
 
 - Re-enabled `java` and `kotlin` toolchains and added the full LSP provider set

@@ -15,6 +15,8 @@ MervCode is a native desktop IDE built with **Wails v2**, a **Go backend**, a **
   - TypeScript / JavaScript / TSX / JSX
   - Java
   - Kotlin
+  - C / C++
+  - Rust
 - External formatters and linters wired through backend toolchains.
 - Integrated xterm terminal powered by go-pty (ConPTY on Windows, creack/pty on Unix).
 - Persistent workspace state, theme, and editor/terminal settings.
@@ -33,7 +35,7 @@ MervCode is a native desktop IDE built with **Wails v2**, a **Go backend**, a **
 | Terminal | `@xterm/xterm`, go-pty backend |
 | LSP transport | Frontend WebSocket -> Go bridge -> stdio language server |
 | Formatting/linting | Toolchain registry in `toolchain.go` |
-| Package manager | `pnpm` for Wails frontend hooks; npm scripts also work via `npm --prefix frontend ...` |
+| Package manager | `pnpm` for all frontend commands and Wails hooks (`pnpm --dir frontend ...`) |
 | Frontend checks | TypeScript, Biome |
 
 ## Repository layout
@@ -55,6 +57,10 @@ MervCode is a native desktop IDE built with **Wails v2**, a **Go backend**, a **
 ├── kotlin.go                       # Kotlin LSP runtime resolver
 ├── ktfmt.go                        # Kotlin formatter integration
 ├── ktlint.go                       # Kotlin linter integration
+├── rust_toolchain.go               # Rust environment/config/probing/component installs
+├── rust_language.go                # rust-analyzer LSP, rustfmt, Clippy parsing/options
+├── rust_project.go                 # Cargo inspection/actions/templates/cancellation
+├── rust_process_unix.go, rust_process_windows.go  # Process-tree cancellation helpers
 ├── docs/                           # Project documentation
 ├── frontend/
 │   ├── package.json                # Frontend scripts/dependencies
@@ -106,14 +112,6 @@ pnpm --dir frontend run lint
 pnpm --dir frontend run build
 ```
 
-Equivalent npm commands also work when pnpm is unavailable:
-
-```sh
-npm --prefix frontend run typecheck
-npm --prefix frontend run lint
-npm --prefix frontend run build
-```
-
 ### Wails
 
 ```sh
@@ -129,6 +127,7 @@ Start with:
 - [`docs/ProjectOverview.md`](docs/ProjectOverview.md) - full architecture and data flow overview.
 - [`docs/Tooling.md`](docs/Tooling.md) - tools, package managers, commands, external binaries.
 - [`docs/LanguageSupport.md`](docs/LanguageSupport.md) - language matrix and how LSP/format/lint is wired.
+- [`docs/LANGUAGES/RUST.md`](docs/LANGUAGES/RUST.md) - Rust toolchain, Cargo actions, rust-analyzer setup, templates, and debugging limitations.
 - [`docs/LSP-Architecture.md`](docs/LSP-Architecture.md) - detailed protocol architecture.
 - [`docs/SettingsAndTerminal.md`](docs/SettingsAndTerminal.md) - settings persistence and terminal lifecycle.
 - [`docs/WorkspaceState.md`](docs/WorkspaceState.md) - localStorage workspace/theme/settings persistence.
@@ -143,8 +142,10 @@ Start with:
 | `typescript`, `typescriptreact`, `javascript`, `javascriptreact` | `typescript` | `typescript-language-server` | `prettier` | `eslint` |
 | `java` | `java` | bundled JDTLS | bundled/google Java Format | Checkstyle |
 | `kotlin` | `kotlin` | bundled JetBrains Kotlin LSP | ktfmt | ktlint |
+| `c`, `cpp` | `cpp` | `clangd` | `clang-format` | `clang-tidy` |
+| `rust` | `rust` | `rust-analyzer` | `rustfmt` | `clippy` |
 
-TS/JS/TSX/JSX intentionally keep distinct Monaco language IDs for grammar/tokenization while sharing the backend `typescript` toolchain.
+TS/JS/TSX/JSX intentionally keep distinct Monaco language IDs for grammar/tokenization while sharing the backend `typescript` toolchain. Rust project workflows (Cargo build/run/test/check/Clippy/format/clean, dependency add/remove, templates) live in the Rust sidebar panel. See [`docs/LANGUAGES/RUST.md`](docs/LANGUAGES/RUST.md). No DAP debugger UI is implemented for Rust (or other languages).
 
 ## Settings persistence
 

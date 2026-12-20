@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"path/filepath"
+	"strings"
 )
 
 // ============================================================================
@@ -73,6 +74,30 @@ func parseGolangciLintJSON(output []byte, filePath string) ([]LintDiagnostic, er
 	for _, issue := range parsed.Issues {
 		if filepath.Base(issue.Pos.Filename) != targetName {
 			continue
+		}
+		// golangci-lint v1 reports type-check failures as a single
+		// "typecheck" issue whose Pos points at line 1 and whose Text is the
+		// raw `go build` output (possibly several errors). Normalize each
+		// compiler line so markers land on the real line and message.
+		if issue.FromLinter == "typecheck" {
+			matched := false
+			for _, line := range strings.Split(issue.Text, "\n") {
+				m := staticcheckLineRe.FindStringSubmatch(strings.TrimSpace(line))
+				if m == nil || filepath.Base(m[1]) != targetName {
+					continue
+				}
+				diagnostics = append(diagnostics, LintDiagnostic{
+					Severity: "error",
+					Message:  strings.TrimSpace(m[4]),
+					RuleID:   "typecheck",
+					Line:     atoiDefault(m[2]),
+					Column:   atoiDefault(m[3]),
+				})
+				matched = true
+			}
+			if matched {
+				continue
+			}
 		}
 		diagnostics = append(diagnostics, LintDiagnostic{
 			Severity: normalizeGolangciSeverity(issue.Severity),

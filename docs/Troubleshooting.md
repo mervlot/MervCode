@@ -9,8 +9,8 @@
 
 ```sh
 go test ./...
-npm --prefix frontend run typecheck
-npm --prefix frontend run lint
+pnpm --dir frontend run typecheck
+pnpm --dir frontend run lint
 ```
 
 ## LSP says loading forever
@@ -135,8 +135,48 @@ Check:
 Notes:
 
 - Go `golangci-lint` reflects last-saved disk content.
+- Rust `cargo clippy` reflects last-saved disk content (Clippy markers refresh on
+  save); `cargo clippy` requires a `Cargo.toml` for the open file's project.
 - ESLint may require project config.
 - Checkstyle/ktlint need their bundled/configured runtime files.
+
+## Rust toolchain or rust-analyzer not working
+
+Check, in order:
+
+1. Open the Rust sidebar panel. It probes `rustc`, `cargo`, `rustup`,
+   `rust-analyzer`, `rustfmt`, and Clippy by running real version commands and
+   shows the real error for each tool.
+2. **rustup shims are not proof of installation.** `rustup` can create a
+   `rust-analyzer` shim even when the component is missing. The panel reports
+   this as "Found but not usable" with an error like `Unknown binary
+   'rust-analyzer' in official toolchain`. Install the component with a
+   functional rustup:
+
+   ```sh
+   rustup component add rust-analyzer rustfmt clippy
+   ```
+
+   Or set explicit binary paths in Cargo settings and save.
+3. `CheckLanguageTools("rust")` only offers automatic installs when a functional
+   `rustup` is present and can add every missing required component. Otherwise
+   the panel and `ToolchainPrompt` show manual setup guidance.
+4. `rust-analyzer` needs a recognized Cargo project root (`Cargo.toml`,
+   `Cargo.lock`, `.cargo/config.toml`, or `rust-toolchain.toml`). For a standalone
+   `.rs` file without `Cargo.toml`, rust-analyzer still starts at the file's
+   directory, but Cargo-based features need a real manifest.
+5. After changing Rust config (target, features, offline/locked, toolchain),
+   restart `rust-analyzer` from the LSP Inspector; initialization options are
+   applied when the server starts. Saving Cargo settings in the Rust panel shows
+   this reminder.
+6. If Cargo actions fail, read the streamed command/output in the Output section:
+   - Invalid `Cargo.toml` / missing dependencies surface Cargo's real error.
+   - Offline mode with an un-fetched dependency fails quickly with Cargo's
+     offline error; disable Offline or fetch dependencies first.
+   - `RustCreateProject` refuses non-empty destination directories.
+7. If rust-analyzer is missing or broken, Rust syntax highlighting, rustfmt
+   formatting, and Clippy linting can still work independently once those
+   components are available; they are reported separately in the tool list.
 
 ## Terminal Ctrl+C appears to hang
 
@@ -153,7 +193,7 @@ If you add or change exported Go `App` methods, Wails bindings under `frontend/w
 
 ## Broad Biome lint failures
 
-`npm --prefix frontend run lint` may report broad existing formatting/config issues. Do not mass-format unrelated files unless explicitly requested. For focused validation, check TypeScript and touched-file diagnostics.
+`pnpm --dir frontend run lint` may report broad existing formatting/config issues. Do not mass-format unrelated files unless explicitly requested. For focused validation, check TypeScript and touched-file diagnostics.
 
 ## Last workspace/tabs are wrong
 

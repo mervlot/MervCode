@@ -1,8 +1,9 @@
-import { useState, useRef, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AppIcon, uiIcons } from "../icons";
 
 interface TopMenuProps {
-  onOpenSettingsTab: () => void;
+  onOpenSettings: () => void;
+  onOpenFolder: () => void;
   saveActiveFile: () => Promise<void>;
   toggleTheme: () => void;
   terminalOpen: boolean;
@@ -26,7 +27,8 @@ interface MenuSection {
 }
 
 export default function TopMenu({
-  onOpenSettingsTab,
+  onOpenSettings,
+  onOpenFolder,
   saveActiveFile,
   toggleTheme,
   terminalOpen,
@@ -47,8 +49,17 @@ export default function TopMenu({
         setOpen(false);
       }
     }
-    if (open) document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
+    function handleKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
+    if (open) {
+      document.addEventListener("mousedown", handleClick);
+      document.addEventListener("keydown", handleKey);
+    }
+    return () => {
+      document.removeEventListener("mousedown", handleClick);
+      document.removeEventListener("keydown", handleKey);
+    };
   }, [open]);
 
   const sections: MenuSection[] = [
@@ -58,7 +69,7 @@ export default function TopMenu({
           label: "Open Folder",
           run: () => {
             setOpen(false);
-            window.dispatchEvent(new CustomEvent("mervcode:open-folder"));
+            onOpenFolder();
           },
         },
         {
@@ -121,7 +132,7 @@ export default function TopMenu({
           shortcut: "Ctrl+,",
           run: () => {
             setOpen(false);
-            onOpenSettingsTab();
+            onOpenSettings();
           },
         },
         {
@@ -147,34 +158,40 @@ export default function TopMenu({
   ];
 
   return (
-    <div
-      ref={ref}
-      className="relative no-drag w-12 flex items-center justify-center shrink-0"
-    >
+    <div ref={ref} className="no-drag relative z-50 flex w-12 shrink-0 items-center justify-center">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="w-9 h-9 flex items-center justify-center text-tertiary hover:text-primary hover:bg-hover transition-colors rounded"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="Application menu"
+        className={`flex h-8 w-8 items-center justify-center rounded text-tertiary transition-colors hover:bg-hover hover:text-primary ${
+          open ? "bg-active text-primary" : ""
+        }`}
         title="Menu"
       >
-        <AppIcon icon={uiIcons.menu} size={16} strokeWidth={1.5} />
+        <AppIcon icon={uiIcons.menu} size={16} strokeWidth={1.6} />
       </button>
 
       {open && (
-        <div className="absolute top-full left-1 mt-0.5 w-52 py-1 rounded-lg border border-subtle-strong bg-surface shadow-app z-50">
+        <div
+          role="menu"
+          className="absolute left-2 top-full z-50 mt-0.5 w-56 rounded border border-subtle-strong bg-surface p-1 shadow-app"
+        >
           {sections.map((section, si) => (
-            <div key={si}>
-              {si > 0 && <div className="mx-2 my-1 h-px bg-subtle" />}
+            <div key={section.items[0]?.label ?? `section-${si}`}>
+              {si > 0 && <div className="mx-1.5 my-1.5 h-px bg-subtle" />}
               {section.items.map((item) => (
                 <button
                   type="button"
+                  role="menuitem"
                   key={item.label}
                   onClick={item.run}
-                  className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[12.5px] text-secondary hover:text-primary hover:bg-hover transition-colors"
+                  className="flex w-full items-center justify-between gap-4 rounded px-2 py-1.5 text-left text-[12px] text-secondary transition-colors hover:bg-hover hover:text-primary"
                 >
-                  <span>{item.label}</span>
+                  <span className="truncate">{item.label}</span>
                   {item.shortcut && (
-                    <kbd className="rounded border border-subtle-strong px-1.5 py-0.5 text-[10px] text-tertiary">
+                    <kbd className="shrink-0 rounded border border-subtle-strong bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-tertiary">
                       {item.shortcut}
                     </kbd>
                   )}

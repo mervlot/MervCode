@@ -200,8 +200,8 @@ export default function Workspace({
             transition-colors duration-100
             ${
               isActive
-                ? "bg-purple-500/15 text-purple-200"
-                : "text-white/55 hover:text-white/85 hover:bg-white/5"
+                ? "bg-accent-soft text-primary"
+                : "text-secondary hover:text-primary hover:bg-hover"
             }
           `}
         >
@@ -226,7 +226,7 @@ export default function Workspace({
           <span className='truncate leading-relaxed'>{item.name}</span>
 
           {isActive && !item.isDir && (
-            <span className='ml-auto w-1.5 h-1.5 rounded-full bg-purple-400 shrink-0' />
+            <span className='ml-auto w-1.5 h-1.5 rounded-full bg-accent shrink-0' />
           )}
         </div>
 
@@ -242,26 +242,26 @@ export default function Workspace({
   }
 
   return (
-    <aside className='h-full border-r border-white/5 bg-[#12121f] flex flex-col overflow-hidden relative'>
-      <div className='h-9 px-3 flex items-center justify-between text-[10px] uppercase tracking-widest text-white/30 font-medium shrink-0'>
+    <aside className='h-full border-r border-subtle bg-panel flex flex-col overflow-hidden relative'>
+      <div className='h-9 px-3 flex items-center justify-between text-[10px] uppercase tracking-widest text-tertiary font-medium shrink-0'>
         <span>{activeTab}</span>
 
         <button
-          className='text-white/25 hover:text-white/60'
+          className='text-tertiary hover:text-primary'
           onClick={() => setMenuOpen((v) => !v)}
         >
           <MenuIcon />
         </button>
 
         {menuOpen && (
-          <div className='absolute top-9 right-2 bg-[#1e1e32] border border-white/8 rounded-lg shadow-2xl z-50 min-w-44 py-1'>
+          <div className='absolute top-9 right-2 bg-surface border border-subtle-strong rounded shadow-app z-50 min-w-44 py-1'>
             {tabs
               .find((t) => t.id === activeTab)
               ?.tab_func?.map((t) => (
                 <button
                   key={t.id}
                   onClick={t.func}
-                  className='w-full px-3 py-2 text-left text-[12px] text-white/60 hover:bg-purple-500/15 hover:text-white/90'
+                  className='w-full px-3 py-2 text-left text-[12px] text-secondary hover:bg-hover hover:text-primary'
                 >
                   Open Folder
                 </button>
@@ -272,14 +272,14 @@ export default function Workspace({
 
       <div className='flex-1 overflow-auto py-1 text-sm'>
         {activeTab !== "explorer" && (
-          <div className='h-full flex flex-col items-center justify-center text-white/15 gap-2'>
+          <div className='h-full flex flex-col items-center justify-center text-faint gap-2'>
             <InboxIcon />
             <span className='text-[11px]'>Empty Panel</span>
           </div>
         )}
 
         {activeTab === "explorer" && !root && (
-          <div className='h-full flex flex-col items-center justify-center text-white/15 gap-3 px-4'>
+          <div className='h-full flex flex-col items-center justify-center text-faint gap-3 px-4'>
             <FolderOpenEmptyIcon />
             <span className='text-[11px] text-center'>
               Open a folder to get started
@@ -287,7 +287,7 @@ export default function Workspace({
 
             <button
               onClick={openFolder}
-              className='px-3 py-1.5 rounded-md bg-purple-500/20 text-purple-300 text-[11px]'
+              className='px-3 py-1.5 rounded bg-accent text-white text-[11px] hover:bg-accent-strong'
             >
               Open Folder
             </button>

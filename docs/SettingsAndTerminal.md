@@ -1,6 +1,6 @@
 # Settings and Terminal
 
-This document covers editor/terminal settings and integrated terminal behavior.
+This document covers editor/terminal settings, the full-window Settings page, and integrated terminal behavior.
 
 ## Settings architecture
 
@@ -31,7 +31,9 @@ localStorage["mervcode:editorSettings"]
 
 ## Reset defaults
 
-The Settings panel exposes a **Reset Defaults** button. It resets editor and terminal settings to `defaultEditorSettings`.
+The full-window Settings page (opened from the activity bar, app menu, command palette, or `Ctrl/Cmd+,`) exposes a **Reset Defaults** button with confirmation. It resets editor and terminal settings to `defaultEditorSettings` and restores the dark theme. Press `Esc` or **Back** to return to the workspace without losing open tabs.
+
+The Settings page uses flat, compact rows with 3–4px radii and no card-heavy chrome. The dark theme is pure black (`#000000`) with blue accents (`#3b82f6`); the light theme uses a white canvas and ghost-white (`#fafafa`) chrome with blue accents (`#0078d4`). No gradients or glow effects are used.
 
 ## Adding a setting
 
@@ -50,6 +52,7 @@ The Settings panel exposes a **Reset Defaults** button. It resets editor and ter
 
 Major setting groups:
 
+- Workbench (theme, status bar, editor toolbar, tab icons)
 - Font and ligatures
 - Indentation
 - Wrapping
@@ -68,6 +71,7 @@ Major setting groups:
 - Scrolling/padding
 - Unicode/highlighting/inlay hints
 - Performance/large file behavior
+- Terminal (shell, typography, cursor, scrolling, scrollback, panel height)
 
 `toMonacoOptions.ts` maps editor settings to Monaco `IEditorOptions` / `IGlobalEditorOptions`. `toModelOptions` maps model-level settings such as tab size and insert spaces.
 
@@ -89,17 +93,23 @@ Terminal settings are separate from Monaco editor settings:
 - `defaultShell`
 - `terminalFontFamily`
 - `terminalFontSize`
+- `terminalLineHeight`
+- `terminalLetterSpacing`
+- `terminalMinimumContrast`
+- `terminalCursorStyle`
+- `terminalCursorWidth`
 - `terminalCursorBlink`
+- `terminalSmoothScroll`
 - `terminalScrollback`
 - `terminalHeight`
 
-They are passed from `EditorArea.tsx` into `TerminalPanel.tsx` and used by xterm. Existing terminal tabs update font/cursor/scrollback options where xterm supports it. New tabs use the current `defaultShell`.
+They are passed from `EditorArea.tsx` into `TerminalPanel.tsx` and used by xterm. Existing terminal tabs update font/cursor/scrollback/theme options where xterm supports it. New tabs use the current `defaultShell` and active theme.
 
 ## Integrated terminal architecture
 
 ```mermaid
 flowchart TD
-    TerminalPanel[TerminalPanel.tsx xterm] -->|StartTerminal| Backend[terminal.go]
+    TerminalPanel[TerminalPanel.tsx xterm] -->|StartTerminal / StartTerminalProfile| Backend[terminal.go]
     TerminalPanel -->|TerminalInput| Backend
     TerminalPanel -->|ResizeTerminal| Backend
     TerminalPanel -->|StopTerminal| Backend
@@ -108,6 +118,12 @@ flowchart TD
     Backend --> PTY[go-pty (cross-platform)]
     PTY --> Shell[bash/zsh/fish/sh/pwsh/powershell/cmd]
 ```
+
+Terminal tabs can be started as the default/system shell or via profiles
+(`StartTerminalProfile`): local shells, ADB device shells, C/C++ toolchain
+environment profiles, and `rust:selected` (normal host shell with the selected
+Rust/Cargo environment injected). Environment profiles use `mergeEnv` and do not
+create a custom shell.
 
 ## Terminal lifecycle
 

@@ -20,7 +20,7 @@ export default function StatusBar({
   const gitBrand = technologyIcons.git;
 
   return (
-    <footer className="flex h-6 items-center justify-between border-t border-subtle bg-panel px-3 text-[10.5px] text-tertiary select-none shrink-0">
+    <footer className="flex h-6 shrink-0 select-none items-center justify-between border-t border-subtle bg-panel px-3 text-[10.5px] text-tertiary">
       <div className="flex items-center gap-3">
         {branch && gitBrand && (
           <span className="flex items-center gap-1">
@@ -32,17 +32,15 @@ export default function StatusBar({
           {languageIcon && <TechIcon brand={languageIcon} size={12} label={languageLabel} />}
           <span>{languageLabel}</span>
         </span>
-        <span className="text-faint">·</span>
-        <span>Spaces: 2</span>
       </div>
       <div className="flex items-center gap-3">
         {unsavedCount > 0 && (
-          <span className="flex items-center gap-1 text-accent">
+          <span className="flex items-center gap-1.5 text-accent-fg">
             <span className="h-1.5 w-1.5 rounded-full bg-accent" />
             {unsavedCount} unsaved
           </span>
         )}
-        <span>
+        <span className="tabular-nums">
           Ln {line}, Col {column}
         </span>
         <span className="text-faint">·</span>

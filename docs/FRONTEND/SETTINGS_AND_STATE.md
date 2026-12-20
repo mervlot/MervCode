@@ -22,7 +22,9 @@
 - Behavior (auto-save, format on save/type/paste, auto-closing, auto-indent,
   drag-and-drop, code lens, parameter hints, hover, links)
 - Navigation/scrolling
-- Terminal (default shell, font, cursor blink, scrollback, height)
+- Workbench (color theme via `ThemeContext`, status bar, editor toolbar, tab icons)
+- Terminal (default shell, font family/size, line height, letter spacing, minimum
+  contrast, cursor style/width/blink, smooth scroll, scrollback, panel height)
 - Advanced editor options
 
 Defaults live in `hooks/useEditorSettings.ts` (`defaultEditorSettings`). Stored
@@ -55,22 +57,26 @@ accidentally alter terminal behavior.
 
 ## Settings UI
 
-`editor/settingsSchema.ts` (1583 lines) is a declarative schema:
+`editor/settingsSchema.ts` is a declarative schema:
 
-- Sections: `editor`, `appearance`, `cursor`, `intellisense`, `behavior`, `scrolling`,
-  `advanced`.
-- Field types include boolean, select, number/slider, color-ish options, and nested
-  paths.
-- `SettingsPanel.tsx` renders sections, supports search across fields, and shows
-  grouped results.
+- Sections: `editor`, `workbench`, `appearance`, `cursor`, `intellisense`, `behavior`,
+  `scrolling`, `advanced`, `terminal`.
+- Field types include boolean, select, number/slider, theme, and nested paths.
+- `SettingsPanel.tsx` is rendered as a full-window page by `Home.tsx` (not an editor
+  tab), supports search across fields, and shows grouped results.
 - Each field has getter/setter helpers to read/write nested `EditorSettings` paths.
 
 ### Search behavior
 
 - Case-insensitive query.
-- Results grouped by section and group title.
-- Selecting a result scrolls/activates the section.
-- Clearing the query restores normal section navigation.
+- Results are rendered inline as editable setting controls grouped by section and
+  group title.
+- Editing a result applies immediately; clearing the query restores normal
+  section navigation.
+- `Back` and `Esc` close the full-window page and return to the workspace; the
+  page focuses the search field on open.
+- **Reset Defaults** asks for confirmation, restores `defaultEditorSettings`, and
+  resets the theme to dark, with visual confirmation in the sidebar.
 
 ## Monaco mapping
 
@@ -94,9 +100,13 @@ accidentally alter terminal behavior.
 
 - Defaults to dark.
 - Reads/writes `localStorage["mervcode:theme"]`.
-- Sets `document.documentElement[data-theme]`.
+- Sets `document.documentElement[data-theme]` and syncs the native Wails window background colour with the active theme.
 - Exposes `theme`, `setTheme`, `toggleTheme`.
-- `index.css` defines CSS variables per theme; Tailwind utilities reference them.
+- `index.css` defines CSS variables per theme; Tailwind utilities reference them. `html`, `body`, `#root`, and `frontend/index.html` pre-paint styles also use the theme background so no white webview surface shows through.
+  - Dark: pure black surfaces (`#000000`) with blue accent (`#3b82f6`), no gradients or glow effects. Hover/active interaction states use subtle neutral steps (`#141414`, `#202020`).
+  - Light: white editor canvas with ghost-white (`#fafafa`) chrome and blue accent (`#0078d4`).
+- Menus, dialogs, tabs and panels appear immediately; motion is reserved for loading indicators and respects `prefers-reduced-motion`.
+- Terminal colors follow the active theme (dark uses a black xterm background, light uses a white one).
 
 ## Workspace state
 
@@ -116,7 +126,6 @@ accidentally alter terminal behavior.
 
 ## Known issues
 
-- `Ctrl+,` is displayed in the command palette but not bound.
 - Settings persistence has no schema version/migration; malformed JSON falls back to
   defaults but partial objects rely on deep merge.
 - Terminal settings live in the editor settings object, which is conceptually

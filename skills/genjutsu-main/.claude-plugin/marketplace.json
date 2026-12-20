@@ -1,0 +1,17 @@
+{
+  "name": "genjutsu",
+  "owner": {
+    "name": "AThevon"
+  },
+  "metadata": {
+    "description": "Genjutsu - the art of illusion. Creative-coding skills that cast motion and paint visual signatures into Web, Android (Compose) and Apple (SwiftUI) interfaces.",
+    "version": "4.4.4"
+  },
+  "plugins": [
+    {
+      "name": "genjutsu",
+      "source": "./",
+      "description": "The art of illusion: cast motion and paint visual signatures into Web, Android (Compose), Apple (SwiftUI). Anti-AI-slop creative coding."
+    }
+  ]
+}

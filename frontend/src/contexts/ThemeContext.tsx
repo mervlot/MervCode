@@ -1,10 +1,5 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
+import { WindowSetBackgroundColour } from "../../wailsjs/runtime/runtime";
 
 export type ThemeMode = "dark" | "light";
 
@@ -35,6 +30,15 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
     try {
+      if (theme === "light") {
+        WindowSetBackgroundColour(255, 255, 255, 255);
+      } else {
+        WindowSetBackgroundColour(0, 0, 0, 255);
+      }
+    } catch {
+      // Native runtime is unavailable outside the Wails shell (e.g. browser preview).
+    }
+    try {
       window.localStorage.setItem(STORAGE_KEY, theme);
     } catch {
       // ignore persistence failures, theme still works for this session
@@ -42,8 +46,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [theme]);
 
   const setTheme = (next: ThemeMode) => setThemeState(next);
-  const toggleTheme = () =>
-    setThemeState((prev) => (prev === "dark" ? "light" : "dark"));
+  const toggleTheme = () => setThemeState((prev) => (prev === "dark" ? "light" : "dark"));
 
   return (
     <ThemeContext.Provider value={{ theme, setTheme, toggleTheme }}>

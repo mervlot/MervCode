@@ -96,7 +96,7 @@ export default function Editor({
       const editor = monaco.editor.create(containerRef.current, {
         model,
         automaticLayout: true,
-        theme: theme === "light" ? "vs" : "vs-dark",
+        theme: theme === "light" ? "merv-light" : "merv-dark",
         ...(settingsRef.current ? toMonacoOptions(settingsRef.current) : {}),
       });
 
@@ -265,7 +265,7 @@ export default function Editor({
 
 
   useEffect(() => {
-    monaco.editor.setTheme(theme === "light" ? "vs" : "vs-dark");
+    monaco.editor.setTheme(theme === "light" ? "merv-light" : "merv-dark");
   }, [theme]);
 
   useEffect(() => {

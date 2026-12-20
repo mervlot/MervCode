@@ -4,55 +4,76 @@ import { AppIcon, navigationIcons } from "../icons";
 interface LeftBarProps {
   activeTab: string;
   onTabChange?: (tabId: string) => void;
-  onOpenSettingsTab?: () => void;
+  onOpenSettings?: () => void;
 }
 
-export default function LeftBar({ activeTab, onTabChange, onOpenSettingsTab }: LeftBarProps) {
-  const handleTabClick = (tabId: string) => {
-    if (onTabChange) onTabChange(tabId);
+const CORE_TABS = new Set(["explorer", "search", "source-control"]);
+
+export default function LeftBar({ activeTab, onTabChange, onOpenSettings }: LeftBarProps) {
+  const coreTabs = tabs.filter((tab) => CORE_TABS.has(tab.id));
+  const toolTabs = tabs.filter((tab) => !CORE_TABS.has(tab.id));
+
+  const renderTab = (tab: (typeof tabs)[number]) => {
+    const isActive = activeTab === tab.id;
+    return (
+      <button
+        type="button"
+        key={tab.id}
+        onClick={() => onTabChange?.(tab.id)}
+        aria-label={tab.label}
+        aria-current={isActive ? "page" : undefined}
+        className={`group relative flex h-10 w-12 shrink-0 items-center justify-center outline-none transition-colors duration-100 ${
+          isActive ? "text-primary" : "text-tertiary hover:text-primary focus-visible:text-primary"
+        }`}
+      >
+        {isActive && <span className="absolute left-0 top-1.5 bottom-1.5 w-[2px] bg-accent" />}
+        <span
+          className={`flex h-9 w-9 items-center justify-center rounded transition-colors duration-100 ${
+            isActive ? "bg-hover" : "group-hover:bg-hover"
+          }`}
+        >
+          <AppIcon
+            icon={navigationIcons[tab.icon]}
+            size={22}
+            strokeWidth={1.5}
+            variant={isActive ? "filled" : "outline"}
+          />
+        </span>
+        <span className="activity-tooltip" role="tooltip">
+          {tab.label}
+        </span>
+      </button>
+    );
   };
 
   return (
-    <aside className="no-drag w-12 h-full border-r border-subtle bg-panel flex flex-col items-center select-none shrink-0">
-      <div className="flex-1 w-full flex flex-col items-center justify-center gap-7">
-        {tabs.map((tab) => {
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              type="button"
-              key={tab.id}
-              onClick={() => handleTabClick(tab.id)}
-              title={tab.label}
-              aria-label={tab.label}
-              aria-current={isActive ? "page" : undefined}
-              className={`relative w-9 h-9 flex items-center justify-center rounded transition-all duration-100 ${
-                isActive
-                  ? "text-primary bg-active"
-                  : "text-tertiary hover:text-secondary hover:bg-hover"
-              }`}
-            >
-              <AppIcon
-                icon={navigationIcons[tab.icon]}
-                size={22}
-                variant={isActive ? "filled" : "outline"}
-              />
-              {isActive && (
-                <div className="absolute left-0 top-2 bottom-2 w-0.5 bg-accent rounded-r" />
-              )}
-            </button>
-          );
-        })}
+    <aside className="no-drag flex h-full w-12 shrink-0 select-none flex-col items-center border-r border-subtle bg-panel">
+      <div className="flex w-full flex-1 flex-col items-center pt-1">
+        {coreTabs.map(renderTab)}
+        {toolTabs.length > 0 && (
+          <div className="my-1.5 h-px w-6 shrink-0 bg-subtle" aria-hidden="true" />
+        )}
+        {toolTabs.map(renderTab)}
       </div>
 
-      <div className="w-full flex flex-col items-center gap-1 py-3">
+      <div className="flex w-full shrink-0 flex-col items-center border-t border-subtle py-1">
         <button
           type="button"
-          onClick={onOpenSettingsTab}
-          title="Settings"
+          onClick={onOpenSettings}
           aria-label="Settings"
-          className="relative w-9 h-9 flex items-center justify-center rounded transition-all duration-100 text-tertiary hover:text-secondary hover:bg-hover"
+          className="group relative flex h-10 w-12 shrink-0 items-center justify-center text-tertiary outline-none transition-colors duration-100 hover:text-primary focus-visible:text-primary"
         >
-          <AppIcon icon={navigationIcons.settings} size={22} />
+          <span className="flex h-9 w-9 items-center justify-center rounded transition-colors duration-100 group-hover:bg-hover">
+            <AppIcon
+              icon={navigationIcons.settings}
+              size={21}
+              strokeWidth={1.5}
+              variant="outline"
+            />
+          </span>
+          <span className="activity-tooltip" role="tooltip">
+            Settings
+          </span>
         </button>
       </div>
     </aside>

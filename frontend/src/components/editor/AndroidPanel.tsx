@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { AdbDevices, AndroidEnvironment } from "../../../wailsjs/go/main/App";
+import {
+  AdbDevices,
+  AndroidEnvironment,
+  RefreshAndroidEnvironment,
+} from "../../../wailsjs/go/main/App";
 import type { main } from "../../../wailsjs/go/models";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import AppsSection from "./android/AppsSection";
@@ -7,7 +11,7 @@ import BuildSection from "./android/BuildSection";
 import DevicesSection from "./android/DevicesSection";
 import FilesSection from "./android/FilesSection";
 import MirrorSection from "./android/MirrorSection";
-import { errorText, sectionHeaderClass, sectionLabelClass } from "./android/shared";
+import { errorText, panelHeaderClass } from "./android/shared";
 import ToolsSection from "./android/ToolsSection";
 
 interface AndroidPanelProps {
@@ -21,6 +25,8 @@ export default function AndroidPanel({ onBack, rootPath }: AndroidPanelProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [environment, setEnvironment] = useState<main.AndroidEnvironment | null>(null);
+  const [environmentError, setEnvironmentError] = useState<string | null>(null);
+  const [environmentLoading, setEnvironmentLoading] = useState(false);
 
   const applyDevices = useCallback((next: main.AdbDevice[]) => {
     setDevices(next);
@@ -44,17 +50,22 @@ export default function AndroidPanel({ onBack, rootPath }: AndroidPanelProps) {
     }
   }, [applyDevices]);
 
-  const loadEnvironment = useCallback(async () => {
+  const loadEnvironment = useCallback(async (force = false) => {
+    setEnvironmentLoading(true);
+    setEnvironmentError(null);
     try {
-      setEnvironment(await AndroidEnvironment());
-    } catch {
-      // detection failures are shown by ToolsSection guidance
+      const env = force ? await RefreshAndroidEnvironment() : await AndroidEnvironment();
+      setEnvironment(env);
+    } catch (err) {
+      setEnvironmentError(errorText(err));
+    } finally {
+      setEnvironmentLoading(false);
     }
   }, []);
 
   useEffect(() => {
     void loadDevices();
-    void loadEnvironment();
+    void loadEnvironment(false);
 
     const off = EventsOn("android:devicesChanged", (event: { devices?: main.AdbDevice[] } = {}) => {
       if (Array.isArray(event.devices)) {
@@ -71,32 +82,51 @@ export default function AndroidPanel({ onBack, rootPath }: AndroidPanelProps) {
   const authorizedSerial = selected?.state === "device" ? selected.serial : null;
 
   return (
-    <div className="h-full bg-panel flex flex-col">
-      <div className={sectionHeaderClass}>
-        <span className={sectionLabelClass}>Android</span>
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => {
-              void loadDevices();
-              void loadEnvironment();
-            }}
-            className="text-xs px-2 py-1 rounded hover:bg-hover"
-          >
-            Refresh
-          </button>
-          <button
-            type="button"
-            onClick={onBack}
-            className="text-xs px-2 py-1 rounded hover:bg-hover"
-          >
-            Back
-          </button>
+    <div className="flex h-full flex-col overflow-hidden bg-panel text-primary">
+      <div className={panelHeaderClass}>
+        <button
+          type="button"
+          onClick={onBack}
+          title="Back"
+          aria-label="Back to Explorer"
+          className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-tertiary transition-colors hover:bg-hover hover:text-primary"
+        >
+          <i className="bi bi-chevron-left text-[14px]" />
+        </button>
+        <div className="flex min-w-0 flex-1 items-baseline gap-2">
+          <span className="truncate text-[12.5px] font-medium text-primary">Android</span>
+          {environment?.sdkPath && (
+            <span className="truncate font-mono text-[10.5px] text-tertiary">SDK</span>
+          )}
         </div>
+        <button
+          type="button"
+          onClick={() => {
+            void loadDevices();
+            void loadEnvironment(true);
+          }}
+          title="Refresh Android environment"
+          aria-label="Refresh Android environment"
+          className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-tertiary transition-colors hover:bg-hover hover:text-primary"
+        >
+          <i
+            className={`bi bi-arrow-clockwise text-[12px] ${
+              loading || environmentLoading ? "animate-spin" : ""
+            }`}
+          />
+        </button>
       </div>
 
-      <div className="flex-1 overflow-auto divide-y divide-(--border)">
-        <ToolsSection environment={environment} onEnvironment={setEnvironment} />
+      <div className="panel-sections min-h-0 flex-1 overflow-y-auto">
+        <ToolsSection
+          environment={environment}
+          onEnvironment={(env) => {
+            setEnvironment(env);
+            setEnvironmentError(null);
+          }}
+          loading={environmentLoading}
+          error={environmentError}
+        />
         <DevicesSection
           devices={devices}
           selectedSerial={selectedSerial}

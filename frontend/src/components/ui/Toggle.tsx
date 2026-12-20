@@ -1,5 +1,3 @@
-import { motion } from "motion/react";
-
 interface ToggleProps {
   checked: boolean;
   onChange: () => void;
@@ -9,27 +7,29 @@ interface ToggleProps {
 
 export default function Toggle({ checked, onChange, label, desc }: ToggleProps) {
   return (
-    <div className='flex items-center justify-between gap-4 py-2.5'>
+    <div className="flex items-center justify-between gap-6 px-4 py-2.5">
       {(label || desc) && (
-        <div className='min-w-0'>
-          {label && <p className='text-[13px] font-medium text-primary'>{label}</p>}
-          {desc && <p className='text-[12px] text-tertiary mt-0.5 leading-snug'>{desc}</p>}
+        <div className="min-w-0 flex-1">
+          {label && <p className="text-[12.5px] font-medium leading-snug text-primary">{label}</p>}
+          {desc && <p className="mt-0.5 text-[11.5px] leading-snug text-tertiary">{desc}</p>}
         </div>
       )}
       <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
         onClick={onChange}
-        aria-pressed={checked}
-        className='relative w-10 h-5.5 rounded-full shrink-0 transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-(--border-focus)'
+        className="relative h-6 w-10 shrink-0 rounded-full border transition-colors duration-150"
         style={{
           backgroundColor: checked ? "var(--accent)" : "var(--bg-surface-2)",
+          borderColor: checked ? "var(--accent)" : "var(--border-strong)",
         }}
       >
-        <motion.span
-          layout
-          transition={{ type: "spring", stiffness: 500, damping: 32 }}
-          className='absolute top-0.5 w-4.5 h-4.5 rounded-full bg-white shadow-sm'
+        <span
+          className="absolute left-1 top-1/2 h-4 w-4 rounded-full border border-subtle-strong bg-white transition-transform duration-150 ease-out"
           style={{
-            left: checked ? "calc(100% - 20px)" : "2px",
+            transform: checked ? "translate(16px, -50%)" : "translate(0, -50%)",
           }}
         />
       </button>

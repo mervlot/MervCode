@@ -13,14 +13,19 @@ enumeration, and workspace-state persistence.
 | `func.go` | `App` struct, startup, watcher, file CRUD, media inspection, search, git. |
 | `lsp_bridge.go` | Loopback HTTP + WebSocket server, one-shot tokens, stdio proxying, server registry. |
 | `toolchain.go` | Language toolchain registry, config types, `FormatDocument`, `LintDocument`, profiles. |
-| `toolchain_manager.go` | Binary discovery, availability checks, installers, progress events. |
+| `toolchain_manager.go` | Binary discovery, availability checks, installer viability (`autoInstallable`), installers, progress events. |
+| `go_toolchain.go`, `go_language.go`, `go_install.go`, `go_project.go` | Go environment detection/selection, managed installs, tool installs, project actions/events. |
+| `jdk.go`, `jdtls.go`, `gradle.go`, `jvm_tools_test.go` | JDK discovery/selection, JDTLS launch, Gradle actions/managed install, JVM fixtures/tests. |
+| `kotlin.go`, `kotlin_env.go`, `ktfmt.go`, `ktlint.go`, `kpm.go`, `kpm_lsp.go` | Kotlin LSP/JBR, component detection, formatter/linter, KPM actions and JVM bridge. |
+| `rust_toolchain.go`, `rust_language.go`, `rust_project.go`, `rust_process_unix.go`, `rust_process_windows.go`, `rust_toolchain_test.go` | Rust config/environment/tool probing, rust-analyzer/rustfmt/Clippy integration, Cargo inspection/actions/templates/cancellation, tests. |
+| `android.go`, `android_project.go`, `android_monitor.go`, `scrcpy.go` | Android environment/config, Gradle project/build actions, device monitor, scrcpy mirroring. |
 | `workspace.go` | Nearest-marker project root resolution with a cache. |
 | `workspace_state.go` | `.mervcode/workspaces.json` registry read/write. |
 | `terminal.go` | Cross-platform terminal session lifecycle (go-pty), output/exit events. |
 | `adb.go` | `adb devices -l` parsing and device property lookup. |
 | `bundled_runtime.go` | Bundled runtime lookup, project hash, jar discovery. |
 | `eslint.go`, `golangci-lint.go` | Tool-specific args/parsers. |
-| `checkstyle.go`, `google_java_format.go` | Java tooling helpers (currently unreachable). |
+| `checkstyle.go`, `google_java_format.go` | Java linter/formatter helpers (active Java toolchain). |
 | `typescript_lsp.go` | Fallback `tsserver.js` path for plain JS/JSX projects. |
 | `fileLinks.go` | File-link existence/directory checks used by Monaco provider. |
 | `types/` | Shared DTO structs serialized over Wails. |

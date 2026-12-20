@@ -10,13 +10,20 @@ Roadmap and current feature parity for the main IDE systems. Update this wheneve
 | File tabs | Done | Draggable tabs, context menu, dirty indicators. |
 | Monaco editor host | Done | Per-file models and active-tab feature lifecycle. |
 | Syntax highlighting | Done | Monaco language detection/registry. |
-| Settings panel | Done | Schema-driven controls, search, reset defaults. |
+| Settings page | Done | Full-window schema-driven page, search, workbench + terminal controls, confirmed reset. |
 | Persistent settings | Done | `mervcode:editorSettings`, deep-merged defaults. |
 | Workspace restore | Partial | Restores root/tabs/active path; not cursor/scroll/splits/terminal layout history. |
 | Theme persistence | Done | `mervcode:theme`. |
 | Command palette | Done | IDE commands and shortcuts. |
-| Git panel/status | Partial | Basic status integration. |
-| Search panel | Partial | File/content search with limits. |
+| Side panels | Done | Explorer, Search, Source Control, Android, Java & Kotlin, Go, C/C++, Rust (each inside a keyed `ErrorBoundary`). |
+| Explorer | Done | Lazy tree, CRUD, drag-move, root error/retry, refresh error banner, watcher debounce. |
+| Git panel/status | Partial | Status/branch list, request guard, debounced watcher refresh; no staging/commit. |
+| Search panel | Partial | Debounced literal workspace search, stale-response guard, grouped results, max 300. |
+| Android panel | Done | Tool config/redetect, devices, scrcpy, apps, files, build/install/launch. |
+| Java & Kotlin panel | Done | JDK selection, Kotlin components/LSP override, Gradle actions/install, KPM. |
+| Go panel | Done | Installation detection/install/select, tool installs, project actions, cross-compile. |
+| C/C++ panel | Done | Toolchain detect/select, standards/compile-commands config, save-triggered clang-tidy, single-file build/run, managed Windows toolchain install/remove, tool status. |
+| Rust panel | Done | Rust/rustup detection and probing, component installs via functional rustup, Cargo settings, project inspection, build/run/check/test/clippy/format/clean, dependencies, templates, cancellation, output/diagnostics. |
 | Image/PDF/media viewers | Partial | Category-specific viewers exist. |
 
 ## LSP protocol features
@@ -54,13 +61,51 @@ Roadmap and current feature parity for the main IDE systems. Update this wheneve
 
 | Language | LSP | Formatter | Linter | Status |
 | --- | --- | --- | --- | --- |
-| Go | `gopls` | `gofmt` | `golangci-lint` | Supported |
+| Go | `gopls` | `gofmt` / `goimports` | `golangci-lint` / `staticcheck` | Supported |
 | TypeScript | `typescript-language-server` | Prettier | ESLint | Supported |
 | TSX | `typescript-language-server` | Prettier | ESLint | Supported |
 | JavaScript | `typescript-language-server` | Prettier | ESLint | Supported |
 | JSX | `typescript-language-server` | Prettier | ESLint | Supported |
 | Java | bundled JDTLS | google-java-format | Checkstyle | Supported (JVM-01..10) |
 | Kotlin | bundled Kotlin LSP | ktfmt | ktlint | Supported (JVM-01..10) |
+| C | `clangd` | `clang-format` | `clang-tidy` (on save) | Supported (shared `cpp` toolchain; `.h` C++ header fallback) |
+| C++ | `clangd` | `clang-format` | `clang-tidy` (on save) | Supported (shared `cpp` toolchain) |
+| Rust | `rust-analyzer` | `rustfmt` | `cargo clippy` (on save) | Supported (requires installed Rust components) |
+
+### Go
+
+| Feature | Status | Notes |
+| --- | --- | --- |
+| Installation detection | Done | Path, version, GOROOT/GOPATH/GOBIN, GOOS/GOARCH, CGO, module/workspace. |
+| Managed Go install | Done | Official `go.dev/dl` archives, SHA-256 verification, managed directory, multi-version select. |
+| Compatible tool installs | Done | Resolves the newest `gopls`/tool release supported by the selected Go toolchain. |
+| `gopls` LSP | Done | Uses the selected installation's GOROOT; Monaco capabilities attach through the existing bridge. |
+| Formatter | Done | `gofmt` over stdin, `goimports` when configured. |
+| Optional linters | Done | `golangci-lint`/`staticcheck`; missing optional tools never block editing. |
+| Project actions | Done | Init, tidy, download, test, build, run, cross-compile, streamed output, cancel. |
+| Compiler diagnostics | Done | Build/test output normalized into `LintDiagnostic` markers. |
+| Delve debugging (DAP) | Todo | `dlv` is detected/installable; debug UI and DAP client are not implemented. |
+
+### Rust
+
+| Feature | Status | Notes |
+| --- | --- | --- |
+| Toolchain detection | Done | `rustc`, `cargo`, `rustup`, `rust-analyzer`, `rustfmt`, Clippy probed by executing binaries; rustup shims without components reported nonfunctional. |
+| Configuration | Done | `MervCode/rust.json`: path overrides, profile, target, toolchain, offline/locked, features/all-features. |
+| Component installs | Done | `rustup component add rust-analyzer/rustfmt/clippy` only through a functional rustup; manual hints otherwise. |
+| `rust-analyzer` LSP | Done | Through shared LSP bridge/cache; profile returns initializationOptions (`checkOnSave`, `check.command`, Cargo target/features/extraEnv/extraArgs). |
+| Formatter | Done | `rustfmt --edition <manifest edition> --emit stdout` over stdin. |
+| Linter | Done | `cargo clippy --message-format=json --all-targets`; diagnostics filtered to open file, refreshed on save. |
+| Cargo workflows | Done | Project inspection; build, run, check, test, Clippy, format, clean; package/profile/target selection; dependencies add/remove. |
+| Templates | Done | Hello World binary, CLI app, library, Cargo workspace, multi-module project. |
+| Terminal profile | Done | `rust:selected` injects selected Cargo/Rust env into the normal shell. |
+| Cancellation | Done | Per-run context + process-tree kill on Unix; `taskkill /T /F` on Windows; cancel/cleanup tested. |
+| CodeLLDB / LLDB / DAP debugging | Todo | No DAP debugger UI or CodeLLDB integration; external `rust-gdb`/`rust-lldb` may be run from the terminal. See `LANGUAGES/RUST.md`. |
+
+Kotlin components (compiler, launcher, stdlib, language server, Java runtime)
+are detected independently; automated per-component installation is still
+limited to guidance where MervCode has no safe download source.
+
 
 JVM project support (Gradle, JDK selection, KPM bridge) is documented in
 [`LANGUAGES/`](LANGUAGES/) and [`KPM/`](KPM/).
@@ -75,7 +120,7 @@ JVM project support (Gradle, JDK selection, KPM bridge) is documented in
 | Resize handling | Done | xterm fit addon + backend resize. |
 | Structured exit events | Done | `terminal:exit:<id>` includes exit code. |
 | Post-exit input handling | Done | Ignored/no-op to avoid race crashes. |
-| Terminal settings | Done | Font, blink, scrollback, panel height. |
+| Terminal settings | Done | Shell, font, line/letter spacing, contrast, cursor, smooth scroll, scrollback, panel height. |
 | Persistent terminal sessions | Todo | Sessions do not survive app restart. |
 | Non-Windows PTY | Done | go-pty provides Unix PTY support. |
 
@@ -85,7 +130,7 @@ JVM project support (Gradle, JDK selection, KPM bridge) is documented in
 | --- | --- | --- |
 | Schema-driven settings UI | Done | `settingsSchema.ts`. |
 | Search settings | Done | Searches labels/descriptions/keywords. |
-| Reset defaults | Done | Settings panel button. |
+| Reset defaults | Done | Settings page button with confirmation; restores defaults and dark theme. |
 | Deep merge defaults | Done | New nested settings appear for old users. |
 | Monaco option mapping | Done | `toMonacoOptions.ts`, `toModelOptions`. |
 | Auto-save modes | Done | Off, afterDelay, focus change, window change. |
@@ -100,10 +145,11 @@ JVM project support (Gradle, JDK selection, KPM bridge) is documented in
 | LSP Inspector | Done | Servers, docs, capabilities, requests, notifications, diagnostics, perf, logs. |
 | Backend call tracing | Done | `frontend/src/lib/backendLog.ts`. |
 | Protocol traffic logs | Done | Request/response/notification JSON summarized. |
-| Tool availability prompts | Done | `CheckLanguageTools`, `ToolchainPrompt`. |
-| Automatic tool install | Partial | Configured where reliable; manual hints otherwise. |
+| Tool availability prompts | Done | `CheckLanguageTools`, `ToolchainPrompt`; re-checks tools after install. |
+| Automatic tool install | Partial | Offered only when `autoInstallable` is true (viable installer per missing required tool); verified after install; manual hints otherwise. |
 | Mock LSP tests | Todo | Not implemented. |
 | E2E desktop tests | Todo | Not implemented. |
+| Rust backend/workflow tests | Done | `rust_toolchain_test.go`: fake installs/validation/parsers/templates plus real host Cargo workflow and cancellation (`go test ./...`). rust-analyzer live LSP untested on host lacking the component. |
 
 ## Priority roadmap
 

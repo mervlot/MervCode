@@ -1,23 +1,20 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as monaco from "monaco-editor";
-
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+// Utilities
+import { Quit, StopLSPBridge } from "../../wailsjs/go/main/App";
+import EditorArea from "../components/editor/EditorArea";
 // Components
 import Header from "../components/editor/Header";
-import Sidebar from "../components/editor/Sidebar";
-import EditorArea from "../components/editor/EditorArea";
-import StatusBar from "../components/editor/StatusBar";
 import LspInspector from "../components/editor/LspInspector";
-
-// Hooks
-import useTabManager from "../hooks/useTabManager";
-import useFileOps from "../hooks/useFileOps";
-import { useEditorSettings } from "../hooks/useEditorSettings";
-
-// Utilities
-import { StopLSPBridge } from "../../wailsjs/go/main/App";
-import { EventsOn } from "../../wailsjs/runtime/runtime";
+import SettingsPanel from "../components/editor/SettingsPanel";
+import Sidebar from "../components/editor/Sidebar";
+import StatusBar from "../components/editor/StatusBar";
 import { detectLang } from "../editor/detectLang.js";
 import { disposeAllConnections } from "../editor/lsp/connectionRegistry";
+import { useEditorSettings } from "../hooks/useEditorSettings";
+import useFileOps from "../hooks/useFileOps";
+// Hooks
+import useTabManager from "../hooks/useTabManager";
 import {
   loadLastRootPath,
   loadProjectState,
@@ -34,11 +31,7 @@ import type { FileTab, WorkspaceRoot } from "../types";
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable) return true;
-  return (
-    target.tagName === "INPUT" ||
-    target.tagName === "TEXTAREA" ||
-    target.tagName === "SELECT"
-  );
+  return target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT";
 }
 
 function isInsideMonacoEditor(target: EventTarget | null): boolean {
@@ -69,15 +62,15 @@ export default function Home() {
   // persisted rootPath independently to populate its own file tree and
   // will call setWorkspaceRoot again once that completes, confirming/
   // refreshing this value - it never regresses it to null.
-  const [workspaceRoot, setWorkspaceRoot] = useState<WorkspaceRoot | null>(
-    () => {
-      const rootPath = loadLastRootPath();
-      if (!rootPath) return null;
-      return { path: rootPath, name: projectNameFromPath(rootPath) };
-    },
-  );
+  const [workspaceRoot, setWorkspaceRoot] = useState<WorkspaceRoot | null>(() => {
+    const rootPath = loadLastRootPath();
+    if (!rootPath) return null;
+    return { path: rootPath, name: projectNameFromPath(rootPath) };
+  });
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [devToolsOpen, setDevToolsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [openFolderRequest, setOpenFolderRequest] = useState(0);
   const { settings, updateSettings, resetSettings } = useEditorSettings();
 
   const [cursor, setCursor] = useState({ line: 1, column: 1 });
@@ -87,9 +80,7 @@ export default function Home() {
   const [liveContent, setLiveContent] = useState<Record<string, string>>({});
   const [explorerOpenDirs, setExplorerOpenDirs] = useState<string[]>([]);
   const [loadedProjectPath, setLoadedProjectPath] = useState<string | null>(null);
-  const editorRefs = useRef<
-    Record<string, monaco.editor.IStandaloneCodeEditor>
-  >({});
+  const editorRefs = useRef<Record<string, monaco.editor.IStandaloneCodeEditor>>({});
   const workspaceRootRef = useRef<WorkspaceRoot | null>(null);
   const tabsRef = useRef<FileTab[]>([]);
   const activePathRef = useRef<string | null>(null);
@@ -99,9 +90,7 @@ export default function Home() {
   // every hidden tab), which showed up as input lag in large projects.
   // The ref is updated immediately so saves and persistence never lag.
   const liveContentPendingRef = useRef<Record<string, string>>({});
-  const liveContentTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
-    null,
-  );
+  const liveContentTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hasPendingLiveRef = useRef(false);
   const explorerOpenDirsRef = useRef<string[]>([]);
   const loadedProjectPathRef = useRef<string | null>(null);
@@ -137,19 +126,17 @@ export default function Home() {
     setActiveTab,
   });
 
-  const { openFile, openPathByString, saveActiveFile, saveByPath } = useFileOps(
-    {
-      tabs,
-      setTabs,
-      activePath,
-      setActivePath,
-      setSavedContent,
-      setLiveContent,
-      liveContent,
-      getLiveContent: () => liveContentRef.current,
-      editorRefs,
-    },
-  );
+  const { openFile, openPathByString, saveActiveFile, saveByPath } = useFileOps({
+    tabs,
+    setTabs,
+    activePath,
+    setActivePath,
+    setSavedContent,
+    setLiveContent,
+    liveContent,
+    getLiveContent: () => liveContentRef.current,
+    editorRefs,
+  });
 
   // Ctrl/Cmd+Click on an import path or file link in the editor (see
   // editor/monaco/linkProvider.ts) dispatches this instead of calling
@@ -157,13 +144,11 @@ export default function Home() {
   // about the tab-management React tree above it.
   useEffect(() => {
     function handleOpenFile(e: Event) {
-      const { path, line } = (e as CustomEvent<{ path: string; line?: number }>)
-        .detail;
+      const { path, line } = (e as CustomEvent<{ path: string; line?: number }>).detail;
       if (path) openPathByString(path, line);
     }
     window.addEventListener("mervcode:open-file", handleOpenFile);
-    return () =>
-      window.removeEventListener("mervcode:open-file", handleOpenFile);
+    return () => window.removeEventListener("mervcode:open-file", handleOpenFile);
   }, [openPathByString]);
 
   const language = useMemo(() => {
@@ -201,7 +186,11 @@ export default function Home() {
     loadProjectState(rootPath)
       .then((state) => {
         if (cancelled) return;
-        const restoredTabs = state.tabs ?? [];
+        // Older builds stored Settings as a fake `mervcode://settings` tab.
+        // Settings is a full-window page now, so drop any stale tab.
+        const restoredTabs = (state.tabs ?? []).filter(
+          (tab) => tab.path !== "mervcode://settings" && tab.category !== "settings",
+        );
         const restoredSaved: Record<string, string> = {};
         restoredTabs.forEach((tab) => {
           if (typeof tab.content === "string") restoredSaved[tab.path] = tab.content;
@@ -209,7 +198,7 @@ export default function Home() {
         const restoredActivePath =
           state.activePath && restoredTabs.some((tab) => tab.path === state.activePath)
             ? state.activePath
-            : restoredTabs[0]?.path ?? null;
+            : (restoredTabs[0]?.path ?? null);
 
         setTabs(restoredTabs);
         setActivePath(restoredActivePath);
@@ -271,9 +260,7 @@ export default function Home() {
       const activeEditor = Object.values(editorRefs.current)[0];
       if (!activeEditor) return;
 
-      const fontInfo = activeEditor.getOption(
-        monaco.editor.EditorOption.fontInfo,
-      );
+      const fontInfo = activeEditor.getOption(monaco.editor.EditorOption.fontInfo);
       const newFontSize = Math.round(fontInfo.fontSize);
 
       applyingZoomRef.current = true;
@@ -288,8 +275,28 @@ export default function Home() {
   // Keyboard shortcuts
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
+      if (settingsOpen) {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          setSettingsOpen(false);
+          return;
+        }
+      }
+
       const meta = e.ctrlKey || e.metaKey;
       if (!meta) return;
+
+      // Ctrl+, opens Settings (full-window page) from anywhere, including
+      // while Settings itself is open, where it toggles back to the workspace.
+      if (!e.shiftKey && !e.altKey && (e.key === "," || e.code === "Comma")) {
+        e.preventDefault();
+        setPaletteOpen(false);
+        setSettingsOpen((v) => !v);
+        return;
+      }
+
+      // Don't let workspace shortcuts fire behind the full-window settings page.
+      if (settingsOpen) return;
 
       // Save must work everywhere, exactly like VS Code's Ctrl+S - even if
       // focus is in the sidebar, the search box, or a rename field, not
@@ -339,36 +346,25 @@ export default function Home() {
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [activePath, tabs, tab, saveActiveFile, setTerminalOpen]);
+  }, [activePath, tabs, tab, saveActiveFile, setTerminalOpen, settingsOpen]);
 
   // The Android panel requests a device shell; reveal the terminal so the new
   // tab is visible. TerminalPanel owns the tab and the actual PTY start.
   useEffect(() => {
     const openTerminal = () => setTerminalOpen(true);
     window.addEventListener("mervcode:terminal:open", openTerminal);
-    return () =>
-      window.removeEventListener("mervcode:terminal:open", openTerminal);
+    return () => window.removeEventListener("mervcode:terminal:open", openTerminal);
   }, [setTerminalOpen]);
 
-  // Listen for backend toolchain events
+  // Application menu "Quit" dispatches this custom event.
   useEffect(() => {
-    const unsubs: (() => void)[] = [];
-    unsubs.push(
-      EventsOn("toolchain:languageMissing", (data: any) => {
-        console.log("Toolchain: language missing", data);
-      }),
-    );
-    unsubs.push(
-      EventsOn("toolchain:toolsMissing", (data: any) => {
-        console.log("Toolchain: tools missing", data);
-      }),
-    );
-    unsubs.push(
-      EventsOn("toolchain:installProgress", (data: any) => {
-        console.log(`Toolchain: ${data.message}`);
-      }),
-    );
-    return () => unsubs.forEach((fn) => fn());
+    const handleQuit = () => {
+      void Quit().catch((error) => {
+        console.error("Failed to quit application", error);
+      });
+    };
+    window.addEventListener("mervcode:quit", handleQuit);
+    return () => window.removeEventListener("mervcode:quit", handleQuit);
   }, []);
 
   useEffect(() => {
@@ -445,11 +441,22 @@ export default function Home() {
     setWorkspaceRoot(root);
   }
 
+  useEffect(() => {
+    const clampSidebar = () => {
+      const maxWidth = Math.max(320, Math.min(760, window.innerWidth - 280));
+      setSidebarWidth((w) => Math.min(maxWidth, Math.max(200, w)));
+    };
+    clampSidebar();
+    window.addEventListener("resize", clampSidebar);
+    return () => window.removeEventListener("resize", clampSidebar);
+  }, []);
+
   const startResize = () => {
     setDragging(true);
     const onMove = (e: MouseEvent) => {
-      const newWidth = e.clientX - 48;
-      if (newWidth >= 160 && newWidth <= 500) setSidebarWidth(newWidth);
+      const maxWidth = Math.max(320, Math.min(760, window.innerWidth - 280));
+      const newWidth = Math.min(maxWidth, Math.max(200, e.clientX - 48));
+      setSidebarWidth(newWidth);
     };
     const onUp = () => {
       setDragging(false);
@@ -460,115 +467,124 @@ export default function Home() {
     window.addEventListener("mouseup", onUp);
   };
 
-  function openSettingsTab() {
-    const SETTINGS_PATH = "mervcode://settings";
-    if (tabs.some((t) => t.path === SETTINGS_PATH)) {
-      setActivePath(SETTINGS_PATH);
-    } else {
-      const settingsTab: FileTab = {
-        name: "Settings",
-        path: SETTINGS_PATH,
-        isDir: false,
-        category: "settings",
-      };
-      setTabs((prev) => [...prev, settingsTab]);
-      setActivePath(SETTINGS_PATH);
-    }
+  function openSettings() {
+    setPaletteOpen(false);
+    setSettingsOpen(true);
   }
 
-  return (
-    <div className="w-full h-screen flex flex-col bg-app-surface overflow-hidden select-none">
-      {}
-      <Header
-        terminalOpen={terminalOpen}
-        setTerminalOpen={setTerminalOpen}
-        sidebarCollapsed={sidebarCollapsed}
-        setSidebarCollapsed={setSidebarCollapsed}
-        saveActiveFile={() => saveActiveFile(tab.activeFile)}
-        activePath={activePath}
-        closeTab={tab.closeTab}
-        setActiveTab={setActiveTab}
-        closeAllTabs={tab.closeAllTabs}
-        setActivePath={setActivePath}
-        tabs={tabs}
-        paletteOpen={paletteOpen}
-        setPaletteOpen={setPaletteOpen}
-        onOpenSettingsTab={openSettingsTab}
-        onToggleDevTools={() => setDevToolsOpen((v) => !v)}
-        rootPath={workspaceRoot?.path}
-      />
-      <LspInspector
-        open={devToolsOpen}
-        onClose={() => setDevToolsOpen(false)}
-      />
-      <div className="flex-1 w-full flex min-h-0">
-        <Sidebar
-          activeTab={activeTab}
-          setActiveTab={setActiveTab}
-          sidebarWidth={sidebarWidth}
-          sidebarCollapsed={sidebarCollapsed}
-          setSidebarCollapsed={setSidebarCollapsed}
-          dragging={dragging}
-          startResize={startResize}
-          activeFile={tab.activeFile}
-          workspaceRoot={workspaceRoot}
-          setWorkspaceRoot={handleWorkspaceRootChange}
-          openDirs={explorerOpenDirs}
-          onOpenDirsChange={setExplorerOpenDirs}
-          openFile={openFile}
-          openPathByString={openPathByString}
-          onOpenSettingsTab={openSettingsTab}
-        />
+  function openFolder() {
+    setSidebarCollapsed(false);
+    setActiveTab("explorer");
+    setOpenFolderRequest((n) => n + 1);
+  }
 
-        <EditorArea
-          tabs={tabs}
-          activePath={activePath}
-          setActivePath={setActivePath}
-          language={language}
-          settings={settings}
-          onSettingsChange={updateSettings}
-          onSettingsReset={resetSettings}
-          rootPath={workspaceRoot?.path}
-          cursor={cursor}
-          setCursor={setCursor}
-          activeFile={tab.activeFile}
+  const consumeOpenFolderRequest = useCallback(() => {
+    setOpenFolderRequest(0);
+  }, []);
+
+  return (
+    <>
+      <div
+        aria-hidden={settingsOpen || undefined}
+        className="w-full h-screen flex flex-col bg-app-surface overflow-hidden select-none"
+      >
+        <Header
           terminalOpen={terminalOpen}
           setTerminalOpen={setTerminalOpen}
-          contextMenu={tab.contextMenu}
-          setContextMenu={tab.setContextMenu}
-          draggedTabPath={tab.draggedTabPath}
-          dropTargetPath={tab.dropTargetPath}
-          isDirty={tab.isDirty}
+          sidebarCollapsed={sidebarCollapsed}
+          setSidebarCollapsed={setSidebarCollapsed}
+          saveActiveFile={() => saveActiveFile(tab.activeFile)}
+          activePath={activePath}
           closeTab={tab.closeTab}
-          closeOthers={tab.closeOthers}
-          closeTabsToRight={tab.closeTabsToRight}
+          setActiveTab={setActiveTab}
           closeAllTabs={tab.closeAllTabs}
-          handleContextMenu={tab.handleContextMenu}
-          handleTabDragStart={tab.handleTabDragStart}
-          handleTabDragOver={tab.handleTabDragOver}
-          handleTabDrop={tab.handleTabDrop}
-          handleTabDragEnd={tab.handleTabDragEnd}
-          copyTabPath={tab.copyTabPath}
-          revealTabInExplorer={tab.revealTabInExplorer}
-          onEditorReady={(path, editor) => {
-            editorRefs.current[path] = editor;
-          }}
-          onChange={handleLiveContentChange}
-          onSave={(path, content) => saveByPath(path, content)}
-          onOpenFolder={() => {
-            setSidebarCollapsed(false);
-            setActiveTab("explorer");
-            window.dispatchEvent(new CustomEvent("mervcode:open-folder"));
-          }}
+          setActivePath={setActivePath}
+          tabs={tabs}
+          paletteOpen={paletteOpen}
+          setPaletteOpen={setPaletteOpen}
+          onOpenSettings={openSettings}
+          onOpenFolder={openFolder}
+          onToggleDevTools={() => setDevToolsOpen((v) => !v)}
+          rootPath={workspaceRoot?.path}
         />
-      </div>
+        <LspInspector open={devToolsOpen} onClose={() => setDevToolsOpen(false)} />
+        <div className="flex-1 w-full flex min-h-0">
+          <Sidebar
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
+            sidebarWidth={sidebarWidth}
+            sidebarCollapsed={sidebarCollapsed}
+            setSidebarCollapsed={setSidebarCollapsed}
+            dragging={dragging}
+            startResize={startResize}
+            activeFile={tab.activeFile}
+            workspaceRoot={workspaceRoot}
+            setWorkspaceRoot={handleWorkspaceRootChange}
+            openDirs={explorerOpenDirs}
+            onOpenDirsChange={setExplorerOpenDirs}
+            openFile={openFile}
+            openPathByString={openPathByString}
+            onOpenSettings={openSettings}
+            openFolderRequest={openFolderRequest}
+            onOpenFolderRequestHandled={consumeOpenFolderRequest}
+          />
 
-      <StatusBar
-        fileType={tab.activeFile ? detectLang(tab.activeFile.name) : "txt"}
-        line={cursor.line}
-        column={cursor.column}
-        unsavedCount={tab.dirtyCount}
-      />
-    </div>
+          <EditorArea
+            tabs={tabs}
+            activePath={activePath}
+            setActivePath={setActivePath}
+            language={language}
+            settings={settings}
+            rootPath={workspaceRoot?.path}
+            cursor={cursor}
+            setCursor={setCursor}
+            activeFile={tab.activeFile}
+            terminalOpen={terminalOpen}
+            setTerminalOpen={setTerminalOpen}
+            contextMenu={tab.contextMenu}
+            setContextMenu={tab.setContextMenu}
+            draggedTabPath={tab.draggedTabPath}
+            dropTargetPath={tab.dropTargetPath}
+            isDirty={tab.isDirty}
+            closeTab={tab.closeTab}
+            closeOthers={tab.closeOthers}
+            closeTabsToRight={tab.closeTabsToRight}
+            closeAllTabs={tab.closeAllTabs}
+            handleContextMenu={tab.handleContextMenu}
+            handleTabDragStart={tab.handleTabDragStart}
+            handleTabDragOver={tab.handleTabDragOver}
+            handleTabDrop={tab.handleTabDrop}
+            handleTabDragEnd={tab.handleTabDragEnd}
+            copyTabPath={tab.copyTabPath}
+            revealTabInExplorer={tab.revealTabInExplorer}
+            onEditorReady={(path, editor) => {
+              editorRefs.current[path] = editor;
+            }}
+            onChange={handleLiveContentChange}
+            onSave={(path, content) => saveByPath(path, content)}
+            onOpenFolder={openFolder}
+          />
+        </div>
+
+        {settings.showStatusBar && (
+          <StatusBar
+            fileType={tab.activeFile ? detectLang(tab.activeFile.name) : "txt"}
+            line={cursor.line}
+            column={cursor.column}
+            unsavedCount={tab.dirtyCount}
+          />
+        )}
+      </div>
+      {settingsOpen && (
+        <div className="fixed inset-0 z-[70]">
+          <SettingsPanel
+            settings={settings}
+            onSettingsChange={updateSettings}
+            onSettingsReset={resetSettings}
+            onClose={() => setSettingsOpen(false)}
+          />
+        </div>
+      )}
+    </>
   );
 }

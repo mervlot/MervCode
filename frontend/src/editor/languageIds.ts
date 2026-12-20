@@ -37,7 +37,9 @@ export function isTypeScriptFamilyLanguage(
  * canonical and are returned unchanged.
  */
 export function toolchainLanguageId(languageId: string): string {
-  return isTypeScriptFamilyLanguage(languageId) ? "typescript" : languageId;
+  if (isTypeScriptFamilyLanguage(languageId)) return "typescript";
+  if (languageId === "c" || languageId === "cpp") return "cpp";
+  return languageId;
 }
 
 /** Human-readable names for logging and tool prompts. */
@@ -51,6 +53,14 @@ export function languageLabel(languageId: string): string {
       return "JavaScript";
     case "javascriptreact":
       return "React JSX";
+    case "c":
+      return "C";
+    case "cpp":
+      return "C++";
+    case "asm":
+      return "NASM";
+    case "rust":
+      return "Rust";
     default:
       return languageId;
   }

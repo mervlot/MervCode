@@ -22,10 +22,10 @@ Algorithm for `ResolveProjectRoot(lang, filePath, fallbackRoot)`:
 
 | Toolchain | Markers |
 | --- | --- |
-| `go` | `go.mod` |
+| `go` | `go.mod`, `go.work` |
 | `typescript` | `tsconfig.json`, `jsconfig.json`, `package.json` |
-| `java` | *commented out* (would be `pom.xml`, Gradle files, KPM files) |
-| `kotlin` | *commented out* (would be Gradle files, KPM files) |
+| `java` | `pom.xml`, `build.gradle`, `build.gradle.kts`, `settings.gradle`, `settings.gradle.kts`, `kpm.json`, `kpm.lock`, `kpm.run` |
+| `kotlin` | `build.gradle.kts`, `build.gradle`, `settings.gradle.kts`, `settings.gradle`, `kpm.json`, `kpm.lock`, `kpm.run` |
 
 ### Cache invalidation
 
@@ -38,8 +38,8 @@ pulling a branch). It is not called automatically by the watcher today.
 - LSP `rootUri`, working directory, and project configuration all depend on this.
 - Because the search climbs to the filesystem root, opening a nested file still finds
   the enclosing project.
-- Because Java/Kotlin toolchains are absent, resolving those languages errors before
-  an LSP session can be created.
+- Java/Kotlin LSP sessions resolve their nearest Gradle/Maven/KPM project root the
+  same way as Go and TypeScript.
 
 ## Workspace state registry (`workspace_state.go`)
 

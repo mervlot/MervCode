@@ -109,11 +109,21 @@ already contain an unrelated `JAVA_HOME`.
 3. Open a `.java` file. JDTLS starts on first use; the first import can take
    tens of seconds on a cold Gradle cache.
 4. Check **Java & Kotlin** in the activity bar:
-   - JDK section shows the resolved JDK.
-   - Gradle section shows the command (`wrapper` preferred), modules and tasks.
+   - JDK section shows the resolved JDK, detected JDKs, and JDTLS/Kotlin LSP
+     availability. The preferred JDK dropdown persists `JDKPath`.
+   - Kotlin section reports component status and accepts a Kotlin LSP override.
+   - Gradle section shows the command (`wrapper` preferred), modules and tasks,
+     and offers **Install managed Gradle** even before a folder is open.
+   - KPM section shows project manifest/tasks and actions.
 5. Use **Build**, **Test**, **Sync**, **Clean**, or a task from the list.
-6. No JDK? Install one (Adoptium or your package manager), or pick it in the
-   JDK section. JDTLS needs Java 17+.
+6. No JDK? Install one (Adoptium or your package manager), pick it in the JDK
+   section, or use the prompt's hint. JDTLS needs Java 17+.
+
+MervCode does not auto-download a JDK. If the JDK is missing, `ToolchainPrompt`
+reports the language runtime as missing with the Adoptium URL and points at the
+Java & Kotlin panel; bundled JDTLS/google-java-format/Checkstyle states are
+reported with manual hints. Changing the JDK or Kotlin LSP override invalidates
+the Kotlin environment cache and refreshes the panel.
 
 ## Known limits
 

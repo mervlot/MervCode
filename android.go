@@ -286,6 +286,11 @@ func detectAndroidEnvironment() AndroidEnvironment {
 		lookPath("emulator"),
 	)
 	gradlePath := firstExecutable(cfg.GradlePath, lookPath("gradle"))
+	if gradlePath == "" {
+		if status := detectGradle(""); status.Available {
+			gradlePath = status.Command
+		}
+	}
 	javaPath := ""
 	if cfg.JavaHome != "" {
 		if p, err := javaExecutable(cfg.JavaHome); err == nil {
@@ -293,9 +298,13 @@ func detectAndroidEnvironment() AndroidEnvironment {
 		}
 	}
 	if javaPath == "" {
-		javaPath = lookPath("java")
+		if p := lookPath("java"); p != "" {
+			javaPath = p
+		} else if jdk, err := resolveJDK(loadJVMConfig(), nil); err == nil {
+			javaPath = jdk.JavaExe
+		}
 	}
-	kotlinPath := lookPath("kotlinc")
+	kotlinPath := findKotlinBinary("kotlinc")
 	scrcpyPath := firstExecutable(cfg.ScrcpyPath, lookPath("scrcpy"))
 
 	env.ADBPath = adbPath

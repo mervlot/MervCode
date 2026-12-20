@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import {
   FileDialog,
   FolderDialog,
@@ -8,6 +8,7 @@ import {
   SetAndroidConfig,
 } from "../../../../wailsjs/go/main/App";
 import type { main } from "../../../../wailsjs/go/models";
+import PathValue from "../PathValue";
 import {
   buttonClass,
   errorText,
@@ -22,6 +23,8 @@ import {
 interface ToolsSectionProps {
   environment: main.AndroidEnvironment | null;
   onEnvironment: (env: main.AndroidEnvironment) => void;
+  loading?: boolean;
+  error?: string | null;
 }
 
 interface FormState {
@@ -38,11 +41,17 @@ const emptyForm: FormState = {
   scrcpyPath: "",
 };
 
-export default function ToolsSection({ environment, onEnvironment }: ToolsSectionProps) {
+export default function ToolsSection({
+  environment,
+  onEnvironment,
+  loading = false,
+  error: parentError,
+}: ToolsSectionProps) {
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const displayError = error ?? parentError;
 
   const openEditor = useCallback(async () => {
     setError(null);
@@ -110,11 +119,6 @@ export default function ToolsSection({ environment, onEnvironment }: ToolsSectio
     }
   }, [onEnvironment]);
 
-  useEffect(() => {
-    // Load detection once when the panel first shows if the parent has none.
-    if (!environment) void refresh();
-  }, [environment, refresh]);
-
   return (
     <section>
       <div className={sectionHeaderClass}>
@@ -140,60 +144,104 @@ export default function ToolsSection({ environment, onEnvironment }: ToolsSectio
 
       <div className={sectionBodyClass}>
         {!environment ? (
-          <p className="text-xs text-tertiary">Detecting Android toolchain…</p>
+          <div className="space-y-2">
+            {displayError ? (
+              <>
+                <p className="whitespace-pre-wrap text-[11.5px] text-danger">{displayError}</p>
+                <button
+                  type="button"
+                  className={buttonClass}
+                  disabled={busy || loading}
+                  onClick={() => void refresh()}
+                >
+                  Retry detection
+                </button>
+              </>
+            ) : (
+              <p className="text-xs text-tertiary">
+                {loading ? "Detecting Android toolchain…" : "Not detected yet."}
+              </p>
+            )}
+          </div>
         ) : (
           <>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-xs">
-              <dt className="text-tertiary">SDK</dt>
-              <dd className="text-primary break-words">
-                {environment.sdkPath || "Not detected"}
-                {environment.sdkSource ? (
-                  <span className="text-tertiary"> · {environment.sdkSource}</span>
-                ) : null}
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 text-xs">
+              <dt className="pt-0.5 text-tertiary">SDK</dt>
+              <dd className="min-w-0 text-primary">
+                {environment.sdkPath ? (
+                  <div className="space-y-1">
+                    <PathValue label="Android SDK path" value={environment.sdkPath} />
+                    {environment.sdkSource ? (
+                      <div className="text-[10.5px] text-tertiary">
+                        Source: {environment.sdkSource}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : (
+                  "Not detected"
+                )}
               </dd>
-              <dt className="text-tertiary">ADB</dt>
-              <dd className="text-primary break-words">{environment.adbVersion || "Not found"}</dd>
-              <dt className="text-tertiary">Gradle</dt>
-              <dd className="text-primary break-words">
+              <dt className="pt-0.5 text-tertiary">ADB</dt>
+              <dd className="min-w-0 break-words text-primary">
+                {environment.adbVersion || "Not found"}
+              </dd>
+              <dt className="pt-0.5 text-tertiary">Gradle</dt>
+              <dd className="min-w-0 break-words text-primary">
                 {environment.gradleVersion || "Not found"}
               </dd>
-              <dt className="text-tertiary">Java</dt>
-              <dd className="text-primary break-words">{environment.javaVersion || "Not found"}</dd>
-              <dt className="text-tertiary">scrcpy</dt>
-              <dd className="text-primary break-words">
+              <dt className="pt-0.5 text-tertiary">Java</dt>
+              <dd className="min-w-0 break-words text-primary">
+                {environment.javaVersion || "Not found"}
+              </dd>
+              <dt className="pt-0.5 text-tertiary">scrcpy</dt>
+              <dd className="min-w-0 break-words text-primary">
                 {environment.scrcpyVersion || "Not found"}
               </dd>
-              <dt className="text-tertiary">Platforms</dt>
-              <dd className="text-primary">
+              <dt className="pt-0.5 text-tertiary">Platforms</dt>
+              <dd className="min-w-0 text-primary">
                 {environment.platforms.length > 0
                   ? environment.platforms
                       .map((p) => (p.api > 0 ? `API ${p.api}` : p.dir))
                       .join(", ")
                   : "None installed"}
               </dd>
-              <dt className="text-tertiary">Build tools</dt>
-              <dd className="text-primary">{environment.buildTools[0] ?? "None installed"}</dd>
+              <dt className="pt-0.5 text-tertiary">Build tools</dt>
+              <dd className="min-w-0 text-primary">
+                {environment.buildTools[0] ?? "None installed"}
+              </dd>
             </dl>
 
-            <div className="space-y-1">
+            <div className="-mx-3 divide-y divide-subtle border-y border-subtle">
               {environment.tools.map((tool) => (
-                <div key={tool.id} className="flex items-center gap-2 text-[11px]">
+                <div
+                  key={tool.id}
+                  className="flex min-w-0 items-start gap-2.5 px-3 py-2.5 text-[11px]"
+                >
                   <span
-                    className={`h-1.5 w-1.5 rounded-full shrink-0 ${
-                      tool.available ? "bg-green-400" : tool.required ? "bg-red-400" : "bg-zinc-600"
+                    className={`mt-1 h-1.5 w-1.5 rounded-full shrink-0 ${
+                      tool.available ? "bg-success" : tool.required ? "bg-danger" : "bg-tertiary"
                     }`}
                     aria-hidden="true"
                   />
-                  <span className="text-secondary w-24 shrink-0 truncate">{tool.name}</span>
-                  <span className="text-tertiary truncate" title={tool.path}>
-                    {tool.available ? tool.version || tool.path : "Missing"}
-                  </span>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="min-w-0 flex-1 truncate text-secondary">{tool.name}</span>
+                      <span
+                        className={`shrink-0 text-[10px] ${tool.available ? "text-tertiary" : tool.required ? "text-danger" : "text-tertiary"}`}
+                      >
+                        {tool.available ? tool.version || "available" : "Missing"}
+                      </span>
+                    </div>
+                    {tool.available && tool.path ? (
+                      <PathValue label={`${tool.name} path`} value={tool.path} />
+                    ) : null}
+                  </div>
                 </div>
               ))}
             </div>
 
             {editing && (
-              <div className="space-y-2 rounded border border-subtle p-2">
+              <div className="-mx-3 space-y-3 border-y border-subtle px-3 py-3">
                 <Field
                   label="Android SDK path"
                   value={form.sdkPath}
@@ -263,7 +311,7 @@ export default function ToolsSection({ environment, onEnvironment }: ToolsSectio
 
             {environment.missing.length > 0 && (
               <details className="text-xs">
-                <summary className="cursor-pointer text-yellow-400">
+                <summary className="cursor-pointer text-warning">
                   Missing: {environment.missing.join(", ")}
                 </summary>
                 <ul className="mt-1 space-y-1 text-tertiary">
@@ -273,7 +321,9 @@ export default function ToolsSection({ environment, onEnvironment }: ToolsSectio
                 </ul>
               </details>
             )}
-            {error && <pre className="text-[11px] text-red-400 whitespace-pre-wrap">{error}</pre>}
+            {displayError && (
+              <pre className="text-[11px] text-danger whitespace-pre-wrap">{displayError}</pre>
+            )}
           </>
         )}
       </div>

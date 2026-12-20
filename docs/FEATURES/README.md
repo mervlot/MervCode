@@ -12,7 +12,7 @@ and does not depend on a disabled registration.
 | --- | --- | --- |
 | Native Wails window | IMPLEMENTED | Frameless, 1100×700, min 800×500. |
 | Custom window controls | IMPLEMENTED | Minimize/maximize via `window.runtime`. |
-| Folder picker / open workspace | IMPLEMENTED | `FolderDialog`, `mervcode:open-folder` event. |
+| Folder picker / open workspace | IMPLEMENTED | `FolderDialog`; pending request prop mounts Explorer and opens the picker. |
 | Lazy file tree | IMPLEMENTED | `ExplorerPanel` + `ReadDir`. |
 | Create file/folder | IMPLEMENTED | Backend CRUD + explorer menu. |
 | Rename/delete | IMPLEMENTED | Backend CRUD + explorer menu. |
@@ -36,7 +36,7 @@ and does not depend on a disabled registration.
 | Format on save/type/paste | PARTIAL | Save/format shortcuts wired; type/paste depend on Monaco settings mapping. |
 | Find/replace | IMPLEMENTED | Monaco built-ins. |
 | Command palette | IMPLEMENTED | `Ctrl+Shift+P`. |
-| `Ctrl+,` settings shortcut | BROKEN | Advertised in palette, not bound. |
+| `Ctrl+,` settings shortcut | IMPLEMENTED | Opens full-window Settings page; `Esc` closes. |
 | Image viewer | IMPLEMENTED | Zoomable. |
 | CSV/TSV viewer | IMPLEMENTED | Read-only table + search. |
 | Split editor / diff | PLANNED | No code. |
@@ -52,7 +52,7 @@ and does not depend on a disabled registration.
 | Prettier formatting | IMPLEMENTED | Requires `prettier`. |
 | ESLint linting | IMPLEMENTED | Requires `eslint`. |
 | golangci-lint linting | IMPLEMENTED | Requires `golangci-lint`. |
-| Tool detection/install prompts | IMPLEMENTED | PATH-tolerant; installers. |
+| Tool detection/install prompts | IMPLEMENTED | PATH-tolerant; prompt only offers auto-install when viable, otherwise manual hints. |
 | Language server capabilities gating | IMPLEMENTED | Hover/completion/definition/references only. |
 | Signature help | PLANNED | Not registered. |
 | Rename symbol | PLANNED | Not registered. |
@@ -61,12 +61,17 @@ and does not depend on a disabled registration.
 | Semantic tokens | PLANNED | Not registered. |
 | Inlay hints | PLANNED | Monaco option exists; no LSP provider. |
 | Call hierarchy / type hierarchy | PLANNED | No code. |
-| Java LSP (JDTLS) | PLANNED/BROKEN | Toolchain commented out; resolvers in `pending/`. |
-| Java formatting (google-java-format) | PLANNED/BROKEN | Helper exists; unreachable. |
-| Java linting (Checkstyle) | PLANNED/BROKEN | Helper exists; unreachable. |
-| Kotlin LSP | PLANNED/BROKEN | Toolchain commented out; resolvers in `pending/`. |
-| Kotlin formatting (ktfmt) | PLANNED/BROKEN | Resolver in `pending/`. |
-| Kotlin linting (ktlint) | PLANNED/BROKEN | Resolver in `pending/`. |
+| Java LSP (JDTLS) | IMPLEMENTED | Bundled JDTLS; JDK resolved via JVM manager. |
+| Java formatting (google-java-format) | IMPLEMENTED | Bundled jar, runs on resolved JDK. |
+| Java linting (Checkstyle) | IMPLEMENTED | Bundled jar; last-saved file, best-effort. |
+| Kotlin LSP | IMPLEMENTED | Bundled JetBrains Kotlin LSP + bundled JBR. |
+| Kotlin formatting (ktfmt) | IMPLEMENTED | Bundled jar on bundled JBR/JDK. |
+| Kotlin linting (ktlint) | IMPLEMENTED | Bundled binary; JSON diagnostics. |
+| Rust LSP (`rust-analyzer`) | IMPLEMENTED | Host component required; rustup shims without component rejected; one server per Cargo root. |
+| Rust formatting (`rustfmt`) | IMPLEMENTED | Manifest edition, stdin. |
+| Rust linting (`cargo clippy`) | IMPLEMENTED | JSON diagnostics filtered to file; saved disk content. |
+| Rust Cargo workflows/templates | IMPLEMENTED | Build/run/check/test/clippy/fmt/clean, inspect, dependencies, templates, cancel. See `LANGUAGES/RUST.md`. |
+| Rust debugging (CodeLLDB/DAP) | PLANNED / NOT IMPLEMENTED | No DAP client or debugger UI; external `rust-gdb`/`rust-lldb` via terminal only. |
 | LSP Inspector | IMPLEMENTED | Connections, servers, logs, stats. |
 
 ### Terminal
@@ -128,12 +133,10 @@ and does not depend on a disabled registration.
    Wails builds additionally need WebKitGTK 4.1 dev packages and the `-tags
    webkit2_41` tag. `main.go` still requires `frontend/dist` before compiling the
    root Go package.
-3. **Advertised shortcut mismatch.** `Ctrl+,` appears in the palette but has no
-   handler.
-4. **Broken committed test.** `kpm_lsp_test.go` asserts generated files that the
+3. **Broken committed test.** `kpm_lsp_test.go` asserts generated files that the
    commented-out `ensureKPMJVMProjectModel` never creates, so `go test` fails on
    that package once the build preconditions are met.
-5. **Spreadsheet routing mismatch.** `.xlsx`/`.xls` are classified `spreadsheet` but
+4. **Spreadsheet routing mismatch.** `.xlsx`/`.xls` are classified `spreadsheet` but
    `FileViewer` only mounts the table viewer for `.csv`/`.tsv`, so those files are
    handed to Monaco.
 

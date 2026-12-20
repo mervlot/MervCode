@@ -256,6 +256,46 @@ func (a *App) ListTerminalProfiles() []TerminalProfile {
 		})
 	}
 
+	// C/C++ toolchain profiles (inject selected toolchain env into a normal shell).
+	for _, tc := range detectCppToolchains() {
+		label := "C/C++ — " + tc.Name
+		detail := tc.Target
+		if detail == "" {
+			detail = tc.Version
+		}
+		profiles = append(profiles, TerminalProfile{
+			ID:        "cpp:" + tc.ID,
+			Kind:      "shell",
+			Label:     label,
+			Detail:    detail,
+			Command:   "shell+cpp-env",
+			Available: tc.Available,
+			IsDefault: false,
+		})
+	}
+
+	// Rust toolchain profile (inject selected Rust/Cargo env into a normal shell).
+	rustCfg := loadRustConfig()
+	rustEnv := cachedRustEnvironment(rustCfg, "")
+	if rustEnv.Selected != nil {
+		detail := "rustc " + rustEnv.Selected.Version
+		if rustCfg.Toolchain != "" {
+			detail += " · " + rustCfg.Toolchain
+		}
+		if rustCfg.Offline {
+			detail += " · offline"
+		}
+		profiles = append(profiles, TerminalProfile{
+			ID:        "rust:selected",
+			Kind:      "shell",
+			Label:     "Rust — " + rustEnv.Selected.Version,
+			Detail:    detail,
+			Command:   "shell+rust-env",
+			Available: rustEnv.Selected.Functional,
+			IsDefault: false,
+		})
+	}
+
 	if adbExecutable() == "" {
 		return profiles
 	}
@@ -316,11 +356,37 @@ func (a *App) StartTerminalProfile(id, profileID, serial string) error {
 		}
 		return a.startTerminalSession(id, name, args, profileID, serial)
 	}
+	if strings.HasPrefix(profileID, "cpp:") {
+		tcID := strings.TrimPrefix(profileID, "cpp:")
+		var env []string
+		for _, tc := range detectCppToolchains() {
+			if tc.ID != tcID {
+				continue
+			}
+			env = cppToolchainEnv(&tc)
+			break
+		}
+		name, args := resolveShellCommand("")
+		return a.startTerminalSessionWithEnv(id, name, args, profileID, "", env, "")
+	}
+	if strings.HasPrefix(profileID, "rust:") {
+		cfg := loadRustConfig()
+		env := cachedRustEnvironment(cfg, "")
+		if env.Selected == nil || !env.Selected.Functional {
+			return fmt.Errorf("selected Rust toolchain is not available: %s", env.Error)
+		}
+		name, args := resolveShellCommand("")
+		return a.startTerminalSessionWithEnv(id, name, args, profileID, "", rustToolEnv(cfg, *env.Selected), "")
+	}
 	setting := strings.TrimPrefix(profileID, "shell:")
 	return a.StartTerminal(id, setting)
 }
 
 func (a *App) startTerminalSession(id, name string, args []string, profile, serial string) error {
+	return a.startTerminalSessionWithEnv(id, name, args, profile, serial, nil, "")
+}
+
+func (a *App) startTerminalSessionWithEnv(id, name string, args []string, profile, serial string, extraEnv []string, dir string) error {
 	terminalMu.Lock()
 	defer terminalMu.Unlock()
 
@@ -338,9 +404,13 @@ func (a *App) startTerminalSession(id, name string, args []string, profile, seri
 	_ = p.Resize(120, 30)
 
 	cmd := p.Command(name, args...)
-	// Inherit process env so PATH, HOME, LANG etc. work as expected.
-	cmd.Env = os.Environ()
-	if home, err := os.UserHomeDir(); err == nil && home != "" {
+	// Inherit process env so PATH, HOME, LANG etc. work as expected. Overrides
+	// replace matching keys (Windows environment names are case-insensitive)
+	// rather than appending duplicate PATH/CC/CXX entries.
+	cmd.Env = mergeEnv(os.Environ(), extraEnv)
+	if dir != "" {
+		cmd.Dir = dir
+	} else if home, err := os.UserHomeDir(); err == nil && home != "" {
 		cmd.Dir = home
 	}
 

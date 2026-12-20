@@ -33,47 +33,86 @@ export default function Slider({
       const rect = el.getBoundingClientRect();
       let p = (clientX - rect.left) / rect.width;
       p = Math.max(0, Math.min(1, p));
-      const val = Math.round((min + p * (max - min)) / step) * step;
-      onChange(Math.round(val * 100) / 100);
+      const snapped = Math.round((min + p * (max - min)) / step) * step;
+      const clamped = Math.min(max, Math.max(min, snapped));
+      onChange(Math.round(clamped * 100) / 100);
     },
     [min, max, step, onChange],
   );
 
-  const handlePointerDown = (e: React.PointerEvent) => {
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     setDragging(true);
-    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    e.currentTarget.setPointerCapture(e.pointerId);
     updateFromClient(e.clientX);
   };
 
-  const handlePointerMove = (e: React.PointerEvent) => {
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!dragging) return;
     updateFromClient(e.clientX);
   };
 
-  const handlePointerUp = (e: React.PointerEvent) => {
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     setDragging(false);
-    (e.target as HTMLElement).releasePointerCapture(e.pointerId);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+  };
+
+  const handlePointerCancel = (e: React.PointerEvent<HTMLDivElement>) => {
+    setDragging(false);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+  };
+
+  const clamp = (next: number) => {
+    const rounded = Math.round(next / step) * step;
+    onChange(Math.round(Math.max(min, Math.min(max, rounded)) * 100) / 100);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+      e.preventDefault();
+      clamp(value + step);
+    } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+      e.preventDefault();
+      clamp(value - step);
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      clamp(min);
+    } else if (e.key === "End") {
+      e.preventDefault();
+      clamp(max);
+    }
   };
 
   return (
-    <div className='flex items-center justify-between gap-4 py-2.5'>
+    <div className="flex items-center justify-between gap-6 px-4 py-2.5">
       {(label || desc) && (
-        <div className='flex-1 min-w-0'>
-          {label && <p className='text-[13px] font-medium text-primary'>{label}</p>}
-          {desc && <p className='text-[12px] text-tertiary mt-0.5 leading-snug'>{desc}</p>}
+        <div className="min-w-0 flex-1">
+          {label && <p className="text-[12.5px] font-medium leading-snug text-primary">{label}</p>}
+          {desc && <p className="mt-0.5 text-[11.5px] leading-snug text-tertiary">{desc}</p>}
         </div>
       )}
-      <div className='flex items-center gap-3 shrink-0'>
+      <div className="flex shrink-0 items-center gap-3">
         <div
           ref={trackRef}
+          role="slider"
+          tabIndex={0}
+          aria-valuemin={min}
+          aria-valuemax={max}
+          aria-valuenow={value}
+          aria-label={label}
+          onKeyDown={handleKeyDown}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
-          className='relative w-28 h-6 flex items-center cursor-pointer select-none'
+          onPointerCancel={handlePointerCancel}
+          className="relative flex h-6 w-32 cursor-pointer touch-none select-none items-center"
         >
-          <div className='absolute w-full h-1 rounded-full bg-surface-2 overflow-hidden'>
+          <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 overflow-hidden rounded-full bg-active">
             <div
-              className='h-full rounded-full'
+              className="h-full rounded-full"
               style={{
                 width: `${pct}%`,
                 backgroundColor: "var(--accent)",
@@ -81,17 +120,14 @@ export default function Slider({
             />
           </div>
           <div
-            className='absolute w-4 h-4 rounded-full bg-white shadow-md pointer-events-none'
+            className="pointer-events-none absolute top-1/2 h-3.5 w-3.5 -translate-y-1/2 rounded-full border bg-white"
             style={{
-              left: `calc(${pct}% - 8px)`,
-              transition: dragging ? "none" : "left 0.1s ease",
-              boxShadow: dragging
-                ? "0 0 0 6px var(--accent-soft-strong)"
-                : "0 1px 3px var(--shadow-color)",
+              left: `calc(${pct}% - 7px)`,
+              borderColor: dragging ? "var(--accent)" : "var(--border-strong)",
             }}
           />
         </div>
-        <span className='text-[12.5px] text-secondary w-12 text-right tabular-nums'>
+        <span className="w-12 text-right text-[12px] tabular-nums text-secondary">
           {value}
           {suffix}
         </span>

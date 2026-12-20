@@ -274,7 +274,7 @@ export default function BuildSection({ rootPath, serial }: BuildSectionProps) {
             </div>
 
             {!project.gradleAvailable && (
-              <p className="text-[11px] text-yellow-400">
+              <p className="text-[11px] text-warning">
                 Gradle was not found. Add a Gradle wrapper (`gradlew`) to the project or install
                 Gradle.
               </p>
@@ -319,14 +319,14 @@ export default function BuildSection({ rootPath, serial }: BuildSectionProps) {
               </div>
             )}
 
-            {message && <p className="text-[11px] text-green-400 break-words">{message}</p>}
-            {error && <p className="text-[11px] text-red-400 whitespace-pre-wrap">{error}</p>}
+            {message && <p className="text-[11px] text-success break-words">{message}</p>}
+            {error && <p className="text-[11px] text-danger whitespace-pre-wrap">{error}</p>}
 
             {result && (
               <div className="space-y-0.5 text-[11px]">
                 {result.steps.map((step) => (
                   <div key={step.name} className="flex gap-2">
-                    <span className={step.ok ? "text-green-400" : "text-red-400"}>
+                    <span className={step.ok ? "text-success" : "text-danger"}>
                       {step.ok ? "✓" : "✗"}
                     </span>
                     <span className="text-secondary">{step.name}</span>
