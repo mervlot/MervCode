@@ -211,7 +211,12 @@ function load(): EditorSettings {
 }
 
 function save(settings: EditorSettings) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+  } catch (error) {
+    // Private browsing / quota: settings simply won't persist, never crash.
+    console.warn("Failed to persist editor settings", error);
+  }
 }
 
 export function useEditorSettings() {

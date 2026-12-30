@@ -2,7 +2,8 @@ import type * as monaco from "monaco-editor";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ResizablePane, WorkbenchShell } from "vscode-workbench/react";
 
-import { Quit, StopLSPBridge } from "../../wailsjs/go/main/App";
+import { InspectAndReadFile, Quit, StopLSPBridge } from "../../wailsjs/go/main/App";
+import { EventsOn } from "../../wailsjs/runtime/runtime";
 import ActivityBar from "../components/editor/ActivityBar";
 import CommandPalette from "../components/editor/CommandPalette";
 import DiscardChangesDialog from "../components/editor/DiscardChangesDialog";
@@ -19,12 +20,7 @@ import { disposeAllConnections } from "../editor/lsp/connectionRegistry";
 import { useEditorSettings } from "../hooks/useEditorSettings";
 import useFileOps from "../hooks/useFileOps";
 import useTabManager from "../hooks/useTabManager";
-import {
-  loadLastRootPath,
-  loadProjectState,
-  projectNameFromPath,
-  saveProjectState,
-} from "../lib/persistence.js";
+import { loadProjectState, projectNameFromPath, saveProjectState } from "../lib/persistence.js";
 import type { FileTab, WorkspaceRoot } from "../types";
 import { buildShellCommands } from "../workbench/commands";
 import type { RevealRequest } from "../workbench/paths";
@@ -56,6 +52,125 @@ function useViewport() {
   return size;
 }
 
+function isTextCategory(category: string | undefined): boolean {
+  return category === "editor" || category === "spreadsheet";
+}
+
+async function readDiskFile(path: string): Promise<{ category: string; content: string } | null> {
+  try {
+    const response = await InspectAndReadFile(path);
+    if (!response) return null;
+    return { category: response.category, content: response.content };
+  } catch {
+    return null;
+  }
+}
+
+interface ResolvedRestore {
+  tabs: FileTab[];
+  savedContent: Record<string, string>;
+  liveContent: Record<string, string>;
+}
+
+/**
+ * Re-reads every restored text tab from disk before it is shown.
+ *
+ * The workspace snapshot only stores buffers that were dirty when the app
+ * closed (clean tabs omit `content`). Comparing the stored buffer with what is
+ * actually on disk means:
+ *   - clean tabs always open with the real on-disk content (never the stale
+ *     snapshot from when the file was first opened), and
+ *   - dirty buffers are restored with the disk content as the saved baseline,
+ *     so they are marked unsaved instead of silently overwriting the file.
+ */
+async function resolveRestoredTabs(restoredTabs: FileTab[]): Promise<ResolvedRestore> {
+  const savedContent: Record<string, string> = {};
+  const liveContent: Record<string, string> = {};
+  const resolved: FileTab[] = [];
+
+  for (const restored of restoredTabs) {
+    if (!restored?.path) continue;
+    const persisted = typeof restored.content === "string" ? restored.content : null;
+    const disk = await readDiskFile(restored.path);
+
+    if (disk) {
+      if (isTextCategory(disk.category)) {
+        savedContent[restored.path] = disk.content;
+        if (persisted !== null && persisted !== disk.content) {
+          // The buffer differed from disk at shutdown: keep it as unsaved work.
+          liveContent[restored.path] = persisted;
+          resolved.push({
+            name: restored.name,
+            path: restored.path,
+            category: disk.category,
+            isDir: false,
+            content: persisted,
+          });
+        } else {
+          liveContent[restored.path] = disk.content;
+          resolved.push({
+            name: restored.name,
+            path: restored.path,
+            category: disk.category,
+            isDir: false,
+            content: disk.content,
+          });
+        }
+      } else {
+        // Images, videos, audio and PDFs: re-read their data URL from disk.
+        resolved.push({
+          name: restored.name,
+          path: restored.path,
+          category: disk.category,
+          isDir: false,
+          content: disk.content,
+        });
+      }
+      continue;
+    }
+
+    // The file is gone or unreadable: keep the snapshot only if we have one.
+    if (persisted !== null) {
+      savedContent[restored.path] = persisted;
+      liveContent[restored.path] = persisted;
+      resolved.push({
+        name: restored.name,
+        path: restored.path,
+        ...(restored.category ? { category: restored.category } : {}),
+        isDir: false,
+        content: persisted,
+      });
+    }
+  }
+
+  return { tabs: resolved, savedContent, liveContent };
+}
+
+function mergeRestoredTabs(
+  restored: FileTab[],
+  existing: FileTab[],
+  basePaths: Set<string>,
+): FileTab[] {
+  const existingByPath = new Map(existing.map((tab) => [tab.path, tab]));
+  const merged: FileTab[] = [];
+  const seen = new Set<string>();
+
+  for (const tab of restored) {
+    if (seen.has(tab.path)) continue;
+    seen.add(tab.path);
+    merged.push(existingByPath.get(tab.path) ?? tab);
+  }
+  for (const tab of existing) {
+    if (seen.has(tab.path)) continue;
+    // Tabs opened while the restore was in flight are kept; tabs that belonged
+    // to the previous workspace (captured in basePaths) are closed.
+    if (basePaths.has(tab.path)) continue;
+    seen.add(tab.path);
+    merged.push(tab);
+  }
+  return merged;
+}
+
 export default function Home() {
   const [tabs, setTabs] = useState<FileTab[]>([]);
   const [activePath, setActivePath] = useState<string | null>(null);
@@ -77,8 +192,10 @@ export default function Home() {
   const editorRefs = useRef<Record<string, monaco.editor.IStandaloneCodeEditor>>({});
   const [cursor, setCursor] = useState({ line: 1, column: 1 });
   const liveContentRef = useRef(liveContent);
+  const savedContentRef = useRef(savedContent);
   const workspacePersistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const workspaceHydrationRootRef = useRef<string | null>(null);
+  const hydrationTokenRef = useRef(0);
   const hydratedWorkspacePathRef = useRef<string | null>(null);
   const explorerOpenDirsRef = useRef<string[]>(explorerOpenDirs);
   const tabsRef = useRef(tabs);
@@ -92,6 +209,7 @@ export default function Home() {
   const { theme, toggleTheme } = useTheme();
   const settingsRef = useRef(settings);
   const saveByPathRef = useRef<(path: string, content: string) => Promise<void>>(async () => {});
+  const liveFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     tabsRef.current = tabs;
@@ -112,16 +230,19 @@ export default function Home() {
     liveContentRef.current = liveContent;
   }, [liveContent]);
   useEffect(() => {
+    savedContentRef.current = savedContent;
+  }, [savedContent]);
+  useEffect(() => {
     settingsRef.current = settings;
   }, [settings]);
 
-  function openSettings() {
+  const openSettings = useCallback(() => {
     setSettingsOpen(true);
-  }
+  }, []);
 
-  function toggleDevTools() {
+  const toggleDevTools = useCallback(() => {
     setDevToolsOpen((v) => !v);
-  }
+  }, []);
 
   const requestRevealInExplorer = useCallback((path: string) => {
     setActiveTab("explorer");
@@ -142,6 +263,7 @@ export default function Home() {
     editorRefs,
     onRevealInExplorer: requestRevealInExplorer,
   });
+  const isDirty = tab.isDirty;
 
   const { openFile, openPathByString, saveActiveFile, saveByPath } = useFileOps({
     tabs,
@@ -152,6 +274,7 @@ export default function Home() {
     setLiveContent,
     liveContent,
     getLiveContent: () => liveContentRef.current,
+    savedContent,
     editorRefs,
   });
 
@@ -169,11 +292,29 @@ export default function Home() {
       }
       const content = activeEditor?.getModel()?.getValue() ?? model.getValue();
       await saveByPathRef.current(path, content);
-      console.log(`[save] wrote ${content.length} bytes to ${path}`);
       return;
     }
-    await saveActiveFile(tab.activeFile);
-  }, [saveActiveFile, tab.activeFile]);
+    const file = path ? tabsRef.current.find((t) => t.path === path) : undefined;
+    await saveActiveFile(file);
+  }, [saveActiveFile]);
+
+  // Workspace persistence snapshot: only dirty buffers are stored. Clean tabs
+  // are re-read from disk when the workspace is restored, which keeps
+  // workspaces.json small and prevents stale content from ever being written
+  // back over newer files.
+  const buildTabsSnapshot = useCallback((): FileTab[] => {
+    const live = liveContentRef.current;
+    const saved = savedContentRef.current;
+    return tabsRef.current.map((tab) => {
+      const buffer = live[tab.path];
+      const dirty = typeof buffer === "string" && buffer !== saved[tab.path];
+      if (dirty) return { ...tab, content: buffer };
+      if (tab.content === undefined) return tab;
+      // Drop the snapshot content entirely (clean tabs are re-read from disk).
+      const { content: _content, ...rest } = tab;
+      return rest;
+    });
+  }, []);
 
   useEffect(() => {
     const handler = (event: Event) => {
@@ -200,16 +341,8 @@ export default function Home() {
     return () => window.removeEventListener("mervcode:terminal:open", onOpenTerminal);
   }, []);
 
-  useEffect(() => {
-    void (async () => {
-      const lastRoot = loadLastRootPath();
-      if (lastRoot && !workspaceRootRef.current) {
-        handleWorkspaceRootChange({ path: lastRoot, name: projectNameFromPath(lastRoot) });
-      }
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
+  // Restore the workspace state for the current root. Text tabs are re-read
+  // from disk so restored editors always match what is actually on disk.
   useEffect(() => {
     const rootPath = workspaceRoot?.path ?? null;
     if (!rootPath) {
@@ -223,37 +356,60 @@ export default function Home() {
     hydratedWorkspacePathRef.current = null;
     setHydratedWorkspacePath(null);
 
+    const token = ++hydrationTokenRef.current;
+    const baseTabPaths = new Set(tabsRef.current.map((t) => t.path));
     let cancelled = false;
+
     void (async () => {
       try {
         const restored = await loadProjectState(rootPath);
-        if (cancelled || !restored) return;
+        if (cancelled || token !== hydrationTokenRef.current) return;
         const restoredTabs = Array.isArray(restored.tabs) ? restored.tabs : [];
-        setTabs(restoredTabs);
-        if (typeof restored.activePath === "string") setActivePath(restored.activePath);
+        const resolved = await resolveRestoredTabs(restoredTabs);
+        if (cancelled || token !== hydrationTokenRef.current) return;
+
+        const merged = mergeRestoredTabs(resolved.tabs, tabsRef.current, baseTabPaths);
+        const mergedPaths = new Set(merged.map((t) => t.path));
         const restoredDirs = Array.isArray(restored.openDirs) ? restored.openDirs : [];
+
         explorerOpenDirsRef.current = restoredDirs;
         setExplorerOpenDirs(restoredDirs);
+        setTabs(merged);
 
-        // Seed content baselines so dirty tracking/autosave work for restored tabs.
-        const seeded: Record<string, string> = {};
-        for (const t of restoredTabs) {
-          if (typeof t.content === "string") seeded[t.path] = t.content;
-        }
-        if (Object.keys(seeded).length > 0) {
-          setSavedContent((prev) => ({ ...seeded, ...prev }));
-          setLiveContent((prev) => {
-            const next = { ...seeded, ...prev };
-            liveContentRef.current = next;
-            return next;
-          });
-        }
+        setSavedContent((prev) => {
+          const next: Record<string, string> = {};
+          for (const [key, value] of Object.entries(prev)) {
+            if (mergedPaths.has(key)) next[key] = value;
+          }
+          for (const [key, value] of Object.entries(resolved.savedContent)) {
+            if (next[key] === undefined) next[key] = value;
+          }
+          return next;
+        });
+        setLiveContent((prev) => {
+          const next: Record<string, string> = {};
+          for (const [key, value] of Object.entries(prev)) {
+            if (mergedPaths.has(key)) next[key] = value;
+          }
+          for (const [key, value] of Object.entries(resolved.liveContent)) {
+            if (next[key] === undefined) next[key] = value;
+          }
+          liveContentRef.current = next;
+          return next;
+        });
+        setActivePath((current) => {
+          if (current && mergedPaths.has(current)) return current;
+          if (typeof restored.activePath === "string" && mergedPaths.has(restored.activePath)) {
+            return restored.activePath;
+          }
+          return merged[0]?.path ?? null;
+        });
       } catch (error) {
         console.warn("Failed to restore workspace state", error);
       } finally {
         // Even if restoring failed, allow persistence for this root so the
         // user's next toggle is saved instead of being blocked forever.
-        if (!cancelled) {
+        if (!cancelled && token === hydrationTokenRef.current) {
           hydratedWorkspacePathRef.current = rootPath;
           setHydratedWorkspacePath(rootPath);
         }
@@ -265,33 +421,38 @@ export default function Home() {
     };
   }, [workspaceRoot?.path]);
 
-  const handleExplorerOpenDirsChange = useCallback((nextOpenDirs: string[]) => {
-    explorerOpenDirsRef.current = nextOpenDirs;
-    setExplorerOpenDirs(nextOpenDirs);
-    const root = workspaceRootRef.current;
-    if (!root || hydratedWorkspacePathRef.current !== root.path) return;
-    // Persist folder expansion immediately (still serialized in persistence)
-    // so closing or switching workspaces right after a toggle cannot lose it.
-    void saveProjectState({
-      rootPath: root.path,
-      name: root.name || projectNameFromPath(root.path),
-      tabs: tabsRef.current,
-      openDirs: nextOpenDirs,
-      ...(activePathRef.current ? { activePath: activePathRef.current } : {}),
-    }).catch((error) => {
-      console.warn("Failed to persist workspace state", error);
-    });
-  }, []);
+  const handleExplorerOpenDirsChange = useCallback(
+    (nextOpenDirs: string[]) => {
+      explorerOpenDirsRef.current = nextOpenDirs;
+      setExplorerOpenDirs(nextOpenDirs);
+      const root = workspaceRootRef.current;
+      if (!root || hydratedWorkspacePathRef.current !== root.path) return;
+      // Persist folder expansion immediately (still serialized in persistence)
+      // so closing or switching workspaces right after a toggle cannot lose it.
+      void saveProjectState({
+        rootPath: root.path,
+        name: root.name || projectNameFromPath(root.path),
+        tabs: buildTabsSnapshot(),
+        openDirs: nextOpenDirs,
+        ...(activePathRef.current ? { activePath: activePathRef.current } : {}),
+      }).catch((error) => {
+        console.warn("Failed to persist workspace state", error);
+      });
+    },
+    [buildTabsSnapshot],
+  );
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the callback reads refs; these deps are the trigger for the debounced persist
   useEffect(() => {
     if (workspacePersistTimerRef.current) clearTimeout(workspacePersistTimerRef.current);
     workspacePersistTimerRef.current = setTimeout(() => {
+      workspacePersistTimerRef.current = null;
       const root = workspaceRootRef.current;
       if (!root || hydratedWorkspacePathRef.current !== root.path) return;
       void saveProjectState({
         rootPath: root.path,
         name: root.name || projectNameFromPath(root.path),
-        tabs: tabsRef.current,
+        tabs: buildTabsSnapshot(),
         openDirs: explorerOpenDirsRef.current,
         ...(activePathRef.current ? { activePath: activePathRef.current } : {}),
       }).catch((error) => {
@@ -301,21 +462,71 @@ export default function Home() {
     return () => {
       if (workspacePersistTimerRef.current) clearTimeout(workspacePersistTimerRef.current);
     };
-  }, [tabs, activePath, workspaceRoot, hydratedWorkspacePath]);
+  }, [tabs, activePath, workspaceRoot, hydratedWorkspacePath, buildTabsSnapshot]);
+
+  // Keep open, unmodified tabs in sync with files changed outside the editor
+  // (git checkout, another editor, a script). Dirty tabs are never clobbered.
+  const reloadTabFromDisk = useCallback(async (path: string) => {
+    const tab = tabsRef.current.find((t) => t.path === path);
+    if (!tab) return;
+    const disk = await readDiskFile(path);
+    if (!disk) return;
+    if (!isTextCategory(disk.category)) return;
+    if (!tabsRef.current.some((t) => t.path === path)) return;
+
+    const modelValue = editorRefs.current?.[path]?.getModel()?.getValue();
+    const baseline = savedContentRef.current[path];
+    if (modelValue !== undefined && baseline !== undefined && modelValue !== baseline) {
+      // The user has unsaved changes in this buffer - leave it alone.
+      return;
+    }
+
+    const current = tabsRef.current.find((t) => t.path === path)?.content;
+    if (current === disk.content) return;
+
+    savedContentRef.current = { ...savedContentRef.current, [path]: disk.content };
+    setSavedContent((prev) => ({ ...prev, [path]: disk.content }));
+    setLiveContent((prev) => {
+      const next = { ...prev, [path]: disk.content };
+      liveContentRef.current = next;
+      return next;
+    });
+    setTabs((prev) =>
+      prev.map((t) =>
+        t.path === path ? { ...t, category: disk.category, content: disk.content } : t,
+      ),
+    );
+  }, []);
 
   useEffect(() => {
-    // Keep ref in sync for state updates that didn't come through onChange
-    // (file open/restore). onChange also updates the ref synchronously.
-    liveContentRef.current = liveContent;
-  }, [liveContent]);
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const pending = new Set<string>();
+    const reloading = new Set<string>();
 
-  const isDirty = useCallback(
-    (path: string) => {
-      if (!(path in savedContent) || !(path in liveContent)) return false;
-      return savedContent[path] !== liveContent[path];
-    },
-    [savedContent, liveContent],
-  );
+    const runPending = () => {
+      timer = null;
+      const paths = Array.from(pending);
+      pending.clear();
+      for (const path of paths) {
+        if (reloading.has(path)) continue;
+        reloading.add(path);
+        void reloadTabFromDisk(path).finally(() => reloading.delete(path));
+      }
+    };
+
+    const unsubscribe = EventsOn("workspace-changed", (data) => {
+      const payload = (data ?? {}) as { type?: string; path?: string };
+      if (typeof payload.path !== "string") return;
+      pending.add(payload.path);
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(runPending, 120);
+    });
+
+    return () => {
+      if (unsubscribe) unsubscribe();
+      if (timer) clearTimeout(timer);
+    };
+  }, [reloadTabFromDisk]);
 
   useEffect(() => {
     function onBeforeUnload(event: BeforeUnloadEvent) {
@@ -335,7 +546,7 @@ export default function Home() {
         void saveProjectState({
           rootPath: root.path,
           name: root.name || projectNameFromPath(root.path),
-          tabs: tabsRef.current,
+          tabs: buildTabsSnapshot(),
           openDirs: explorerOpenDirsRef.current,
           ...(activePathRef.current ? { activePath: activePathRef.current } : {}),
         }).catch(() => {});
@@ -345,10 +556,24 @@ export default function Home() {
     };
     window.addEventListener("pagehide", flush);
     return () => window.removeEventListener("pagehide", flush);
-  }, []);
+  }, [buildTabsSnapshot]);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
+      const mod = e.ctrlKey || e.metaKey;
+
+      // Ctrl+S is owned here and nowhere else: registered in the capture
+      // phase so it runs before Monaco's keybinding service and `stopPropagation`
+      // prevents the editor's own action from writing the same file twice.
+      if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        e.stopPropagation();
+        void saveCurrentFile().catch((err) => {
+          console.error("[save] Ctrl+S failed:", err);
+        });
+        return;
+      }
+
       if (settingsOpen) {
         if (e.key === "Escape" || ((e.ctrlKey || e.metaKey) && e.key === ",")) {
           e.preventDefault();
@@ -357,33 +582,7 @@ export default function Home() {
         return;
       }
 
-      const mod = e.ctrlKey || e.metaKey;
       if (!mod) return;
-
-      // Ctrl+S must work everywhere (like VS Code), including non-editor inputs.
-      if (!e.shiftKey && !e.altKey && e.key.toLowerCase() === "s") {
-        e.preventDefault();
-        const path = activePathRef.current;
-        if (!path) return;
-        const activeEditor = path ? editorRefs.current[path] : undefined;
-        const model = activeEditor?.getModel();
-        if (activeEditor && model) {
-          void (async () => {
-            if (settingsRef.current?.formatOnSave) {
-              await activeEditor.getAction("editor.action.formatDocument")?.run();
-            }
-            const content = activeEditor.getModel()?.getValue() ?? model.getValue();
-            await saveByPathRef.current(path, content);
-            console.log(`[save] Ctrl+S wrote ${content.length} bytes to ${path}`);
-          })().catch((err) => {
-            console.error("[save] Ctrl+S failed:", err);
-          });
-        } else {
-          const file = tabsRef.current.find((t) => t.path === path);
-          void saveActiveFile(file);
-        }
-        return;
-      }
 
       // Other shortcuts should not steal native editing keys from inputs.
       if (isTypingTarget(e.target) && !isInsideMonacoEditor(e.target)) return;
@@ -408,53 +607,57 @@ export default function Home() {
         setDevToolsOpen((v) => !v);
       }
     }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [saveActiveFile, settingsOpen, tab]);
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [saveCurrentFile, settingsOpen, tab.closeTab, tab.cycleTab]);
 
-  function handleWorkspaceRootChange(root: WorkspaceRoot | null) {
-    const previousRoot = workspaceRootRef.current;
-    const sameRoot = root !== null && previousRoot?.path === root.path;
-    if (
-      previousRoot &&
-      !sameRoot &&
-      hydratedWorkspacePathRef.current === previousRoot.path
-    ) {
-      // Flush the outgoing project with its latest folder state; keep
-      // last-root handling with the explorer's open/close logic.
-      void saveProjectState(
-        {
-          rootPath: previousRoot.path,
-          name: previousRoot.name || projectNameFromPath(previousRoot.path),
-          tabs: tabsRef.current,
-          openDirs: explorerOpenDirsRef.current,
-          ...(activePathRef.current ? { activePath: activePathRef.current } : {}),
-        },
-        { updateLastRoot: false },
-      ).catch(() => {});
-    }
-    workspaceRootRef.current = root;
-    setWorkspaceRoot(root);
-    setRevealRequest(null);
-    if (!root) {
+  const handleWorkspaceRootChange = useCallback(
+    (root: WorkspaceRoot | null) => {
+      const previousRoot = workspaceRootRef.current;
+      const sameRoot = root !== null && previousRoot?.path === root.path;
+      if (previousRoot && !sameRoot && hydratedWorkspacePathRef.current === previousRoot.path) {
+        // Flush the outgoing project with its latest folder state; keep
+        // last-root handling with the explorer's open/close logic.
+        void saveProjectState(
+          {
+            rootPath: previousRoot.path,
+            name: previousRoot.name || projectNameFromPath(previousRoot.path),
+            tabs: buildTabsSnapshot(),
+            openDirs: explorerOpenDirsRef.current,
+            ...(activePathRef.current ? { activePath: activePathRef.current } : {}),
+          },
+          { updateLastRoot: false },
+        ).catch(() => {});
+      }
+      workspaceRootRef.current = root;
+      setWorkspaceRoot(root);
+      setRevealRequest(null);
+      if (!root) {
+        explorerOpenDirsRef.current = [];
+        setExplorerOpenDirs([]);
+        hydratedWorkspacePathRef.current = null;
+        setHydratedWorkspacePath(null);
+        workspaceHydrationRootRef.current = null;
+        hydrationTokenRef.current += 1;
+        return;
+      }
+      if (sameRoot) return;
       explorerOpenDirsRef.current = [];
       setExplorerOpenDirs([]);
       hydratedWorkspacePathRef.current = null;
       setHydratedWorkspacePath(null);
       workspaceHydrationRootRef.current = null;
-      return;
-    }
-    if (sameRoot) return;
-    explorerOpenDirsRef.current = [];
-    setExplorerOpenDirs([]);
-    hydratedWorkspacePathRef.current = null;
-    setHydratedWorkspacePath(null);
-    workspaceHydrationRootRef.current = null;
-  }
+    },
+    [buildTabsSnapshot],
+  );
 
-  function openFolder() {
+  const openFolder = useCallback(() => {
+    // The folder picker is owned by the Explorer panel, so make sure it is
+    // mounted (sidebar visible, Explorer active) before raising the request.
+    setActiveTab("explorer");
+    setSidebarCollapsed(false);
     setOpenFolderRequest((n) => n + 1);
-  }
+  }, []);
 
   const consumeOpenFolderRequest = useCallback(() => {
     setOpenFolderRequest(0);
@@ -479,6 +682,50 @@ export default function Home() {
     [activeTab, sidebarCollapsed],
   );
 
+  const getTabContent = useCallback((path: string) => liveContentRef.current[path], []);
+
+  // The live buffer ref is updated synchronously on every keystroke (saves
+  // and snapshots read it), but the React state that drives the dirty dots
+  // only needs to refresh at most once per 100ms. Publishing every keystroke
+  // re-rendered the whole workbench (status bar, title bar, activity bar).
+  useEffect(
+    () => () => {
+      if (liveFlushTimerRef.current) clearTimeout(liveFlushTimerRef.current);
+    },
+    [],
+  );
+
+  const handleChange = useCallback((path: string, content: string) => {
+    // Keep the ref current synchronously so save/menu actions never read
+    // stale or missing content (the ref is the save source of truth).
+    liveContentRef.current = { ...liveContentRef.current, [path]: content };
+    if (liveFlushTimerRef.current !== null) return;
+    liveFlushTimerRef.current = setTimeout(() => {
+      liveFlushTimerRef.current = null;
+      setLiveContent({ ...liveContentRef.current });
+    }, 100);
+  }, []);
+
+  const handleSave = useCallback(
+    (path: string, content: string) => saveByPathRef.current(path, content),
+    [],
+  );
+
+  const handleEditorReady = useCallback(
+    (path: string, editor: monaco.editor.IStandaloneCodeEditor) => {
+      editorRefs.current[path] = editor;
+    },
+    [],
+  );
+
+  const handleToggleMaximized = useCallback(() => {
+    setPanelMaximized((v) => !v);
+  }, []);
+
+  const handleCloseTerminal = useCallback(() => {
+    setTerminalOpen(false);
+  }, []);
+
   const shellCommands = useMemo(
     () =>
       buildShellCommands({
@@ -496,8 +743,8 @@ export default function Home() {
         saveActiveFile: async () => {
           await saveCurrentFile();
         },
-        closeTab: (path) => tab.closeTab(path),
-        closeAllTabs: () => tab.closeAllTabs(),
+        closeTab: tab.closeTab,
+        closeAllTabs: tab.closeAllTabs,
         openSettings,
         openFolder,
         toggleDevTools,
@@ -510,7 +757,11 @@ export default function Home() {
       theme,
       toggleTheme,
       saveCurrentFile,
-      tab,
+      tab.closeTab,
+      tab.closeAllTabs,
+      openSettings,
+      openFolder,
+      toggleDevTools,
     ],
   );
 
@@ -537,12 +788,30 @@ export default function Home() {
 
   const statusFileType = tab.activeFile ? detectLang(tab.activeFile.name) : "txt";
 
+  // Changes only when the set of dirty tabs changes, so the memoized editor
+  // column can update its dirty dots without re-rendering on every keystroke.
+  const dirtyKey = useMemo(() => {
+    const dirtyPaths: string[] = [];
+    for (const tab of tabs) {
+      const saved = savedContent[tab.path];
+      const live = liveContent[tab.path];
+      if (typeof saved === "string" && typeof live === "string" && saved !== live) {
+        dirtyPaths.push(tab.path);
+      }
+    }
+    return dirtyPaths.join("\u0000");
+  }, [tabs, savedContent, liveContent]);
+
   return (
     <>
       <div className={panelMaximized ? "merv-workbench-root" : "merv-workbench-root"}>
         <WorkbenchShell
           activityBar={
-            <ActivityBar activeTab={activeTab} onTabChange={handleActivateTab} onOpenSettings={openSettings} />
+            <ActivityBar
+              activeTab={activeTab}
+              onTabChange={handleActivateTab}
+              onOpenSettings={openSettings}
+            />
           }
           titleBar={
             <WorkbenchTitleBar
@@ -601,8 +870,8 @@ export default function Home() {
                 visible={terminalOpen}
                 fillContainer
                 maximized={panelMaximized}
-                onToggleMaximized={() => setPanelMaximized((v) => !v)}
-                onClosePanel={() => setTerminalOpen(false)}
+                onToggleMaximized={handleToggleMaximized}
+                onClosePanel={handleCloseTerminal}
                 defaultShell={settings.defaultShell}
                 fontSize={settings.terminalFontSize}
                 fontFamily={settings.terminalFontFamily}
@@ -640,10 +909,9 @@ export default function Home() {
             setActivePath={setActivePath}
             language={tab.activeFile ? detectLang(tab.activeFile.name) : "plaintext"}
             settings={settings}
-            cursor={cursor}
             setCursor={setCursor}
             activeFile={tab.activeFile}
-            isDirty={tab.isDirty}
+            isDirty={isDirty}
             closeTab={tab.closeTab}
             closeOthers={tab.closeOthers}
             closeTabsToRight={tab.closeTabsToRight}
@@ -651,19 +919,11 @@ export default function Home() {
             copyTabPath={tab.copyTabPath}
             revealTabInExplorer={tab.revealTabInExplorer}
             onReorderTabs={tab.reorderTabsByPath}
-            onEditorReady={(path, editor) => {
-              editorRefs.current[path] = editor;
-            }}
-            onChange={(path, content) => {
-              // Keep the ref current synchronously so save/menu actions never
-              // read stale or missing content (the ref is the save source of truth).
-              liveContentRef.current = { ...liveContentRef.current, [path]: content };
-              setLiveContent((prev) => {
-                if (prev[path] === content) return prev;
-                return { ...prev, [path]: content };
-              });
-            }}
-            onSave={(path, content) => saveByPath(path, content)}
+            onEditorReady={handleEditorReady}
+            onChange={handleChange}
+            onSave={handleSave}
+            getTabContent={getTabContent}
+            dirtyKey={dirtyKey}
             onOpenFolder={openFolder}
             rootPath={workspaceRoot?.path}
           />

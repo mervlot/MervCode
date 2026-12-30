@@ -14,6 +14,7 @@ interface FileViewerProps {
   onEditorReady: (path: string, editor: monaco.editor.IStandaloneCodeEditor) => void;
   onChange: (path: string, content: string) => void;
   onSave: (path: string, content: string) => void | Promise<void>;
+  getTabContent?: (path: string) => string | undefined;
   rootPath?: string | undefined;
   active?: boolean | undefined;
 }
@@ -26,6 +27,7 @@ export default function FileViewer({
   onEditorReady,
   onChange,
   onSave,
+  getTabContent,
   rootPath,
   active,
 }: FileViewerProps) {
@@ -69,6 +71,7 @@ export default function FileViewer({
           onReady={(editor) => onEditorReady(tab.path, editor)}
           onChange={(content) => onChange(tab.path, content)}
           onSave={async (newContent) => onSave(tab.path, newContent)}
+          getInitialContent={() => getTabContent?.(tab.path)}
           rootPath={rootPath}
           active={active}
         />

@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import type * as monaco from "monaco-editor";
+import { memo, useEffect, useState } from "react";
 
 import { CheckLanguageTools } from "../../../wailsjs/go/main/App";
 import { detectLang } from "../../editor/detectLang";
-import { languageLabel, toolchainLanguageId } from "../../editor/languageIds";
+import { toolchainLanguageId } from "../../editor/languageIds";
 import type { EditorSettings, FileTab } from "../../types";
 import EditorTabs from "./EditorTabs";
 import EmptyState from "./EmptyState";
@@ -16,7 +17,6 @@ interface EditorAreaProps {
   setActivePath: React.Dispatch<React.SetStateAction<string | null>>;
   language: string;
   settings: EditorSettings;
-  cursor: { line: number; column: number };
   setCursor: React.Dispatch<React.SetStateAction<{ line: number; column: number }>>;
   activeFile: FileTab | undefined;
   isDirty: (path: string) => boolean;
@@ -27,14 +27,20 @@ interface EditorAreaProps {
   copyTabPath: (path: string) => void;
   revealTabInExplorer: (path: string) => void;
   onReorderTabs: (sourcePath: string, targetPath: string) => void;
-  onEditorReady: (path: string, editor: any) => void;
+  onEditorReady: (path: string, editor: monaco.editor.IStandaloneCodeEditor) => void;
   onChange: (path: string, content: string) => void;
   onSave: (path: string, content: string) => void | Promise<void>;
+  /** Live buffer lookup so a remounted editor keeps unsaved edits. */
+  getTabContent?: (path: string) => string | undefined;
+  /** Changes only when the set of dirty tabs changes; lets the memoized
+   *  editor column re-render for the tab dirty dots without re-rendering on
+   *  every keystroke. */
+  dirtyKey?: string;
   onOpenFolder: () => void;
   rootPath?: string | undefined;
 }
 
-export default function EditorArea({
+function EditorArea({
   tabs,
   activePath,
   setActivePath,
@@ -53,6 +59,7 @@ export default function EditorArea({
   onEditorReady,
   onChange,
   onSave,
+  getTabContent,
   onOpenFolder,
   rootPath,
 }: EditorAreaProps) {
@@ -66,9 +73,6 @@ export default function EditorArea({
     let cancelled = false;
 
     const toolchainId = toolchainLanguageId(language);
-    console.log(
-      `[toolchain] check active language=${languageLabel(language)} (${language}) via toolchain=${toolchainId} file=${activePath ?? "none"}`,
-    );
 
     CheckLanguageTools(toolchainId)
       .then((status) => {
@@ -90,7 +94,7 @@ export default function EditorArea({
     return () => {
       cancelled = true;
     };
-  }, [language, activePath]);
+  }, [language]);
 
   return (
     <main className="merv-editor-column relative min-h-0 min-w-0 flex-1 bg-canvas">
@@ -135,6 +139,7 @@ export default function EditorArea({
                 onEditorReady={onEditorReady}
                 onChange={onChange}
                 onSave={onSave}
+                {...(getTabContent ? { getTabContent } : {})}
                 rootPath={rootPath}
                 active={t.path === activePath}
               />
@@ -145,3 +150,5 @@ export default function EditorArea({
     </main>
   );
 }
+
+export default memo(EditorArea);

@@ -1,16 +1,9 @@
 import * as monaco from "monaco-editor";
+import { debugLog } from "../../lib/debug";
 import type { LSPConnection } from "./connection";
-import {
-  getConnection,
-  releaseConnectionWhenIdle,
-  resolveProjectRoot,
-} from "./connectionRegistry";
+import { getConnection, releaseConnectionWhenIdle, resolveProjectRoot } from "./connectionRegistry";
 import { wireDocumentSync } from "./documentSync";
-import {
-  clearDocumentConnection,
-  registerProviders,
-  setDocumentConnection,
-} from "./providers";
+import { clearDocumentConnection, registerProviders, setDocumentConnection } from "./providers";
 
 // ============================================================================
 // Public entry point for the LSP module - this is the only thing language
@@ -51,7 +44,7 @@ export function openLSPDocument(
   const server = serverId ?? languageId;
   const uri = model.uri.toString();
 
-  console.log(
+  debugLog(
     `[lsp] attach document uri=${uri} documentLanguage=${languageId} server=${server} requestedRoot=${rootPath ?? "(auto)"}`,
   );
 
@@ -67,7 +60,7 @@ export function openLSPDocument(
       const conn = getConnection(server, root);
       connection = conn;
 
-      console.log(
+      debugLog(
         `[lsp] resolved document uri=${uri} documentLanguage=${languageId} server=${server} root=${root}`,
       );
 
@@ -102,9 +95,7 @@ export function openLSPDocument(
     disposed = true;
     stopSync?.();
     stopDiagnostics?.();
-    console.log(
-      `[lsp] detach document uri=${uri} documentLanguage=${languageId} server=${server}`,
-    );
+    debugLog(`[lsp] detach document uri=${uri} documentLanguage=${languageId} server=${server}`);
     clearDocumentConnection(uri);
     const conn = connection;
     if (conn) {

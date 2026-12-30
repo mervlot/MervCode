@@ -1,5 +1,5 @@
 import type * as monaco from "monaco-editor";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 import type { FileTab } from "../types";
 
@@ -39,131 +39,190 @@ export default function useTabManager({
 }: UseTabManagerParams) {
   const [pendingDiscard, setPendingDiscard] = useState<PendingDiscard | null>(null);
 
+  // Refs keep the callbacks below stable (they are handed to memoized
+  // components and registered once in event handlers) while always reading the
+  // latest tabs/content state.
+  const tabsRef = useRef(tabs);
+  tabsRef.current = tabs;
+  const activePathRef = useRef(activePath);
+  activePathRef.current = activePath;
+  const savedRef = useRef(savedContent);
+  savedRef.current = savedContent;
+  const liveRef = useRef(liveContent);
+  liveRef.current = liveContent;
+  const revealRef = useRef(onRevealInExplorer);
+  revealRef.current = onRevealInExplorer;
+
   const activeFile = tabs.find((t) => t.path === activePath);
 
-  function isDirty(path: string) {
-    if (!(path in savedContent) || !(path in liveContent)) return false;
-    return savedContent[path] !== liveContent[path];
-  }
+  const isDirty = useCallback((path: string) => {
+    if (!(path in savedRef.current) || !(path in liveRef.current)) return false;
+    const saved = savedRef.current[path];
+    const live = liveRef.current[path];
+    if (typeof saved !== "string" || typeof live !== "string") return false;
+    if (saved.length !== live.length) return true;
+    return saved !== live;
+  }, []);
 
-  const dirtyCount = useMemo(
-    () => tabs.filter((t) => isDirty(t.path)).length,
-    [tabs, savedContent, liveContent],
+  const dirtyCount = useMemo(() => {
+    let count = 0;
+    for (const tab of tabs) {
+      const saved = savedContent[tab.path];
+      const live = liveContent[tab.path];
+      if (typeof saved === "string" && typeof live === "string" && saved !== live) {
+        count += 1;
+      }
+    }
+    return count;
+  }, [tabs, savedContent, liveContent]);
+
+  const clearTabState = useCallback(
+    (paths: string[]) => {
+      if (paths.length === 0) return;
+      const remove = new Set(paths);
+      setSavedContent((prev) => {
+        let changed = false;
+        const next: Record<string, string> = {};
+        for (const [key, value] of Object.entries(prev)) {
+          if (remove.has(key)) {
+            changed = true;
+            continue;
+          }
+          next[key] = value;
+        }
+        return changed ? next : prev;
+      });
+      setLiveContent((prev) => {
+        let changed = false;
+        const next: Record<string, string> = {};
+        for (const [key, value] of Object.entries(prev)) {
+          if (remove.has(key)) {
+            changed = true;
+            continue;
+          }
+          next[key] = value;
+        }
+        return changed ? next : prev;
+      });
+      for (const path of paths) {
+        if (editorRefs.current) delete editorRefs.current[path];
+      }
+    },
+    [editorRefs, setLiveContent, setSavedContent],
   );
 
-  function clearTabState(paths: string[]) {
-    if (paths.length === 0) return;
-    const remove = new Set(paths);
-    setSavedContent((prev) => {
-      let changed = false;
-      const next: Record<string, string> = {};
-      for (const [key, value] of Object.entries(prev)) {
-        if (remove.has(key)) {
-          changed = true;
-          continue;
-        }
-        next[key] = value;
+  const namesFor = useCallback((paths: string[]): string[] => {
+    const currentTabs = tabsRef.current;
+    return paths.map((p) => currentTabs.find((t) => t.path === p)?.name ?? p);
+  }, []);
+
+  const requestDiscard = useCallback(
+    (kind: PendingDiscardKind, paths: string[], path?: string): boolean => {
+      const dirtyPaths = paths.filter((p) => isDirty(p));
+      if (dirtyPaths.length === 0) return false;
+      setPendingDiscard({
+        kind,
+        ...(path ? { path } : {}),
+        dirtyPaths,
+        names: namesFor(dirtyPaths),
+      });
+      return true;
+    },
+    [isDirty, namesFor],
+  );
+
+  const performCloseTab = useCallback(
+    (path: string) => {
+      const currentTabs = tabsRef.current;
+      const index = currentTabs.findIndex((tab) => tab.path === path);
+      const remainingTabs = currentTabs.filter((tab) => tab.path !== path);
+      let nextActivePath = activePathRef.current;
+      if (activePathRef.current === path) {
+        nextActivePath = remainingTabs[Math.max(index - 1, 0)]?.path ?? null;
       }
-      return changed ? next : prev;
-    });
-    setLiveContent((prev) => {
-      let changed = false;
-      const next: Record<string, string> = {};
-      for (const [key, value] of Object.entries(prev)) {
-        if (remove.has(key)) {
-          changed = true;
-          continue;
-        }
-        next[key] = value;
+      setTabs(remainingTabs);
+      setActivePath(nextActivePath);
+      clearTabState([path]);
+    },
+    [clearTabState, setActivePath, setTabs],
+  );
+
+  const performCloseOthers = useCallback(
+    (path: string) => {
+      const currentTabs = tabsRef.current;
+      const removed = currentTabs.filter((t) => t.path !== path).map((t) => t.path);
+      setTabs(currentTabs.filter((tab) => tab.path === path));
+      setActivePath(path);
+      clearTabState(removed);
+    },
+    [clearTabState, setActivePath, setTabs],
+  );
+
+  const performCloseTabsToRight = useCallback(
+    (path: string) => {
+      const currentTabs = tabsRef.current;
+      const currentIndex = currentTabs.findIndex((tab) => tab.path === path);
+      if (currentIndex < 0) return;
+      const removed = currentTabs.slice(currentIndex + 1).map((t) => t.path);
+      const nextTabs = currentTabs.slice(0, currentIndex + 1);
+      let nextActivePath = activePathRef.current;
+      if (nextActivePath && !nextTabs.some((tab) => tab.path === nextActivePath)) {
+        nextActivePath = nextTabs.at(-1)?.path ?? null;
       }
-      return changed ? next : prev;
-    });
-    for (const path of paths) {
-      if (editorRefs.current) delete editorRefs.current[path];
-    }
-  }
+      setTabs(nextTabs);
+      setActivePath(nextActivePath);
+      clearTabState(removed);
+    },
+    [clearTabState, setActivePath, setTabs],
+  );
 
-  function namesFor(paths: string[]): string[] {
-    return paths.map((p) => tabs.find((t) => t.path === p)?.name ?? p);
-  }
-
-  function requestDiscard(kind: PendingDiscardKind, paths: string[], path?: string): boolean {
-    const dirtyPaths = paths.filter(isDirty);
-    if (dirtyPaths.length === 0) return false;
-    setPendingDiscard({
-      kind,
-      ...(path ? { path } : {}),
-      dirtyPaths,
-      names: namesFor(dirtyPaths),
-    });
-    return true;
-  }
-
-  function performCloseTab(path: string) {
-    const index = tabs.findIndex((tab) => tab.path === path);
-    const remainingTabs = tabs.filter((tab) => tab.path !== path);
-    let nextActivePath = activePath;
-    if (activePath === path) {
-      nextActivePath = remainingTabs[Math.max(index - 1, 0)]?.path ?? null;
-    }
-    setTabs(remainingTabs);
-    setActivePath(nextActivePath);
-    clearTabState([path]);
-  }
-
-  function performCloseOthers(path: string) {
-    const removed = tabs.filter((t) => t.path !== path).map((t) => t.path);
-    setTabs(tabs.filter((tab) => tab.path === path));
-    setActivePath(path);
-    clearTabState(removed);
-  }
-
-  function performCloseTabsToRight(path: string) {
-    const currentIndex = tabs.findIndex((tab) => tab.path === path);
-    if (currentIndex < 0) return;
-    const removed = tabs.slice(currentIndex + 1).map((t) => t.path);
-    const nextTabs = tabs.slice(0, currentIndex + 1);
-    let nextActivePath = activePath;
-    if (activePath && !nextTabs.some((tab) => tab.path === activePath)) {
-      nextActivePath = nextTabs.at(-1)?.path ?? null;
-    }
-    setTabs(nextTabs);
-    setActivePath(nextActivePath);
-    clearTabState(removed);
-  }
-
-  function performCloseAllTabs() {
-    const removed = tabs.map((t) => t.path);
+  const performCloseAllTabs = useCallback(() => {
+    const removed = tabsRef.current.map((t) => t.path);
     setTabs([]);
     setActivePath(null);
     clearTabState(removed);
-  }
+  }, [clearTabState, setActivePath, setTabs]);
 
-  function closeTab(path: string) {
-    if (requestDiscard("close", [path], path)) return;
-    performCloseTab(path);
-  }
+  const closeTab = useCallback(
+    (path: string) => {
+      if (requestDiscard("close", [path], path)) return;
+      performCloseTab(path);
+    },
+    [performCloseTab, requestDiscard],
+  );
 
-  function closeOthers(path: string) {
-    const others = tabs.filter((t) => t.path !== path).map((t) => t.path);
-    if (requestDiscard("close-others", others, path)) return;
-    performCloseOthers(path);
-  }
+  const closeOthers = useCallback(
+    (path: string) => {
+      const others = tabsRef.current.filter((t) => t.path !== path).map((t) => t.path);
+      if (requestDiscard("close-others", others, path)) return;
+      performCloseOthers(path);
+    },
+    [performCloseOthers, requestDiscard],
+  );
 
-  function closeTabsToRight(path: string) {
-    const currentIndex = tabs.findIndex((tab) => tab.path === path);
-    if (currentIndex < 0) return;
-    const removed = tabs.slice(currentIndex + 1).map((t) => t.path);
-    if (requestDiscard("close-right", removed, path)) return;
-    performCloseTabsToRight(path);
-  }
+  const closeTabsToRight = useCallback(
+    (path: string) => {
+      const currentIndex = tabsRef.current.findIndex((tab) => tab.path === path);
+      if (currentIndex < 0) return;
+      const removed = tabsRef.current.slice(currentIndex + 1).map((t) => t.path);
+      if (requestDiscard("close-right", removed, path)) return;
+      performCloseTabsToRight(path);
+    },
+    [performCloseTabsToRight, requestDiscard],
+  );
 
-  function closeAllTabs() {
-    if (requestDiscard("close-all", tabs.map((t) => t.path))) return;
+  const closeAllTabs = useCallback(() => {
+    if (
+      requestDiscard(
+        "close-all",
+        tabsRef.current.map((t) => t.path),
+      )
+    )
+      return;
     performCloseAllTabs();
-  }
+  }, [performCloseAllTabs, requestDiscard]);
 
-  function confirmPendingDiscard() {
+  const confirmPendingDiscard = useCallback(() => {
     const pending = pendingDiscard;
     if (!pending) return;
     setPendingDiscard(null);
@@ -181,63 +240,79 @@ export default function useTabManager({
         performCloseAllTabs();
         break;
     }
-  }
+  }, [
+    pendingDiscard,
+    performCloseAllTabs,
+    performCloseOthers,
+    performCloseTab,
+    performCloseTabsToRight,
+  ]);
 
-  function cancelPendingDiscard() {
+  const cancelPendingDiscard = useCallback(() => {
     setPendingDiscard(null);
-  }
+  }, []);
 
-  function cycleTab(direction: 1 | -1) {
-    if (tabs.length === 0) return;
-    const currentIndex = tabs.findIndex((t) => t.path === activePath);
-    const nextIndex = (currentIndex + direction + tabs.length) % tabs.length;
-    setActivePath(tabs[nextIndex]?.path ?? null);
-  }
+  const cycleTab = useCallback(
+    (direction: 1 | -1) => {
+      const currentTabs = tabsRef.current;
+      if (currentTabs.length === 0) return;
+      const currentIndex = currentTabs.findIndex((t) => t.path === activePathRef.current);
+      const nextIndex = (currentIndex + direction + currentTabs.length) % currentTabs.length;
+      setActivePath(currentTabs[nextIndex]?.path ?? null);
+    },
+    [setActivePath],
+  );
 
-  function reorderTabsByPath(sourcePath: string, targetPath: string) {
-    if (!sourcePath || !targetPath || sourcePath === targetPath) return;
-    setTabs((prev) => {
-      const sourceIndex = prev.findIndex((tab) => tab.path === sourcePath);
-      const targetIndex = prev.findIndex((tab) => tab.path === targetPath);
-      if (sourceIndex < 0 || targetIndex < 0 || sourceIndex === targetIndex) return prev;
-      const nextTabs = [...prev];
-      const [movedTab] = nextTabs.splice(sourceIndex, 1);
-      if (!movedTab) return prev;
-      const adjustedTargetIndex = sourceIndex < targetIndex ? targetIndex - 1 : targetIndex;
-      nextTabs.splice(adjustedTargetIndex, 0, movedTab);
-      return nextTabs;
-    });
-  }
+  const reorderTabsByPath = useCallback(
+    (sourcePath: string, targetPath: string) => {
+      if (!sourcePath || !targetPath || sourcePath === targetPath) return;
+      setTabs((prev) => {
+        const sourceIndex = prev.findIndex((tab) => tab.path === sourcePath);
+        const targetIndex = prev.findIndex((tab) => tab.path === targetPath);
+        if (sourceIndex < 0 || targetIndex < 0 || sourceIndex === targetIndex) return prev;
+        const nextTabs = [...prev];
+        const [movedTab] = nextTabs.splice(sourceIndex, 1);
+        if (!movedTab) return prev;
+        const adjustedTargetIndex = sourceIndex < targetIndex ? targetIndex - 1 : targetIndex;
+        nextTabs.splice(adjustedTargetIndex, 0, movedTab);
+        return nextTabs;
+      });
+    },
+    [setTabs],
+  );
 
-  function reorderTabs(sourceIndex: number, targetIndex: number) {
-    if (sourceIndex === targetIndex) return;
-    setTabs((prev) => {
-      if (
-        sourceIndex < 0 ||
-        targetIndex < 0 ||
-        sourceIndex >= prev.length ||
-        targetIndex >= prev.length
-      ) {
-        return prev;
-      }
-      const nextTabs = [...prev];
-      const [movedTab] = nextTabs.splice(sourceIndex, 1);
-      if (!movedTab) return prev;
-      const adjustedTargetIndex = sourceIndex < targetIndex ? targetIndex - 1 : targetIndex;
-      nextTabs.splice(adjustedTargetIndex, 0, movedTab);
-      return nextTabs;
-    });
-  }
+  const reorderTabs = useCallback(
+    (sourceIndex: number, targetIndex: number) => {
+      if (sourceIndex === targetIndex) return;
+      setTabs((prev) => {
+        if (
+          sourceIndex < 0 ||
+          targetIndex < 0 ||
+          sourceIndex >= prev.length ||
+          targetIndex >= prev.length
+        ) {
+          return prev;
+        }
+        const nextTabs = [...prev];
+        const [movedTab] = nextTabs.splice(sourceIndex, 1);
+        if (!movedTab) return prev;
+        const adjustedTargetIndex = sourceIndex < targetIndex ? targetIndex - 1 : targetIndex;
+        nextTabs.splice(adjustedTargetIndex, 0, movedTab);
+        return nextTabs;
+      });
+    },
+    [setTabs],
+  );
 
-  function copyTabPath(path: string) {
+  const copyTabPath = useCallback((path: string) => {
     if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
       navigator.clipboard.writeText(path).catch(() => undefined);
     }
-  }
+  }, []);
 
-  function revealTabInExplorer(path: string) {
-    onRevealInExplorer(path);
-  }
+  const revealTabInExplorer = useCallback((path: string) => {
+    revealRef.current(path);
+  }, []);
 
   return {
     activeFile,

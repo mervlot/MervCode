@@ -1,4 +1,5 @@
 import { ResolveProjectRoot } from "../../../wailsjs/go/main/App";
+import { debugLog } from "../../lib/debug";
 import { type ConnectionSnapshot, LSPConnection } from "./connection";
 
 // ============================================================================
@@ -62,7 +63,7 @@ export function releaseConnectionWhenIdle(conn: LSPConnection): void {
     if (conn.snapshot().openDocuments.length > 0) return;
     conn.dispose();
     connections.delete(key);
-    console.log(`[lsp] disposed idle connection ${key}`);
+    debugLog(`[lsp] disposed idle connection ${key}`);
   }, idleDisposeMsFor(conn.snapshot().lang));
 
   idleTimers.set(key, timer);
