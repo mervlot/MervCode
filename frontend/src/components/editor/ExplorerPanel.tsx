@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import {
+  memo,
+  type DragEvent as ReactDragEvent,
+  type MouseEvent as ReactMouseEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -40,26 +48,14 @@ import {
   StopWatcher,
 } from "../../../wailsjs/go/main/App";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
+import { defaultFileIconUrl, resolveExplorerIconUrl } from "../../editor/explorerIcons";
 import {
   listRecentProjects,
   loadLastRootPath,
   type RecentProject,
   saveLastRootPath,
 } from "../../lib/persistence";
-import iconRegistry from "../../vars/icon.json";
 import type { RevealRequest } from "../../workbench/paths";
-
-// ⚡ Optimization: Extract lookup tables outside the component scope
-// to ensure an O(1) object lookup reference that doesn't trigger object allocations on render.
-const folderNames = (iconRegistry as any).folderNames || {};
-const folderNamesExpanded = (iconRegistry as any).folderNamesExpanded || {};
-const fileNames = (iconRegistry as any).fileNames || {};
-const fileExtensions = (iconRegistry as any).fileExtensions || {};
-const iconDefinitions = (iconRegistry as any).iconDefinitions || {};
-const defaultFolder = (iconRegistry as any).folder || "folder";
-const defaultFolderExpanded =
-  (iconRegistry as any).folderExpanded || "folder-open";
-const defaultFile = (iconRegistry as any).file || "file";
 
 interface FileItem {
   path: string;
@@ -84,8 +80,47 @@ interface ExplorerProps {
   revealRequest?: RevealRequest | null;
 }
 
-function dirname(path: string) {
-  return path.replace(/[\\/][^\\/]+$/, "");
+function dirname(path: string): string {
+  const trimmed = path.replace(/[\\/][^\\/]+$/, "");
+  if (trimmed) {
+    // "C:\file.txt" -> "C:\" (keep the drive separator)
+    if (/^[A-Za-z]:$/.test(trimmed)) {
+      return `${trimmed}${path.charAt(trimmed.length) || "\\"}`;
+    }
+    return trimmed;
+  }
+  const rootMatch = /^([A-Za-z]:[\\/]|[\\/]+)$/.exec(path);
+  return rootMatch?.[1] ?? "";
+}
+
+function joinPath(dir: string, name: string): string {
+  if (!dir) return name;
+  if (/[\\/]$/.test(dir)) return dir + name;
+  const sep = dir.includes("\\") && !dir.includes("/") ? "\\" : "/";
+  return `${dir}${sep}${name}`;
+}
+
+function isPathInside(child: string, parent: string): boolean {
+  if (!child || !parent) return false;
+  const c = child.replace(/[\\/]+$/, "");
+  const p = parent.replace(/[\\/]+$/, "");
+  if (!c || !p) return false;
+  if (c === p) return true;
+  if (c.length <= p.length) return false;
+  if (c.slice(0, p.length) !== p) return false;
+  const next = c.charAt(p.length);
+  return next === "/" || next === "\\";
+}
+
+function isValidEntryName(name: string): boolean {
+  if (!name) return false;
+  if (name === "." || name === "..") return false;
+  if (/[\\/]/.test(name)) return false;
+  for (const ch of name) {
+    const code = ch.charCodeAt(0);
+    if (code < 32 || code === 127) return false;
+  }
+  return true;
 }
 
 function sortItems(items: FileItem[]): FileItem[] {
@@ -100,80 +135,156 @@ function sortItems(items: FileItem[]): FileItem[] {
   });
 }
 
-// ⚡ Optimized SafeIcon: Resolves assets statically via public/ with fallback state handling
+// ⚡ Optimized SafeIcon: bundled icon URLs with a graceful fallback
 function SafeIcon({ src, className }: { src: string; className: string }) {
   const [failed, setFailed] = useState(false);
+  const resolved = failed || !src ? defaultFileIconUrl : src;
 
-  if (failed) {
-    return <img src='/icons/file.svg' className={className} alt='' />;
+  if (!resolved) {
+    return <i className={`bi bi-file-earmark text-tertiary ${className}`} />;
   }
 
   return (
     <img
-      src={src}
+      src={resolved}
       className={className}
-      alt=''
+      alt=""
       onError={() => setFailed(true)}
-      loading='lazy'
+      loading="lazy"
       draggable={false}
     />
   );
 }
 
-// ⚡ Optimized FileIconComponent: Performs lightweight key evaluation from lookups
-function FileIconComponent({
-  item,
-  isOpen,
-}: {
-  item: FileItem;
-  isOpen: boolean;
-}) {
-  let iconName: string | undefined;
-  const normalizedName = item.name.toLowerCase();
-
-  if (item.isDir) {
-    if (isOpen) {
-      iconName =
-        folderNamesExpanded[normalizedName] ||
-        folderNamesExpanded[item.name] ||
-        defaultFolderExpanded;
-    } else {
-      iconName =
-        folderNames[normalizedName] || folderNames[item.name] || defaultFolder;
-    }
-  } else {
-    iconName = fileNames[normalizedName] || fileNames[item.name];
-
-    if (!iconName) {
-      const ext = item.name.split(".").pop()?.toLowerCase();
-      if (ext) {
-        iconName = fileExtensions[ext];
-      }
-    }
-
-    if (!iconName) {
-      iconName = defaultFile;
-    }
-  }
-
-  const iconDef = iconDefinitions[iconName || ""];
-  let iconSrc = "/icons/file.svg";
-
-  if (iconDef?.iconPath) {
-    iconSrc = `/icons/${iconDef.iconPath.split("/").pop()}`;
-  } else if (item.isDir) {
-    iconSrc = isOpen ? "/icons/folder-open.svg" : "/icons/folder.svg";
-  }
-
-  return <SafeIcon src={iconSrc} className='h-4 w-4 shrink-0' />;
+// ⚡ Optimized FileIconComponent: resolves the theme's bundled SVG for the row
+function FileIconComponent({ item, isOpen }: { item: FileItem; isOpen: boolean }) {
+  const iconSrc = resolveExplorerIconUrl({
+    name: item.name,
+    isDir: item.isDir,
+    isOpen,
+  });
+  return <SafeIcon src={iconSrc} className="h-4 w-4 shrink-0" />;
 }
+
+interface ExplorerNodeProps {
+  item: FileItem;
+  depth: number;
+  rootPath: string;
+  openDirs: string[];
+  cache: Record<string, FileItem[]>;
+  activePath: string | null;
+  dragOverItem: string | null;
+  onActivate: (item: FileItem) => void;
+  onToggleDir: (item: FileItem) => void;
+  onDragStart: (event: ReactDragEvent<HTMLDivElement>, item: FileItem) => void;
+  onDragOver: (event: ReactDragEvent<HTMLDivElement>, item: FileItem) => void;
+  onDragLeave: (event: ReactDragEvent<HTMLDivElement>, item: FileItem) => void;
+  onDrop: (event: ReactDragEvent<HTMLDivElement>, item: FileItem) => void;
+  onContextMenu: (event: ReactMouseEvent<HTMLDivElement>, item: FileItem) => void;
+}
+
+// Defined at module scope on purpose: a component declared inside the parent
+// gets a new function identity on every render, so React unmounted and
+// remounted the entire tree (reloading every icon) whenever the panel
+// re-rendered - that is what made the explorer visibly flicker on every save,
+// tab switch and keystroke.
+function ExplorerNodeBase({
+  item,
+  depth,
+  rootPath,
+  openDirs,
+  cache,
+  activePath,
+  dragOverItem,
+  onActivate,
+  onToggleDir,
+  onDragStart,
+  onDragOver,
+  onDragLeave,
+  onDrop,
+  onContextMenu,
+}: ExplorerNodeProps) {
+  const isOpen = openDirs.includes(item.path);
+  const children = cache[item.path] || item.children || [];
+  const isActive = activePath === item.path;
+  const isRootNode = rootPath === item.path;
+
+  return (
+    <div
+      draggable={!isRootNode}
+      onDragStart={(e) => onDragStart(e, item)}
+      onDragOver={(e) => onDragOver(e, item)}
+      onDragLeave={(e) => onDragLeave(e, item)}
+      onDrop={(e) => onDrop(e, item)}
+    >
+      <div
+        role="button"
+        tabIndex={0}
+        data-path={item.path}
+        onClick={() => (item.isDir ? onToggleDir(item) : onActivate(item))}
+        onContextMenu={(e) => onContextMenu(e, item)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            item.isDir ? onToggleDir(item) : onActivate(item);
+          }
+        }}
+        style={{ paddingLeft: depth * 12 + 6 }}
+        className={`group flex h-[22px] cursor-pointer select-none items-center gap-1.5 rounded-[3px] pr-2 text-[12.5px] outline-none transition-colors duration-75 focus-visible:bg-hover ${
+          dragOverItem === item.path
+            ? "bg-accent-soft ring-1 ring-inset ring-(--accent-border)"
+            : ""
+        } ${
+          isActive ? "bg-active text-primary" : "text-secondary hover:bg-hover hover:text-primary"
+        }`}
+      >
+        <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center text-tertiary">
+          {item.isDir && (
+            <i
+              className={`bi bi-chevron-right text-[10px] transition-transform duration-100 ${
+                isOpen ? "rotate-90" : ""
+              }`}
+            />
+          )}
+        </span>
+        <FileIconComponent item={item} isOpen={isOpen} />
+        <span className="truncate">{item.name}</span>
+      </div>
+      {item.isDir && isOpen && (
+        <div className="mt-px">
+          {children.map((child: FileItem) => (
+            <ExplorerNode
+              key={child.path}
+              item={child}
+              depth={depth + 1}
+              rootPath={rootPath}
+              openDirs={openDirs}
+              cache={cache}
+              activePath={activePath}
+              dragOverItem={dragOverItem}
+              onActivate={onActivate}
+              onToggleDir={onToggleDir}
+              onDragStart={onDragStart}
+              onDragOver={onDragOver}
+              onDragLeave={onDragLeave}
+              onDrop={onDrop}
+              onContextMenu={onContextMenu}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const ExplorerNode = memo(ExplorerNodeBase);
 
 function errorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
   return String(error);
 }
 
-export default function ExplorerPanel({
+function ExplorerPanel({
   activeFile,
   onFileOpen,
   onRootChange,
@@ -203,15 +314,17 @@ export default function ExplorerPanel({
     title: string;
   } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<FileItem | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<RootNode | null>(null);
   const openDirsRef = useRef<string[]>(openDirs);
   const cacheRef = useRef<Record<string, FileItem[]>>({});
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const refreshRunningRef = useRef(false);
-  const refreshQueuedPathRef = useRef<string | null>(null);
+  const refreshQueueRef = useRef<Set<string>>(new Set());
   const lastRevealNonceRef = useRef<number | null>(null);
   const loadingDirsRef = useRef<Set<string>>(new Set());
+  const loadTokenRef = useRef(0);
 
   useEffect(() => {
     rootRef.current = root;
@@ -225,34 +338,44 @@ export default function ExplorerPanel({
     cacheRef.current = cache;
   }, [cache]);
 
-  function commitOpenDirs(next: string[]) {
-    openDirsRef.current = next;
-    onOpenDirsChange?.(next);
-  }
+  const commitOpenDirs = useCallback(
+    (next: string[]) => {
+      openDirsRef.current = next;
+      onOpenDirsChange?.(next);
+    },
+    [onOpenDirsChange],
+  );
 
-  function setDirOpen(path: string, open: boolean) {
-    const current = openDirsRef.current;
-    const isOpen = current.includes(path);
-    if (open === isOpen) return;
-    commitOpenDirs(open ? [...current, path] : current.filter((p) => p !== path));
-  }
+  const setDirOpen = useCallback(
+    (path: string, open: boolean) => {
+      const current = openDirsRef.current;
+      const isOpen = current.includes(path);
+      if (open === isOpen) return;
+      commitOpenDirs(open ? [...current, path] : current.filter((p) => p !== path));
+    },
+    [commitOpenDirs],
+  );
 
+  // Mount-only: restore the last workspace root exactly once.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: mount-only restore of the last workspace root
   useEffect(() => {
     void refreshRecentProjects();
     const rootPath = loadLastRootPath();
     if (rootPath) {
       void loadRoot(rootPath);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Restored folders must also load their children again; otherwise they
   // render as expanded but empty until the user collapses and reopens them.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-runs only when the root or the open folder list changes
   useEffect(() => {
     const currentRoot = root;
     if (!currentRoot) return;
 
     const openPaths = openDirs.filter(
-      (path) => path !== currentRoot.path && path.startsWith(currentRoot.path),
+      (path) => path !== currentRoot.path && isPathInside(path, currentRoot.path),
     );
     if (openPaths.length === 0) return;
 
@@ -288,24 +411,35 @@ export default function ExplorerPanel({
     return () => window.removeEventListener("click", close);
   }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: watcher subscription only needs re-arming when the root changes
   useEffect(() => {
     if (!root) return;
 
     const unsubscribe = EventsOn("workspace-changed", (data) => {
-      console.log("File system event caught:", data);
-      scheduleRefreshForPath(data?.path);
+      const payload = (data ?? {}) as { type?: string; path?: string };
+      const op = String(payload.type ?? "").toUpperCase();
+      // Directory listings only change on create/remove/rename. A plain write
+      // (saving a file, a compiler touching an output) leaves the tree
+      // identical, and refreshing it anyway used to remount the whole
+      // explorer on every Ctrl+S.
+      if (!/CREATE|REMOVE|RENAME/.test(op)) return;
+      if (typeof payload.path !== "string") return;
+      scheduleRefreshForPath(payload.path);
     });
 
     return () => {
       if (unsubscribe) unsubscribe();
       if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+      refreshTimerRef.current = null;
     };
   }, [root?.path]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset reveal tracking when the root changes
   useEffect(() => {
     lastRevealNonceRef.current = null;
   }, [root?.path]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reveal only when the requested path/nonce or root changes
   useEffect(() => {
     if (!root || !revealRequest) return;
     if (lastRevealNonceRef.current === revealRequest.nonce) return;
@@ -352,9 +486,7 @@ export default function ExplorerPanel({
 
       requestAnimationFrame(() => {
         if (cancelled) return;
-        const el = containerRef.current?.querySelector(
-          `[data-path="${CSS.escape(targetPath)}"]`,
-        );
+        const el = containerRef.current?.querySelector(`[data-path="${CSS.escape(targetPath)}"]`);
         el?.scrollIntoView({ block: "center", behavior: "smooth" });
       });
     }
@@ -365,60 +497,70 @@ export default function ExplorerPanel({
     };
   }, [root?.path, revealRequest?.nonce]);
 
-  function scheduleRefreshForPath(path?: string) {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: stable callback; reads refs, calls flushRefreshQueue which is stable
+  const scheduleRefreshForPath = useCallback((path?: string) => {
     const root = rootRef.current;
     if (!root) return;
 
-    const targetPath = path ? dirname(path) : root.path;
-    refreshQueuedPathRef.current = targetPath.startsWith(root.path)
-      ? targetPath
-      : root.path;
+    let targetPath = path ? dirname(path) : root.path;
+    if (!isPathInside(targetPath, root.path)) targetPath = root.path;
 
+    // Only refresh directories that are actually visible in the tree. The old
+    // code fell back to a full refreshExplorer() whenever the parent folder
+    // was not cached, so saving any file inside a collapsed folder re-read the
+    // entire expanded tree.
+    if (targetPath !== root.path && !cacheRef.current[targetPath]) return;
+
+    refreshQueueRef.current.add(targetPath);
     if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
     refreshTimerRef.current = setTimeout(() => {
+      refreshTimerRef.current = null;
       void flushRefreshQueue();
-    }, 250);
-  }
+    }, 200);
+  }, []);
 
-  async function flushRefreshQueue() {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: stable callback; refreshDir/refreshExplorer are stable
+  const flushRefreshQueue = useCallback(async () => {
     if (refreshRunningRef.current) return;
 
-    const path = refreshQueuedPathRef.current;
-    refreshQueuedPathRef.current = null;
-    if (!path) return;
+    const queued = Array.from(refreshQueueRef.current);
+    refreshQueueRef.current.clear();
+    if (queued.length === 0) return;
 
     refreshRunningRef.current = true;
     try {
-      await refreshPath(path);
+      // Refresh parents before children and skip anything already covered by
+      // a refreshed ancestor directory.
+      queued.sort((a, b) => a.length - b.length);
+      const refreshedRoots: string[] = [];
+      for (const dir of queued) {
+        if (refreshedRoots.some((done) => isPathInside(dir, done))) continue;
+        if (dir === rootRef.current?.path) {
+          await refreshExplorer();
+        } else {
+          await refreshDir(dir);
+        }
+        refreshedRoots.push(dir);
+      }
     } finally {
       refreshRunningRef.current = false;
-      if (refreshQueuedPathRef.current) {
+      if (refreshQueueRef.current.size > 0) {
         if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
         refreshTimerRef.current = setTimeout(() => {
+          refreshTimerRef.current = null;
           void flushRefreshQueue();
         }, 100);
       }
     }
-  }
+  }, []);
 
-  async function refreshPath(path: string) {
-    const root = rootRef.current;
-    if (!root) return;
-
-    if (path === root.path || !cacheRef.current[path]) {
-      await refreshExplorer();
-      return;
-    }
-
-    await refreshDir(path);
-  }
-
-  async function refreshDir(path: string) {
+  const refreshDir = useCallback(async (path: string) => {
     try {
       const items = await ReadDir(path);
       if (!items) return;
       const sortedItems = sortItems(items);
 
+      cacheRef.current = { ...cacheRef.current, [path]: sortedItems };
       setCache((prev) => ({
         ...prev,
         [path]: sortedItems,
@@ -426,21 +568,28 @@ export default function ExplorerPanel({
 
       await Promise.all(
         sortedItems
-          .filter((item) => item.isDir && openDirsRef.current.includes(item.path))
+          .filter(
+            (item) =>
+              item.isDir &&
+              openDirsRef.current.includes(item.path) &&
+              cacheRef.current[item.path] !== undefined,
+          )
           .map((item) => refreshDir(item.path)),
       );
     } catch (error) {
       console.error(`Failed to refresh directory ${path}:`, error);
     }
-  }
+  }, []);
 
-  async function refreshExplorer() {
+  const refreshExplorer = useCallback(async () => {
     const root = rootRef.current;
     if (!root) return;
     setRefreshError(null);
 
     try {
       const items = await ReadDir(root.path);
+      // The root may have been closed/switched while the read was in flight.
+      if (rootRef.current?.path !== root.path) return;
       if (!items) return;
       const sortedItems = sortItems(items);
 
@@ -453,6 +602,7 @@ export default function ExplorerPanel({
           : null,
       );
 
+      cacheRef.current = { ...cacheRef.current, [root.path]: sortedItems };
       setCache((prev) => ({
         ...prev,
         [root.path]: sortedItems,
@@ -460,65 +610,87 @@ export default function ExplorerPanel({
 
       await Promise.all(
         sortedItems
-          .filter((item) => item.isDir && openDirsRef.current.includes(item.path))
+          .filter(
+            (item) =>
+              item.isDir &&
+              openDirsRef.current.includes(item.path) &&
+              cacheRef.current[item.path] !== undefined,
+          )
           .map((item) => refreshDir(item.path)),
       );
     } catch (error) {
       console.error("Failed to refresh explorer:", error);
       setRefreshError(errorMessage(error));
     }
-  }
+  }, [refreshDir]);
 
-  async function refreshRecentProjects() {
+  const refreshRecentProjects = useCallback(async () => {
     try {
       const projects = await listRecentProjects();
       setRecentProjects(projects);
     } catch (error) {
       console.warn("Failed to load recent projects", error);
     }
-  }
+  }, []);
 
-  async function loadRoot(path: string) {
-    setLoadingRoot(true);
-    setRootError(null);
-    setFailedRootPath(null);
-    try {
-      const items = await ReadDir(path);
-      if (!items) {
-        throw new Error(`No readable entries returned for ${path}`);
+  const loadRoot = useCallback(
+    async (path: string) => {
+      const token = ++loadTokenRef.current;
+      setLoadingRoot(true);
+      setRootError(null);
+      setFailedRootPath(null);
+      try {
+        const items = await ReadDir(path);
+        if (token !== loadTokenRef.current) return;
+        if (!items) {
+          throw new Error(`No readable entries returned for ${path}`);
+        }
+        const sortedItems = sortItems(items);
+        const nextRoot: RootNode = {
+          path,
+          name: path.split(/[\\/]/).pop() || path,
+          isDir: true,
+          children: sortedItems,
+        };
+        setRoot(nextRoot);
+        rootRef.current = nextRoot;
+        cacheRef.current = { ...cacheRef.current, [path]: sortedItems };
+        setCache((prev) => ({ ...prev, [path]: sortedItems }));
+        setRefreshError(null);
+        saveLastRootPath(path);
+        onRootChange?.(nextRoot);
+
+        await StartWatcher(path);
+        if (token !== loadTokenRef.current) return;
+        await refreshRecentProjects();
+      } catch (error) {
+        if (token !== loadTokenRef.current) return;
+        console.error("Failed to load workspace root", error);
+        setRootError(errorMessage(error));
+        setFailedRootPath(path);
+      } finally {
+        if (token === loadTokenRef.current) setLoadingRoot(false);
       }
-      const sortedItems = sortItems(items);
-      const nextRoot: RootNode = {
-        path,
-        name: path.split(/[\\/]/).pop() || path,
-        isDir: true,
-        children: sortedItems,
-      };
-      setRoot(nextRoot);
-      setCache((prev) => ({ ...prev, [path]: sortedItems }));
-      setRefreshError(null);
-      saveLastRootPath(path);
-      onRootChange?.(nextRoot);
+    },
+    [onRootChange, refreshRecentProjects],
+  );
 
-      await StartWatcher(path);
-      await refreshRecentProjects();
-    } catch (error) {
-      console.error("Failed to load workspace root", error);
-      setRootError(errorMessage(error));
-      setFailedRootPath(path);
-    } finally {
-      setLoadingRoot(false);
-    }
-  }
-
-  async function closeFolder() {
+  const closeFolder = useCallback(async () => {
+    loadTokenRef.current += 1;
     setRoot(null);
+    rootRef.current = null;
     setRootError(null);
     setFailedRootPath(null);
     setRefreshError(null);
     setCache({});
+    cacheRef.current = {};
     openDirsRef.current = [];
     loadingDirsRef.current.clear();
+    refreshQueueRef.current.clear();
+    if (refreshTimerRef.current) {
+      clearTimeout(refreshTimerRef.current);
+      refreshTimerRef.current = null;
+    }
     saveLastRootPath(null);
     onRootChange?.(null);
     try {
@@ -526,24 +698,27 @@ export default function ExplorerPanel({
     } catch (error) {
       console.warn("Failed to stop workspace watcher", error);
     }
-  }
+  }, [onRootChange]);
 
-  async function handleOpenFolder() {
+  const handleOpenFolder = useCallback(async () => {
     const folder = await FolderDialog();
     if (!folder) return;
     await loadRoot(folder);
-  }
+  }, [loadRoot]);
 
-  async function runFileAction(action: () => Promise<unknown>) {
-    setRefreshError(null);
-    try {
-      await action();
-      await refreshExplorer();
-    } catch (error) {
-      console.error("Explorer file action failed:", error);
-      setRefreshError(errorMessage(error));
-    }
-  }
+  const runFileAction = useCallback(
+    async (action: () => Promise<unknown>) => {
+      setRefreshError(null);
+      try {
+        await action();
+        await refreshExplorer();
+      } catch (error) {
+        console.error("Explorer file action failed:", error);
+        setRefreshError(errorMessage(error));
+      }
+    },
+    [refreshExplorer],
+  );
 
   // Lets the app menu / command palette request the folder picker even when
   // the Explorer panel is not mounted yet (sidebar collapsed or another panel
@@ -552,218 +727,187 @@ export default function ExplorerPanel({
     if (!openFolderRequest) return;
     onOpenFolderRequestHandled?.();
     void handleOpenFolder();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [openFolderRequest]);
+  }, [openFolderRequest, handleOpenFolder, onOpenFolderRequestHandled]);
 
-  async function toggleDir(item: FileItem) {
-    if (!item.isDir) return;
-    const isOpen = openDirsRef.current.includes(item.path);
-    if (!isOpen) {
+  const toggleDir = useCallback(
+    async (item: FileItem) => {
+      if (!item.isDir) return;
+      const isOpen = openDirsRef.current.includes(item.path);
+      if (!isOpen) {
+        try {
+          const children = await ReadDir(item.path);
+          const sorted = children ? sortItems(children) : [];
+          cacheRef.current = { ...cacheRef.current, [item.path]: sorted };
+          setCache((prev) => ({ ...prev, [item.path]: sorted }));
+        } catch (err) {
+          console.warn(`Could not read directory (possibly cloud placeholder): ${item.path}`, err);
+        }
+      }
+      setDirOpen(item.path, !isOpen);
+    },
+    [setDirOpen],
+  );
+
+  const handleOpenFile = useCallback(
+    (item: FileItem) => {
+      if (item.isDir) return;
+      onFileOpen?.(item);
+    },
+    [onFileOpen],
+  );
+
+  const handleMoveItem = useCallback(
+    async (sourcePath: string, targetItem: FileItem) => {
+      if (!sourcePath || sourcePath === targetItem.path) return;
+
+      const destinationDir = targetItem.isDir ? targetItem.path : dirname(targetItem.path);
+
+      // A folder cannot be moved into itself or one of its descendants.
+      if (isPathInside(destinationDir, sourcePath)) {
+        return;
+      }
+
+      const fileName = sourcePath.split(/[\\/]/).pop();
+      if (!fileName) return;
+      const destinationPath = joinPath(destinationDir, fileName);
+      if (destinationPath === sourcePath) return;
+
       try {
-        const children = await ReadDir(item.path);
-        setCache((prev) => ({ ...prev, [item.path]: children ? sortItems(children) : [] }));
-      } catch (err) {
-        console.warn(
-          `Could not read directory (possibly cloud placeholder): ${item.path}`,
-          err,
-        );
+        await Rename(sourcePath, destinationPath);
+
+        const sourceParent = dirname(sourcePath);
+        const invalidate = (target: string) => {
+          if (!target) return;
+          setCache((prev) => {
+            if (!(target in prev)) return prev;
+            const updated = { ...prev };
+            delete updated[target];
+            return updated;
+          });
+          const nextCache = { ...cacheRef.current };
+          delete nextCache[target];
+          cacheRef.current = nextCache;
+        };
+        invalidate(sourceParent);
+        invalidate(destinationDir);
+
+        if (targetItem.isDir) {
+          setDirOpen(targetItem.path, true);
+        }
+
+        await refreshExplorer();
+      } catch (error) {
+        console.error("Failed to commit absolute drag move cycle:", error);
+        setRefreshError(errorMessage(error));
       }
-    }
-    setDirOpen(item.path, !isOpen);
-  }
+    },
+    [setDirOpen, refreshExplorer],
+  );
 
-  async function handleOpenFile(item: FileItem) {
-    if (item.isDir) return;
+  const handleDragStart = useCallback((event: ReactDragEvent<HTMLDivElement>, item: FileItem) => {
+    event.stopPropagation();
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", item.path);
+  }, []);
 
-    onFileOpen?.(item);
-  }
+  const handleDragOver = useCallback((event: ReactDragEvent<HTMLDivElement>, item: FileItem) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setDragOverItem((prev) => (prev === item.path ? prev : item.path));
+  }, []);
 
-  async function handleMoveItem(sourcePath: string, targetItem: FileItem) {
-    if (!sourcePath || sourcePath === targetItem.path) return;
+  const handleDragLeave = useCallback((event: ReactDragEvent<HTMLDivElement>, item: FileItem) => {
+    event.preventDefault();
+    setDragOverItem((prev) => (prev === item.path ? null : prev));
+  }, []);
 
-    const destinationDir = targetItem.isDir
-      ? targetItem.path
-      : dirname(targetItem.path);
+  const handleDrop = useCallback(
+    (event: ReactDragEvent<HTMLDivElement>, item: FileItem) => {
+      event.preventDefault();
+      event.stopPropagation();
+      setDragOverItem(null);
+      const sourcePath = event.dataTransfer.getData("text/plain");
+      if (sourcePath) void handleMoveItem(sourcePath, item);
+    },
+    [handleMoveItem],
+  );
 
-    if (
-      destinationDir.startsWith(sourcePath + "/") ||
-      destinationDir === sourcePath
-    ) {
-      return;
-    }
-
-    const fileName = sourcePath.split(/[\\/]/).pop();
-    const destinationPath = `${destinationDir}/${fileName}`;
-
-    try {
-      await Rename(sourcePath, destinationPath);
-
-      const sourceParent = dirname(sourcePath);
-      setCache((prev) => {
-        const updated = { ...prev };
-        delete updated[sourceParent];
-        delete updated[destinationDir];
-        return updated;
+  const handleContextMenu = useCallback(
+    (event: ReactMouseEvent<HTMLDivElement>, item: FileItem) => {
+      event.preventDefault();
+      event.stopPropagation();
+      setContextMenu({
+        x: event.clientX,
+        y: event.clientY,
+        item,
       });
+    },
+    [],
+  );
 
-      if (targetItem.isDir) {
-        setDirOpen(targetItem.path, true);
-      }
-
-      await refreshExplorer();
-    } catch (error) {
-      console.error("Failed to commit absolute drag move cycle:", error);
-      setRefreshError(errorMessage(error));
-    }
-  }
-
-  function Node({ item, depth = 0 }: { item: FileItem; depth?: number }) {
-    const isOpen = openDirs.includes(item.path);
-    const children = cache[item.path] || item.children || [];
-    const isActive = activeFile?.path === item.path;
-    const isRootNode = root?.path === item.path;
-
-    return (
-      <div
-        draggable={!isRootNode}
-        onDragStart={(e) => {
-          e.stopPropagation();
-          e.dataTransfer.setData("text/plain", item.path);
-        }}
-        onDragOver={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          if (!isRootNode && dragOverItem !== item.path) {
-            setDragOverItem(item.path);
-          }
-        }}
-        onDragLeave={(e) => {
-          e.preventDefault();
-          if (dragOverItem === item.path) {
-            setDragOverItem(null);
-          }
-        }}
-        onDrop={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          setDragOverItem(null);
-          const sourcePath = e.dataTransfer.getData("text/plain");
-          void handleMoveItem(sourcePath, item);
-        }}
-      >
-        <div
-          role='button'
-          tabIndex={0}
-          data-path={item.path}
-          onClick={() => (item.isDir ? toggleDir(item) : handleOpenFile(item))}
-          onContextMenu={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            setContextMenu({
-              x: e.clientX,
-              y: e.clientY,
-              item,
-            });
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" || event.key === " ") {
-              event.preventDefault();
-              item.isDir ? toggleDir(item) : handleOpenFile(item);
-            }
-          }}
-          style={{ paddingLeft: depth * 12 + 6 }}
-          className={`group flex h-[22px] cursor-pointer select-none items-center gap-1.5 rounded-[3px] pr-2 text-[12.5px] outline-none transition-colors duration-75 focus-visible:bg-hover ${
-            dragOverItem === item.path
-              ? "bg-accent-soft ring-1 ring-inset ring-(--accent-border)"
-              : ""
-          } ${
-            isActive
-              ? "bg-active text-primary"
-              : "text-secondary hover:bg-hover hover:text-primary"
-          }`}
-        >
-          <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center text-tertiary">
-            {item.isDir && (
-              <i
-                className={`bi bi-chevron-right text-[10px] transition-transform duration-100 ${
-                  isOpen ? "rotate-90" : ""
-                }`}
-              />
-            )}
-          </span>
-          <FileIconComponent item={item} isOpen={isOpen} />
-          <span className="truncate">{item.name}</span>
-        </div>
-        {item.isDir && isOpen && (
-          <div className="mt-px">
-            {children.map((child: FileItem) => (
-              <Node key={child.path} item={child} depth={depth + 1} />
-            ))}
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  async function submitNameDialog() {
+  const submitNameDialog = useCallback(() => {
     if (!nameDialog || !root) return;
     const name = nameDialog.value.trim();
-    if (!name) return;
+    if (!isValidEntryName(name)) {
+      setNameError("Enter a valid name (no slashes or special characters).");
+      return;
+    }
     const { mode, targetPath } = nameDialog;
     setNameDialog(null);
+    setNameError(null);
     if (mode === "new-file") {
-      await runFileAction(() => CreateFile(`${targetPath}/${name}`));
+      void runFileAction(() => CreateFile(joinPath(targetPath, name)));
     } else if (mode === "new-folder") {
-      await runFileAction(() => CreateFolder(`${targetPath}/${name}`));
+      void runFileAction(() => CreateFolder(joinPath(targetPath, name)));
     } else if (mode === "rename") {
-      await runFileAction(() => Rename(targetPath, `${dirname(targetPath)}/${name}`));
+      const destination = joinPath(dirname(targetPath), name);
+      if (destination !== targetPath) {
+        void runFileAction(() => Rename(targetPath, destination));
+      }
     }
-  }
+  }, [nameDialog, root, runFileAction]);
 
   return (
-    <div
-      ref={containerRef}
-      className='h-full flex flex-col overflow-hidden relative bg-panel'
-    >
-      <div className='flex h-9 shrink-0 select-none items-center justify-between border-b border-subtle bg-panel pl-3 pr-1.5'>
-        <span className='text-[11px] font-semibold uppercase tracking-[0.06em] text-tertiary'>
+    <div ref={containerRef} className="h-full flex flex-col overflow-hidden relative bg-panel">
+      <div className="flex h-9 shrink-0 select-none items-center justify-between border-b border-subtle bg-panel pl-3 pr-1.5">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-tertiary">
           Explorer
         </span>
 
-        <div className='flex items-center gap-0.5'>
+        <div className="flex items-center gap-0.5">
           {root && (
             <Button
-              type='button'
+              type="button"
               variant="ghost"
               size="icon-xs"
-              className='text-tertiary hover:text-primary'
+              className="text-tertiary hover:text-primary"
               onClick={() => void closeFolder()}
-              title='Close Folder'
+              title="Close Folder"
             >
-              <i className='bi bi-folder-x' />
+              <i className="bi bi-folder-x" />
             </Button>
           )}
           <Button
-            type='button'
+            type="button"
             variant="ghost"
             size="icon-xs"
-            className='text-tertiary hover:text-primary'
+            className="text-tertiary hover:text-primary"
             onClick={() => void refreshExplorer()}
-            title='Refresh Explorer'
+            title="Refresh Explorer"
           >
-            <i className='bi bi-arrow-clockwise' />
+            <i className="bi bi-arrow-clockwise" />
           </Button>
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
-                type='button'
+                type="button"
                 variant="ghost"
                 size="icon-xs"
-                className='text-tertiary hover:text-primary'
-                title='More Actions'
+                className="text-tertiary hover:text-primary"
+                title="More Actions"
               >
-                <i className='bi bi-three-dots' />
+                <i className="bi bi-three-dots" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" sideOffset={4} className="min-w-48">
@@ -779,7 +923,7 @@ export default function ExplorerPanel({
                       })
                     }
                   >
-                    <i className='bi bi-file-earmark-plus' /> New File
+                    <i className="bi bi-file-earmark-plus" /> New File
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onSelect={() =>
@@ -791,24 +935,24 @@ export default function ExplorerPanel({
                       })
                     }
                   >
-                    <i className='bi bi-folder-plus' /> New Folder
+                    <i className="bi bi-folder-plus" /> New Folder
                   </DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => commitOpenDirs([])}>
-                    <i className='bi bi-arrows-collapse' /> Collapse All
+                    <i className="bi bi-arrows-collapse" /> Collapse All
                   </DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => void closeFolder()}>
-                    <i className='bi bi-folder-x' /> Close Folder
+                    <i className="bi bi-folder-x" /> Close Folder
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                 </>
               )}
               <DropdownMenuItem onSelect={() => void handleOpenFolder()}>
-                <i className='bi bi-folder2-open' /> Open Folder
+                <i className="bi bi-folder2-open" /> Open Folder
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>
-                  <i className='bi bi-clock-history' /> Recent
+                  <i className="bi bi-clock-history" /> Recent
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent className="min-w-52 max-w-72">
                   {recentProjects.length === 0 ? (
@@ -820,8 +964,8 @@ export default function ExplorerPanel({
                         title={project.rootPath}
                         onSelect={() => void loadRoot(project.rootPath)}
                       >
-                        <i className='bi bi-clock-history' />
-                        <span className='truncate'>{project.name}</span>
+                        <i className="bi bi-clock-history" />
+                        <span className="truncate">{project.name}</span>
                       </DropdownMenuItem>
                     ))
                   )}
@@ -831,14 +975,16 @@ export default function ExplorerPanel({
           </DropdownMenu>
         </div>
       </div>
-      <div className='flex-1 overflow-auto px-1.5 py-1.5'>
+      <div className="flex-1 overflow-auto px-1.5 py-1.5">
         {root && (refreshError || rootError) && (
-          <div className='mx-1 mb-1 flex items-start gap-2 rounded border border-danger/25 bg-danger-soft px-2.5 py-2 text-[11.5px] break-words text-danger'>
-            <i className='bi bi-exclamation-triangle mt-0.5 shrink-0' />
-            <span className='min-w-0 flex-1'>{rootError || refreshError}</span>
+          <div className="mx-1 mb-1 flex items-start gap-2 rounded border border-danger/25 bg-danger-soft px-2.5 py-2 text-[11.5px] break-words text-danger">
+            <i className="bi bi-exclamation-triangle mt-0.5 shrink-0" />
+            <span className="min-w-0 flex-1">{rootError || refreshError}</span>
             <Button
-              type='button' variant="destructive-outline" size="xs"
-              className='h-auto shrink-0 px-1.5 py-0.5 text-[10.5px]'
+              type="button"
+              variant="destructive-outline"
+              size="xs"
+              className="h-auto shrink-0 px-1.5 py-0.5 text-[10.5px]"
               onClick={() => {
                 if (rootError && failedRootPath) {
                   void loadRoot(failedRootPath);
@@ -852,53 +998,59 @@ export default function ExplorerPanel({
           </div>
         )}
         {!root && rootError ? (
-          <div className='flex h-full flex-col items-center justify-center gap-3 px-6 text-center'>
-            <i className='bi bi-exclamation-triangle text-3xl text-warning' />
+          <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
+            <i className="bi bi-exclamation-triangle text-3xl text-warning" />
             <div>
-              <p className='text-[13px] text-secondary'>Couldn&apos;t open workspace</p>
+              <p className="text-[13px] text-secondary">Couldn&apos;t open workspace</p>
               {failedRootPath && (
-                <p className='mt-1 break-all font-mono text-[10.5px] text-tertiary'>
+                <p className="mt-1 break-all font-mono text-[10.5px] text-tertiary">
                   {failedRootPath}
                 </p>
               )}
             </div>
-            <div className='max-w-full rounded border border-danger/25 bg-danger-soft px-2.5 py-2 text-left text-[11.5px] break-words text-danger'>
+            <div className="max-w-full rounded border border-danger/25 bg-danger-soft px-2.5 py-2 text-left text-[11.5px] break-words text-danger">
               {rootError}
             </div>
-            <div className='flex items-center gap-2'>
+            <div className="flex items-center gap-2">
               {failedRootPath && (
                 <Button
-                  type='button' variant="outline" size="sm"
-                  className='px-3 text-[12px]'
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="px-3 text-[12px]"
                   onClick={() => void loadRoot(failedRootPath)}
                 >
                   Retry
                 </Button>
               )}
               <Button
-                type='button' variant="outline" size="sm"
-                className='px-3 text-[12px]'
+                type="button"
+                variant="outline"
+                size="sm"
+                className="px-3 text-[12px]"
                 onClick={handleOpenFolder}
               >
                 Open Folder
               </Button>
             </div>
             {recentProjects.length > 0 && (
-              <div className='mt-3 w-full max-w-56 text-left'>
-                <p className='mb-1 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-tertiary'>
+              <div className="mt-3 w-full max-w-56 text-left">
+                <p className="mb-1 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-tertiary">
                   Recent
                 </p>
-                <div className='space-y-0.5'>
+                <div className="space-y-0.5">
                   {recentProjects.slice(0, 5).map((project) => (
                     <Button
-                      type='button' variant="ghost" size="sm"
+                      type="button"
+                      variant="ghost"
+                      size="sm"
                       key={project.rootPath}
-                      className='h-auto w-full justify-start gap-2 rounded-[3px] px-2 py-1.5 text-left text-[12px] font-normal text-secondary hover:text-primary'
+                      className="h-auto w-full justify-start gap-2 rounded-[3px] px-2 py-1.5 text-left text-[12px] font-normal text-secondary hover:text-primary"
                       onClick={() => void loadRoot(project.rootPath)}
                       title={project.rootPath}
                     >
-                      <i className='bi bi-folder2' />
-                      <span className='truncate'>{project.name}</span>
+                      <i className="bi bi-folder2" />
+                      <span className="truncate">{project.name}</span>
                     </Button>
                   ))}
                 </div>
@@ -906,42 +1058,44 @@ export default function ExplorerPanel({
             )}
           </div>
         ) : !root && loadingRoot ? (
-          <div className='flex h-full flex-col items-center justify-center gap-2 px-6 text-center text-[11.5px] text-tertiary'>
-            <i className='bi bi-arrow-repeat animate-spin text-[16px]' />
+          <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center text-[11.5px] text-tertiary">
+            <i className="bi bi-arrow-repeat animate-spin text-[16px]" />
             Opening workspace…
           </div>
         ) : !root ? (
-          <div className='flex h-full flex-col items-center justify-center gap-3 px-6 text-center text-faint'>
-            <i className='bi bi-folder2-open text-3xl' />
+          <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center text-faint">
+            <i className="bi bi-folder2-open text-3xl" />
             <div>
-              <p className='text-[13px] text-secondary'>No workspace opened</p>
-              <p className='mt-1 text-[11px] text-tertiary'>
-                Open a folder to start working.
-              </p>
+              <p className="text-[13px] text-secondary">No workspace opened</p>
+              <p className="mt-1 text-[11px] text-tertiary">Open a folder to start working.</p>
             </div>
             <Button
-              type='button' variant="outline" size="sm"
-              className='px-3 text-[12px]'
+              type="button"
+              variant="outline"
+              size="sm"
+              className="px-3 text-[12px]"
               onClick={handleOpenFolder}
             >
               Open Folder
             </Button>
             {recentProjects.length > 0 && (
-              <div className='mt-3 w-full max-w-56 text-left'>
-                <p className='mb-1 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-tertiary'>
+              <div className="mt-3 w-full max-w-56 text-left">
+                <p className="mb-1 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-tertiary">
                   Recent
                 </p>
-                <div className='space-y-0.5'>
+                <div className="space-y-0.5">
                   {recentProjects.slice(0, 5).map((project) => (
                     <Button
-                      type='button' variant="ghost" size="sm"
+                      type="button"
+                      variant="ghost"
+                      size="sm"
                       key={project.rootPath}
-                      className='h-auto w-full justify-start gap-2 rounded-[3px] px-2 py-1.5 text-left text-[12px] font-normal text-secondary hover:text-primary'
+                      className="h-auto w-full justify-start gap-2 rounded-[3px] px-2 py-1.5 text-left text-[12px] font-normal text-secondary hover:text-primary"
                       onClick={() => void loadRoot(project.rootPath)}
                       title={project.rootPath}
                     >
-                      <i className='bi bi-folder2' />
-                      <span className='truncate'>{project.name}</span>
+                      <i className="bi bi-folder2" />
+                      <span className="truncate">{project.name}</span>
                     </Button>
                   ))}
                 </div>
@@ -949,7 +1103,24 @@ export default function ExplorerPanel({
             )}
           </div>
         ) : null}
-        {root && <Node item={root} />}
+        {root && (
+          <ExplorerNode
+            item={root}
+            depth={0}
+            rootPath={root.path}
+            openDirs={openDirs}
+            cache={cache}
+            activePath={activeFile?.path ?? null}
+            dragOverItem={dragOverItem}
+            onActivate={handleOpenFile}
+            onToggleDir={(item) => void toggleDir(item)}
+            onDragStart={handleDragStart}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+            onContextMenu={handleContextMenu}
+          />
+        )}
       </div>
 
       {contextMenu && (
@@ -958,25 +1129,35 @@ export default function ExplorerPanel({
             left: contextMenu.x,
             top: contextMenu.y,
           }}
-          className='fixed z-50 flex min-w-44 flex-col rounded border border-subtle-strong bg-surface p-1 shadow-app'
+          className="fixed z-50 flex min-w-44 flex-col rounded border border-subtle-strong bg-surface p-1 shadow-app"
         >
           <Button
-            type='button' variant="ghost" size="sm"
-            className='h-auto w-full justify-start gap-2 px-2.5 py-1.5 text-left text-[12px] font-normal text-secondary hover:text-primary'
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-auto w-full justify-start gap-2 px-2.5 py-1.5 text-left text-[12px] font-normal text-secondary hover:text-primary"
             onClick={() => {
               const targetDir = contextMenu.item.isDir
                 ? contextMenu.item.path
                 : dirname(contextMenu.item.path);
               setContextMenu(null);
-              setNameDialog({ mode: "new-file", targetPath: targetDir, value: "", title: "New File" });
+              setNameError(null);
+              setNameDialog({
+                mode: "new-file",
+                targetPath: targetDir,
+                value: "",
+                title: "New File",
+              });
             }}
           >
-            <i className='bi bi-file-earmark-plus' /> New File
+            <i className="bi bi-file-earmark-plus" /> New File
           </Button>
 
           <Button
-            type='button' variant="ghost" size="sm"
-            className='h-auto w-full justify-start gap-2 px-2.5 py-1.5 text-left text-[12px] font-normal text-secondary hover:text-primary'
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-auto w-full justify-start gap-2 px-2.5 py-1.5 text-left text-[12px] font-normal text-secondary hover:text-primary"
             onClick={() => {
               const targetDir = contextMenu.item.isDir
                 ? contextMenu.item.path
@@ -985,41 +1166,65 @@ export default function ExplorerPanel({
                 setDirOpen(contextMenu.item.path, true);
               }
               setContextMenu(null);
-              setNameDialog({ mode: "new-folder", targetPath: targetDir, value: "", title: "New Folder" });
+              setNameError(null);
+              setNameDialog({
+                mode: "new-folder",
+                targetPath: targetDir,
+                value: "",
+                title: "New Folder",
+              });
             }}
           >
-            <i className='bi bi-folder-plus' /> New Folder
+            <i className="bi bi-folder-plus" /> New Folder
           </Button>
 
-          <div className='my-1 border-t border-subtle' />
+          <div className="my-1 border-t border-subtle" />
 
           <Button
-            type='button' variant="ghost" size="sm"
-            className='h-auto w-full justify-start gap-2 px-2.5 py-1.5 text-left text-[12px] font-normal text-secondary hover:text-primary'
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-auto w-full justify-start gap-2 px-2.5 py-1.5 text-left text-[12px] font-normal text-secondary hover:text-primary"
             onClick={() => {
               const item = contextMenu.item;
               setContextMenu(null);
-              setNameDialog({ mode: "rename", targetPath: item.path, value: item.name, title: "Rename" });
+              setNameError(null);
+              setNameDialog({
+                mode: "rename",
+                targetPath: item.path,
+                value: item.name,
+                title: "Rename",
+              });
             }}
           >
-            <i className='bi bi-pencil' /> Rename
+            <i className="bi bi-pencil" /> Rename
           </Button>
 
           <Button
-            type='button' variant="ghost" size="sm"
-            className='h-auto w-full justify-start gap-2 px-2.5 py-1.5 text-left text-[12px] text-danger hover:bg-danger-soft hover:text-danger'
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-auto w-full justify-start gap-2 px-2.5 py-1.5 text-left text-[12px] text-danger hover:bg-danger-soft hover:text-danger"
             onClick={() => {
               const item = contextMenu.item;
               setContextMenu(null);
               setDeleteTarget(item);
             }}
           >
-            <i className='bi bi-trash' /> Delete
+            <i className="bi bi-trash" /> Delete
           </Button>
         </div>
       )}
 
-      <Dialog open={nameDialog !== null} onOpenChange={(open) => !open && setNameDialog(null)}>
+      <Dialog
+        open={nameDialog !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setNameDialog(null);
+            setNameError(null);
+          }
+        }}
+      >
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>{nameDialog?.title ?? ""}</DialogTitle>
@@ -1027,23 +1232,38 @@ export default function ExplorerPanel({
           </DialogHeader>
           <Input
             value={nameDialog?.value ?? ""}
-            onChange={(e) => setNameDialog((prev) => (prev ? { ...prev, value: e.target.value } : prev))}
+            onChange={(e) => {
+              setNameError(null);
+              setNameDialog((prev) => (prev ? { ...prev, value: e.target.value } : prev));
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
-                void submitNameDialog();
+                submitNameDialog();
               }
             }}
             autoFocus
           />
+          {nameError && (
+            <p className="text-[11px] text-danger" role="alert">
+              {nameError}
+            </p>
+          )}
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setNameDialog(null)}>Cancel</Button>
-            <Button type="button" variant="default" onClick={() => void submitNameDialog()}>OK</Button>
+            <Button type="button" variant="outline" onClick={() => setNameDialog(null)}>
+              Cancel
+            </Button>
+            <Button type="button" variant="default" onClick={() => void submitNameDialog()}>
+              OK
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+      <AlertDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete "{deleteTarget?.name ?? ""}"?</AlertDialogTitle>
@@ -1068,3 +1288,5 @@ export default function ExplorerPanel({
     </div>
   );
 }
+
+export default memo(ExplorerPanel);

@@ -2,17 +2,18 @@ import * as monaco from "monaco-editor";
 import { useEffect, useRef } from "react";
 import { useTheme } from "../contexts/ThemeContext";
 import { getCustomActions } from "../editor/keybinding";
+import { lintOnSave } from "../editor/lint";
 import { applyLanguageFeatures } from "../editor/monaco/apply";
 import { setupMonaco } from "../editor/monaco/setup";
 import { toModelOptions, toMonacoOptions } from "../editor/monaco/toMonacoOptions";
-import { lintOnSave } from "../editor/lint";
+import { debugLog } from "../lib/debug";
 import type { EditorSettings } from "../types";
 
 // Logs Monaco's view of a file without leaking a full buffer. These are the
 // tags used everywhere in the dev console: `[monaco]` = what Monaco itself
 // sees, `[backend →/←]` = calls that reach Go (lib/backendLog.ts).
 function mlog(message: string, ...args: unknown[]): void {
-  console.log(`[monaco] ${message}`, ...args);
+  debugLog(`[monaco] ${message}`, ...args);
 }
 
 interface EditorProps {
@@ -24,6 +25,10 @@ interface EditorProps {
   onReady?: (editor: monaco.editor.IStandaloneCodeEditor) => void;
   onSave?: (content: string) => void | Promise<void>;
   onChange?: (content: string) => void;
+  /** Current live buffer, read once when the editor mounts. Keeps unsaved
+   *  edits intact if this editor is remounted (e.g. restoring the terminal
+   *  panel after maximizing it) instead of rolling back to `doc`. */
+  getInitialContent?: () => string | undefined;
   rootPath?: string | undefined;
   active?: boolean | undefined;
 }
@@ -37,6 +42,7 @@ export default function Editor({
   onReady,
   onSave,
   onChange,
+  getInitialContent,
   rootPath,
   active,
 }: EditorProps) {
@@ -47,6 +53,10 @@ export default function Editor({
   const onChangeRef = useRef(onChange);
   const settingsRef = useRef(settings);
   const rootPathRef = useRef(rootPath);
+  const getInitialContentRef = useRef(getInitialContent);
+  getInitialContentRef.current = getInitialContent;
+  const initialContentRef = useRef<string | undefined>(undefined);
+  const lastDocRef = useRef<string | undefined>(undefined);
   // Tracks which feature wiring is active for this editor. LSP/lint providers
   // are intentionally attached only while a tab is active; hidden tabs keep
   // their Monaco model but do not spawn/hold language-server documents. This
@@ -84,8 +94,13 @@ export default function Editor({
 
       const uri = monaco.Uri.file(path);
 
+      const initialContent = getInitialContentRef.current?.() ?? doc;
+      initialContentRef.current = initialContent;
+      lastDocRef.current = doc;
+
       const existingModel = monaco.editor.getModel(uri);
-      const model = existingModel ?? monaco.editor.createModel(doc, langKey, uri);
+      const ownedModel = !existingModel;
+      const model = existingModel ?? monaco.editor.createModel(initialContent, langKey, uri);
 
       modelRef.current = model;
 
@@ -203,8 +218,11 @@ export default function Editor({
         blurSub.dispose();
         window.removeEventListener("blur", windowBlurHandler);
         editor.dispose();
-        const existingModel = monaco.editor.getModel(uri);
-        if (existingModel) existingModel.dispose();
+        // Only dispose models this mount created; a reused model may still be
+        // attached to another editor instance (e.g. duplicate tab).
+        if (ownedModel && monaco.editor.getModel(uri) === model) {
+          model.dispose();
+        }
       };
     } catch (error) {
       console.error("[MervCode] Failed to initialize Monaco editor:", error);
@@ -245,14 +263,18 @@ export default function Editor({
     appliedRootPathRef.current = rootPath;
     appliedLangRef.current = langKey;
     lspCleanupRef.current = applyLanguageFeatures(langKey, editor, model, rootPath) ?? null;
-    mlog(
-      `language features active: lang=${langKey} root=${rootPath ?? "(auto)"} path=${path}`,
-    );
+    mlog(`language features active: lang=${langKey} root=${rootPath ?? "(auto)"} path=${path}`);
   }, [active, langKey, rootPath, path]);
 
   useEffect(() => {
     const model = modelRef.current;
     if (!model) return;
+    // Only an intentional, external change to `doc` (file opened, workspace
+    // restored, file reloaded from disk) should touch the model. At mount the
+    // model was already seeded with the live buffer, which can be newer than
+    // the persisted snapshot.
+    if (lastDocRef.current === doc) return;
+    lastDocRef.current = doc;
 
     if (model.getValue() !== doc) {
       mlog(
@@ -261,8 +283,6 @@ export default function Editor({
       model.setValue(doc);
     }
   }, [doc, path]);
-
-
 
   useEffect(() => {
     monaco.editor.setTheme(theme === "light" ? "merv-light" : "merv-dark");

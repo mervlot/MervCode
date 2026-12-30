@@ -1,5 +1,6 @@
 import * as monaco from "monaco-editor";
 import { GetLanguageProfile } from "../../../wailsjs/go/main/App";
+import { debugLog } from "../../lib/debug";
 import { reportFrontend } from "../../lib/logging";
 import { EMPTY_CAPABILITIES, ServerCapabilities } from "./capabilities";
 import { toMarker } from "./diagnostics";
@@ -196,7 +197,7 @@ export class LSPConnection {
   private async connect(): Promise<void> {
     this._status = this.restartCount === 0 ? "connecting" : "reconnecting";
     lspLogger.lifecycle(this.connectionId, this.lang, this.root, this._status);
-    console.log(`[lsp] (${this.lang}) ${this._status} root=${this.root}`);
+    debugLog(`[lsp] (${this.lang}) ${this._status} root=${this.root}`);
 
     try {
       const transport = await WebSocketTransport.connect(this.lang, this.root);
@@ -212,7 +213,7 @@ export class LSPConnection {
       this._status = "ready";
       this.restartCount = 0;
       lspLogger.lifecycle(this.connectionId, this.lang, this.root, "ready");
-      console.log(`[lsp] (${this.lang}) ready`);
+      debugLog(`[lsp] (${this.lang}) ready`);
 
       // Replay documents that were open before a reconnect. Version resets
       // to 1: this is a brand new server process with no memory of the
@@ -302,7 +303,9 @@ export class LSPConnection {
     this.initializationOptions = (profile?.initializationOptions ?? {}) as Record<string, unknown>;
     this.workspaceSettings = (profile?.settings ?? {}) as Record<string, unknown>;
 
-    console.log(`[lsp] (${this.lang}) initialize start root=${this.root} session=${this.transport?.sessionId ?? "?"}`);
+    debugLog(
+      `[lsp] (${this.lang}) initialize start root=${this.root} session=${this.transport?.sessionId ?? "?"}`,
+    );
     const result = await this.request("initialize", {
       processId: null,
       rootUri,
@@ -322,7 +325,9 @@ export class LSPConnection {
 
     this._capabilities = new ServerCapabilities(capabilities);
     this.legendMapping = buildLegendMapping(this._capabilities.semanticTokensLegend);
-    console.log(`[lsp] (${this.lang}) initialize ok session=${this.transport?.sessionId ?? "?"} caps=${Object.keys((capabilities as Record<string, unknown>) ?? {}).length}`);
+    debugLog(
+      `[lsp] (${this.lang}) initialize ok session=${this.transport?.sessionId ?? "?"} caps=${Object.keys((capabilities as Record<string, unknown>) ?? {}).length}`,
+    );
     this.notify("initialized", {});
 
     // JDTLS reads Java preferences from `settings.java`; send the same map it
@@ -552,14 +557,14 @@ export class LSPConnection {
         const params = msg.params as { type?: number; message?: string };
         if (params?.message) {
           this.emitProgress({ kind: "message", message: params.message });
-          console.log(`[lsp] (${this.lang}) message: ${params.message}`);
+          debugLog(`[lsp] (${this.lang}) message: ${params.message}`);
         }
         break;
       }
       case "window/logMessage": {
         const params = msg.params as { type?: number; message?: string };
         if (params?.message) {
-          console.log(`[lsp] (${this.lang}) log: ${params.message}`);
+          debugLog(`[lsp] (${this.lang}) log: ${params.message}`);
         }
         break;
       }
@@ -570,9 +575,18 @@ export class LSPConnection {
         };
         const value = params?.value;
         if (value?.kind === "begin") {
-          this.emitProgress({ kind: "begin", title: value.title, message: value.message, percentage: value.percentage });
+          this.emitProgress({
+            kind: "begin",
+            title: value.title,
+            message: value.message,
+            percentage: value.percentage,
+          });
         } else if (value?.kind === "report") {
-          this.emitProgress({ kind: "report", message: value.message, percentage: value.percentage });
+          this.emitProgress({
+            kind: "report",
+            message: value.message,
+            percentage: value.percentage,
+          });
         } else if (value?.kind === "end") {
           this.emitProgress({ kind: "end", message: value.message });
         }
@@ -731,7 +745,7 @@ export class LSPConnection {
     if (this._status === "ready") {
       this.sendDidOpen(uri, languageId, model.getValue());
     } else {
-      console.log(`[lsp] (${this.lang}) queued didOpen until ready uri=${uri}`);
+      debugLog(`[lsp] (${this.lang}) queued didOpen until ready uri=${uri}`);
     }
   }
 
@@ -742,7 +756,7 @@ export class LSPConnection {
       textDocument: { uri, languageId, version: doc.version, text },
     });
     doc.openedOnServer = true;
-    console.log(`[lsp] (${this.lang}) didOpen sent uri=${uri} version=${doc.version}`);
+    debugLog(`[lsp] (${this.lang}) didOpen sent uri=${uri} version=${doc.version}`);
   }
 
   changeDocument(uri: string, changes: ContentChange[]) {
@@ -864,11 +878,7 @@ export class LSPConnection {
     return this.requestCancellable("workspace/symbol", { query });
   }
 
-  codeActionRequest(
-    uri: string,
-    range: monaco.IRange,
-    diagnostics: LSPDiagnostic[],
-  ) {
+  codeActionRequest(uri: string, range: monaco.IRange, diagnostics: LSPDiagnostic[]) {
     return this.requestCancellable("textDocument/codeAction", {
       textDocument: { uri },
       range: toLspRange(range),

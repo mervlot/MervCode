@@ -7,7 +7,8 @@ function registerFormatterOnce(language: string): void {
   if (registeredFormatters.has(language)) return;
 
   const lang = registry[language];
-  if (!lang?.formatter) return;
+  const formatter = lang?.formatter;
+  if (!formatter) return;
 
   // Monaco formatting providers are global for a language id. Registering one
   // per open editor tab means formatting a single .jsx file can trigger several
@@ -16,12 +17,7 @@ function registerFormatterOnce(language: string): void {
   // protocol deterministic while still formatting whichever model Monaco passes
   // into provideDocumentFormattingEdits.
   monaco.languages.registerDocumentFormattingEditProvider(language, {
-    provideDocumentFormattingEdits: (model) => {
-      console.log(
-        `[monaco] format request language=${language} modelLanguage=${model.getLanguageId()} uri=${model.uri.toString()}`,
-      );
-      return lang.formatter!(model);
-    },
+    provideDocumentFormattingEdits: (model) => formatter(model),
   });
   registeredFormatters.add(language);
 }
@@ -31,7 +27,7 @@ export function applyLanguageFeatures(
   editor: monaco.editor.IStandaloneCodeEditor,
   model: monaco.editor.ITextModel,
   rootPath?: string,
-): (() => void) | void {
+): (() => void) | undefined {
   const lang = registry[language];
 
   if (!lang) return;
@@ -50,5 +46,7 @@ export function applyLanguageFeatures(
   registerFormatterOnce(language);
 
   if (cleanups.length === 0) return undefined;
-  return () => cleanups.forEach((cleanup) => cleanup());
+  return () => {
+    for (const cleanup of cleanups) cleanup();
+  };
 }

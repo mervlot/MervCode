@@ -9,12 +9,16 @@ import App from "./App";
 import "./index.css";
 import "./styles/workbench-theme.css";
 import { installBackendTracing } from "./lib/backendLog";
+import { DEBUG_LOGS } from "./lib/debug";
 import { installFrontendLogging } from "./lib/logging";
 
 // Wrap every Wails Go binding so ALL frontend -> backend traffic is logged
 // to the browser console (method, args, result, latency) - see
-// lib/backendLog.ts. Must run before any component calls the backend.
-installBackendTracing();
+// lib/backendLog.ts. Opt-in only (?debug or localStorage "mervcode.debug"):
+// tracing every call spams the console and slows down saves.
+if (DEBUG_LOGS) {
+  installBackendTracing();
+}
 
 // Forward uncaught errors / unhandled rejections to logs/frontend.log.
 installFrontendLogging();
@@ -27,7 +31,7 @@ import jsonWorker from "monaco-editor/esm/vs/language/json/json.worker?worker";
 import tsWorker from "monaco-editor/esm/vs/language/typescript/ts.worker?worker";
 
 self.MonacoEnvironment = {
-  getWorker(_: any, label: string) {
+  getWorker(_: unknown, label: string) {
     if (label === "json") {
       return new jsonWorker();
     }

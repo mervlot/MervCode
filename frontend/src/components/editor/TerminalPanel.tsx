@@ -13,7 +13,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 
 import "@xterm/xterm/css/xterm.css";
 
@@ -197,7 +197,7 @@ interface TabInfo {
   exitCode?: number;
 }
 
-export default function TerminalPanel({
+function TerminalPanel({
   visible,
   defaultShell,
   fontSize,
@@ -556,6 +556,7 @@ export default function TerminalPanel({
     });
   }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: mount-only; one terminal per panel lifetime
   useEffect(() => {
     addTab();
     return () => {
@@ -683,7 +684,9 @@ export default function TerminalPanel({
                 }}
                 className={cn(
                   "group flex h-6 shrink-0 cursor-pointer items-center gap-1.5 rounded px-2 text-[11.5px] select-none",
-                  active ? "bg-active text-primary" : "text-tertiary hover:bg-hover hover:text-secondary",
+                  active
+                    ? "bg-active text-primary"
+                    : "text-tertiary hover:bg-hover hover:text-secondary",
                 )}
                 title={tab.label}
               >
@@ -782,9 +785,13 @@ export default function TerminalPanel({
                     >
                       <SquareTerminal size={13} className="mt-0.5 shrink-0 text-tertiary" />
                       <span className="min-w-0">
-                        <span className="block truncate text-[12px] text-primary">{profile.label}</span>
+                        <span className="block truncate text-[12px] text-primary">
+                          {profile.label}
+                        </span>
                         {profile.detail && (
-                          <span className="block truncate text-[11px] text-tertiary">{profile.detail}</span>
+                          <span className="block truncate text-[11px] text-tertiary">
+                            {profile.detail}
+                          </span>
                         )}
                       </span>
                     </DropdownMenuItem>
@@ -806,9 +813,13 @@ export default function TerminalPanel({
                     >
                       <Smartphone size={13} className="mt-0.5 shrink-0 text-tertiary" />
                       <span className="min-w-0">
-                        <span className="block truncate text-[12px] text-primary">{profile.label}</span>
+                        <span className="block truncate text-[12px] text-primary">
+                          {profile.label}
+                        </span>
                         {profile.detail && (
-                          <span className="block truncate text-[11px] text-tertiary">{profile.detail}</span>
+                          <span className="block truncate text-[11px] text-tertiary">
+                            {profile.detail}
+                          </span>
                         )}
                       </span>
                     </DropdownMenuItem>
@@ -816,7 +827,9 @@ export default function TerminalPanel({
                 </>
               )}
               {shellProfiles.length === 0 && adbProfiles.length === 0 && (
-                <div className="px-2.5 py-2 text-[12px] text-tertiary">No terminal profiles available.</div>
+                <div className="px-2.5 py-2 text-[12px] text-tertiary">
+                  No terminal profiles available.
+                </div>
               )}
             </DropdownMenuContent>
           </DropdownMenu>
@@ -868,7 +881,13 @@ export default function TerminalPanel({
           <div className="flex h-full items-center justify-center px-6 text-center">
             <div className="space-y-2">
               <div className="text-[12px] text-secondary">No terminal session</div>
-              <Button type="button" variant="outline" size="sm" onClick={() => addTab()} className="gap-1.5">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => addTab()}
+                className="gap-1.5"
+              >
                 <Plus size={13} />
                 New Terminal
               </Button>
@@ -879,7 +898,10 @@ export default function TerminalPanel({
             <div
               key={tab.id}
               ref={containerRefFor(tab.id)}
-              className={cn("absolute inset-0 px-1.5 py-1", tab.id === activeId ? "block" : "hidden")}
+              className={cn(
+                "absolute inset-0 px-1.5 py-1",
+                tab.id === activeId ? "block" : "hidden",
+              )}
               style={{ contain: "strict" }}
             />
           ))
@@ -888,3 +910,5 @@ export default function TerminalPanel({
     </div>
   );
 }
+
+export default memo(TerminalPanel);

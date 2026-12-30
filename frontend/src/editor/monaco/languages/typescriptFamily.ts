@@ -1,4 +1,5 @@
 import { FormatDocument } from "../../../../wailsjs/go/main/App";
+import { debugLog } from "../../../lib/debug";
 import { languageLabel, type TypeScriptFamilyLanguageId } from "../../languageIds";
 import { registerLinter } from "../../lint";
 import { openLSPDocument } from "../../lsp";
@@ -17,18 +18,14 @@ function createTypeScriptLanguage(id: TypeScriptFamilyLanguageId): MonacoLanguag
     id,
 
     lsp(editor, model, rootPath) {
-      console.log(
+      debugLog(
         `[ts-family] LSP attach ${languageLabel(id)}: monacoLanguage=${model.getLanguageId()} backendToolchain=${BACKEND_TOOLCHAIN} uri=${model.uri.toString()} root=${rootPath ?? "(auto)"}`,
       );
       return openLSPDocument(editor, model, rootPath, BACKEND_TOOLCHAIN);
     },
 
     async formatter(model) {
-      const formatted = await FormatDocument(
-        BACKEND_TOOLCHAIN,
-        model.uri.fsPath,
-        model.getValue(),
-      );
+      const formatted = await FormatDocument(BACKEND_TOOLCHAIN, model.uri.fsPath, model.getValue());
 
       return [
         {
@@ -39,7 +36,7 @@ function createTypeScriptLanguage(id: TypeScriptFamilyLanguageId): MonacoLanguag
     },
 
     linter(model) {
-      console.log(
+      debugLog(
         `[ts-family] ESLint attach ${languageLabel(id)}: backendToolchain=${BACKEND_TOOLCHAIN} uri=${model.uri.toString()}`,
       );
       return registerLinter(BACKEND_TOOLCHAIN, model);

@@ -1,3 +1,4 @@
+import { memo } from "react";
 import type { FileTab, WorkspaceRoot } from "../../types";
 import type { RevealRequest } from "../../workbench/paths";
 import AndroidPanel from "./AndroidPanel";
@@ -26,7 +27,7 @@ interface SidebarProps {
   onOpenFolderRequestHandled: () => void;
 }
 
-export default function Sidebar({
+function Sidebar({
   activeTab,
   setActiveTab,
   activeFile,
@@ -45,7 +46,7 @@ export default function Sidebar({
       <ErrorBoundary label={`${activeTab} panel`} resetKey={activeTab}>
         {activeTab === "explorer" ? (
           <ExplorerPanel
-            activeFile={activeFile ? { ...activeFile, isDir: false } : null}
+            activeFile={activeFile ?? null}
             onFileOpen={openFile}
             onRootChange={setWorkspaceRoot}
             openDirs={openDirs}
@@ -65,15 +66,27 @@ export default function Sidebar({
             onFileOpen={(path) => openPathByString(path)}
           />
         ) : activeTab === "android" ? (
-          <AndroidPanel rootPath={workspaceRoot?.path ?? null} onBack={() => setActiveTab("explorer")} />
+          <AndroidPanel
+            rootPath={workspaceRoot?.path ?? null}
+            onBack={() => setActiveTab("explorer")}
+          />
         ) : activeTab === "jvm" ? (
-          <JvmPanel rootPath={workspaceRoot?.path ?? null} onBack={() => setActiveTab("explorer")} />
+          <JvmPanel
+            rootPath={workspaceRoot?.path ?? null}
+            onBack={() => setActiveTab("explorer")}
+          />
         ) : activeTab === "go" ? (
           <GoPanel rootPath={workspaceRoot?.path ?? null} onBack={() => setActiveTab("explorer")} />
         ) : activeTab === "cpp" ? (
-          <CppPanel rootPath={workspaceRoot?.path ?? null} onBack={() => setActiveTab("explorer")} />
+          <CppPanel
+            rootPath={workspaceRoot?.path ?? null}
+            onBack={() => setActiveTab("explorer")}
+          />
         ) : activeTab === "rust" ? (
-          <RustPanel rootPath={workspaceRoot?.path ?? null} onBack={() => setActiveTab("explorer")} />
+          <RustPanel
+            rootPath={workspaceRoot?.path ?? null}
+            onBack={() => setActiveTab("explorer")}
+          />
         ) : (
           <PlaceholderPanel activeTab={activeTab} onBack={() => setActiveTab("explorer")} />
         )}
@@ -81,3 +94,5 @@ export default function Sidebar({
     </div>
   );
 }
+
+export default memo(Sidebar);

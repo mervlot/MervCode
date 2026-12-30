@@ -1,5 +1,6 @@
 import * as monaco from "monaco-editor";
 import { LintDocument } from "../../../wailsjs/go/main/App";
+import { debugLog } from "../../lib/debug";
 import { toMarker } from "./toMarker";
 
 // ============================================================================
@@ -91,16 +92,14 @@ export function registerLinter(
     const filePath = model.uri.fsPath;
     const content = model.getValue();
 
-    console.log(
+    debugLog(
       `[lint] request lang=${lang} modelLanguage=${model.getLanguageId()} file=${filePath} bytes=${content.length}`,
     );
 
     let diagnostics: Awaited<ReturnType<typeof LintDocument>> = [];
     try {
       diagnostics = await LintDocument(lang, filePath, content);
-      console.log(
-        `[lint] response lang=${lang} file=${filePath} diagnostics=${diagnostics.length}`,
-      );
+      debugLog(`[lint] response lang=${lang} file=${filePath} diagnostics=${diagnostics.length}`);
     } catch (err) {
       console.warn(`[lint] failed lang=${lang} file=${filePath}:`, err);
       diagnostics = [];

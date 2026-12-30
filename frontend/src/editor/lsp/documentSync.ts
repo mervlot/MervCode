@@ -1,4 +1,5 @@
 import type * as monaco from "monaco-editor";
+import { debugLog } from "../../lib/debug";
 import type { LSPConnection } from "./connection";
 import { type ContentChange, TextDocumentSyncKind } from "./protocol";
 
@@ -24,21 +25,21 @@ export function wireDocumentSync(
   uri: string,
   languageId: string,
 ): () => void {
-  console.log(
+  debugLog(
     `[lsp-sync] didOpen queued uri=${uri} documentLanguage=${languageId} connection=${connection.connectionId}`,
   );
   connection.openDocument(uri, languageId, model);
 
   const subscription = model.onDidChangeContent((event) => {
     const changes = toContentChanges(connection, model, event);
-    console.log(
+    debugLog(
       `[lsp-sync] didChange queued uri=${uri} version+1 changes=${changes.length} syncKind=${connection.capabilities.syncKind}`,
     );
     connection.changeDocument(uri, changes);
   });
 
   return () => {
-    console.log(`[lsp-sync] sync disposed uri=${uri} connection=${connection.connectionId}`);
+    debugLog(`[lsp-sync] sync disposed uri=${uri} connection=${connection.connectionId}`);
     subscription.dispose();
   };
 }

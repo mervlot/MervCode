@@ -1,4 +1,5 @@
 import { CreateLSPSession } from "../../../wailsjs/go/main/App";
+import { debugLog } from "../../lib/debug";
 import type { JSONRPCMessage } from "./protocol";
 
 // ============================================================================
@@ -62,7 +63,7 @@ function logFrame(direction: "↑" | "↓", lang: string, msg: JSONRPCMessage): 
         : msg.result !== undefined
           ? ` result=${JSON.stringify(summarizeParams(msg.result))}`
           : "";
-  console.log(`[lsp ${direction}] (${lang}) ${id} ${method}${payload}`);
+  debugLog(`[lsp ${direction}] (${lang}) ${id} ${method}${payload}`);
 }
 
 export interface Transport {
@@ -91,14 +92,14 @@ export class WebSocketTransport implements Transport {
     this.lang = lang;
     const url = await CreateLSPSession(lang, root || "");
     this.sessionId = extractToken(url);
-    console.log(`[lsp ↑] (${lang}) CreateLSPSession -> ${url.replace(/token=\w+/, "token=***")}`);
+    debugLog(`[lsp ↑] (${lang}) CreateLSPSession -> ${url.replace(/token=\w+/, "token=***")}`);
 
     await new Promise<void>((resolve, reject) => {
       const ws = new WebSocket(url);
       this.ws = ws;
 
       ws.onopen = () => {
-        console.log(`[lsp] (${lang}) WebSocket open, session=${this.sessionId}`);
+        debugLog(`[lsp] (${lang}) WebSocket open, session=${this.sessionId}`);
         resolve();
       };
       ws.onerror = () => reject(new Error(`LSP WebSocket error (${lang})`));
@@ -143,7 +144,7 @@ export class WebSocketTransport implements Transport {
 
   close(): void {
     this.closedManually = true;
-    console.log(`[lsp] (${this.lang}) transport closed manually`);
+    debugLog(`[lsp] (${this.lang}) transport closed manually`);
     this.ws?.close();
     this.ws = null;
   }
