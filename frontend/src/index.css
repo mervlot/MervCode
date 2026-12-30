@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
 /* ============================================================
    DESIGN TOKENS -> TAILWIND BRIDGE
@@ -95,11 +96,11 @@
   --bg-panel-alt: #000000;
   --bg-surface: #000000;
   --bg-surface-2: #000000;
-  --bg-chip: #1c1c1c;
+  --bg-chip: #000000;
   --bg-tab: #000000;
   --bg-tab-active: #000000;
-  --bg-hover: #141414;
-  --bg-active: #202020;
+  --bg-hover: #000000;
+  --bg-active: #000000;
 
   --border: #1e1e1e;
   --border-strong: #333333;
@@ -113,9 +114,9 @@
   --accent: #3b82f6;
   --accent-fg: #60a5fa;
   --accent-strong: #2563eb;
-  --accent-soft: rgba(59, 130, 246, 0.16);
-  --accent-soft-strong: rgba(59, 130, 246, 0.24);
-  --accent-border: rgba(59, 130, 246, 0.45);
+  --accent-soft: rgba(255, 255, 255, 0.08);
+  --accent-soft-strong: rgba(255, 255, 255, 0.14);
+  --accent-border: rgba(255, 255, 255, 0.24);
 
   --danger: #f14c4c;
   --danger-soft: rgba(241, 76, 76, 0.12);
@@ -128,7 +129,7 @@
   --scrollbar-thumb-hover: rgba(255, 255, 255, 0.3);
 
   --shadow-color: rgba(0, 0, 0, 0.7);
-  --selection: rgba(59, 130, 246, 0.28);
+  --selection: rgba(255, 255, 255, 0.16);
   --terminal-bg: #000000;
   --editor-bg: #000000;
 }

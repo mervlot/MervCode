@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import {
   ListScrcpySessions,
   SaveFileDialog,
@@ -8,11 +11,7 @@ import {
 import type { main } from "../../../../wailsjs/go/models";
 import { EventsOn } from "../../../../wailsjs/runtime/runtime";
 import {
-  buttonClass,
-  dangerButtonClass,
   errorText,
-  inputClass,
-  primaryButtonClass,
   sectionBodyClass,
   sectionHeaderClass,
   sectionLabelClass,
@@ -155,9 +154,9 @@ export default function MirrorSection({ serial, available }: MirrorSectionProps)
     <section>
       <div className={sectionHeaderClass}>
         <span className={sectionLabelClass}>Screen mirroring</span>
-        <button type="button" className={buttonClass} onClick={() => setOpen((v) => !v)}>
+        <Button type="button" variant="outline" size="xs" onClick={() => setOpen((v) => !v)}>
           {open ? "Collapse" : "Open"}
-        </button>
+        </Button>
       </div>
 
       {open && (
@@ -176,21 +175,22 @@ export default function MirrorSection({ serial, available }: MirrorSectionProps)
                 embed the mirror.
               </p>
 
-              <label className="flex items-center gap-2 text-[11px] text-secondary">
-                <input
-                  type="checkbox"
+              <label htmlFor="merv-mirrorsection-178" className="flex items-center gap-2 text-[11px] text-secondary">
+                <Checkbox
+                  id="merv-mirrorsection-178"
                   checked={options.lowResource}
-                  onChange={(e) => applyLowResource(e.target.checked)}
+                  onCheckedChange={(checked) => applyLowResource(checked === true)}
                 />
                 Low-resource preset (1024px, 30 fps, 4 Mbps, no audio)
               </label>
 
               <div className="grid grid-cols-3 gap-1">
-                <label className="space-y-0.5">
+                <label htmlFor="merv-mirrorsection-187" className="space-y-0.5">
                   <span className="text-[10px] text-tertiary">Max size</span>
-                  <input
+                  <Input
+                    id="merv-mirrorsection-187"
                     type="number"
-                    className={inputClass}
+
                     min={0}
                     max={4096}
                     value={options.maxSize || ""}
@@ -198,11 +198,12 @@ export default function MirrorSection({ serial, available }: MirrorSectionProps)
                     onChange={(e) => set("maxSize", Number(e.target.value) || 0)}
                   />
                 </label>
-                <label className="space-y-0.5">
+                <label htmlFor="merv-mirrorsection-199" className="space-y-0.5">
                   <span className="text-[10px] text-tertiary">Max FPS</span>
-                  <input
+                  <Input
+                    id="merv-mirrorsection-199"
                     type="number"
-                    className={inputClass}
+
                     min={0}
                     max={240}
                     value={options.maxFps || ""}
@@ -210,11 +211,12 @@ export default function MirrorSection({ serial, available }: MirrorSectionProps)
                     onChange={(e) => set("maxFps", Number(e.target.value) || 0)}
                   />
                 </label>
-                <label className="space-y-0.5">
+                <label htmlFor="merv-mirrorsection-211" className="space-y-0.5">
                   <span className="text-[10px] text-tertiary">Mbps</span>
-                  <input
+                  <Input
+                    id="merv-mirrorsection-211"
                     type="number"
-                    className={inputClass}
+
                     min={0}
                     max={100}
                     value={options.bitRateMbps || ""}
@@ -225,68 +227,68 @@ export default function MirrorSection({ serial, available }: MirrorSectionProps)
               </div>
 
               <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px] text-secondary">
-                <label className="flex items-center gap-1">
-                  <input
-                    type="checkbox"
+                <label htmlFor="merv-mirrorsection-226" className="flex items-center gap-1">
+                  <Checkbox
+                    id="merv-mirrorsection-226"
                     checked={options.noAudio}
-                    onChange={(e) => set("noAudio", e.target.checked)}
+                    onCheckedChange={(checked) => set("noAudio", checked === true)}
                   />
                   No audio
                 </label>
-                <label className="flex items-center gap-1">
-                  <input
-                    type="checkbox"
+                <label htmlFor="merv-mirrorsection-233" className="flex items-center gap-1">
+                  <Checkbox
+                    id="merv-mirrorsection-233"
                     checked={options.noClipboard}
-                    onChange={(e) => set("noClipboard", e.target.checked)}
+                    onCheckedChange={(checked) => set("noClipboard", checked === true)}
                   />
                   No clipboard sync
                 </label>
-                <label className="flex items-center gap-1">
-                  <input
-                    type="checkbox"
+                <label htmlFor="merv-mirrorsection-240" className="flex items-center gap-1">
+                  <Checkbox
+                    id="merv-mirrorsection-240"
                     checked={options.fullscreen}
-                    onChange={(e) => set("fullscreen", e.target.checked)}
+                    onCheckedChange={(checked) => set("fullscreen", checked === true)}
                   />
                   Fullscreen
                 </label>
-                <label className="flex items-center gap-1">
-                  <input
-                    type="checkbox"
+                <label htmlFor="merv-mirrorsection-247" className="flex items-center gap-1">
+                  <Checkbox
+                    id="merv-mirrorsection-247"
                     checked={options.turnScreenOff}
-                    onChange={(e) => set("turnScreenOff", e.target.checked)}
+                    onCheckedChange={(checked) => set("turnScreenOff", checked === true)}
                   />
                   Screen off
                 </label>
-                <label className="flex items-center gap-1">
-                  <input
-                    type="checkbox"
+                <label htmlFor="merv-mirrorsection-254" className="flex items-center gap-1">
+                  <Checkbox
+                    id="merv-mirrorsection-254"
                     checked={options.camera}
-                    onChange={(e) => set("camera", e.target.checked)}
+                    onCheckedChange={(checked) => set("camera", checked === true)}
                   />
                   Camera source
                 </label>
-                <label className="flex items-center gap-1">
-                  <input
-                    type="checkbox"
+                <label htmlFor="merv-mirrorsection-261" className="flex items-center gap-1">
+                  <Checkbox
+                    id="merv-mirrorsection-261"
                     checked={options.wireless || serial.includes(":")}
                     disabled={serial.includes(":")}
-                    onChange={(e) => set("wireless", e.target.checked)}
+                    onCheckedChange={(checked) => set("wireless", checked === true)}
                   />
                   Wireless
                 </label>
               </div>
 
               <div className="flex gap-1">
-                <input
-                  className={inputClass}
+                <Input
+
                   value={options.record}
                   placeholder="record to file (optional)"
                   onChange={(e) => set("record", e.target.value)}
                   spellCheck={false}
                 />
-                <button
+                <Button
                   type="button"
-                  className={buttonClass}
+                  variant="outline" size="xs"
                   onClick={() => {
                     void SaveFileDialog(
                       "Record mirror",
@@ -297,27 +299,27 @@ export default function MirrorSection({ serial, available }: MirrorSectionProps)
                   }}
                 >
                   File
-                </button>
+                </Button>
               </div>
 
               <div className="flex flex-wrap gap-1">
-                <button
+                <Button
                   type="button"
-                  className={primaryButtonClass}
+                  variant="default" size="xs"
                   disabled={busy !== null || Boolean(active)}
                   onClick={() => void start()}
                   title={active ? "A session is already running" : undefined}
                 >
                   Start mirror
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
-                  className={dangerButtonClass}
+                  variant="destructive-outline" size="xs"
                   disabled={busy !== null || !active}
                   onClick={() => void stop(serial)}
                 >
                   Stop
-                </button>
+                </Button>
               </div>
 
               {message && <p className="text-[11px] text-success break-words">{message}</p>}
@@ -344,14 +346,14 @@ export default function MirrorSection({ serial, available }: MirrorSectionProps)
                           {session.recording ? ` · ${session.recording}` : ""}
                         </span>
                       </span>
-                      <button
+                      <Button
                         type="button"
-                        className={buttonClass}
+                        variant="outline" size="xs"
                         disabled={busy !== null}
                         onClick={() => void stop(session.serial)}
                       >
                         Stop
-                      </button>
+                      </Button>
                     </div>
                   ))}
                 </div>

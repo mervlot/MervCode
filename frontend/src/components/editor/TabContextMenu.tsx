@@ -1,3 +1,12 @@
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+
 interface TabContextMenuProps {
   x: number;
   y: number;
@@ -21,61 +30,32 @@ export default function TabContextMenu({
   onRevealInExplorer,
   onCopyPath,
 }: TabContextMenuProps) {
-  void onClose;
   return (
-    <div
-      className="fixed z-50 min-w-44 rounded border border-subtle-strong bg-surface p-1 shadow-app"
-      style={{ top: y, left: x }}
-    >
-      <button
-        type="button"
-        onClick={onCloseTab}
-        className="flex w-full items-center gap-2 rounded-[3px] px-3 py-1.5 text-left text-[12px] text-secondary transition-colors hover:bg-hover"
+    <DropdownMenu open onOpenChange={(open) => !open && onClose()}>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button" variant="ghost"
+          className="fixed h-0 w-0 p-0 opacity-0"
+          style={{ top: y, left: x }}
+          aria-hidden="true"
+          tabIndex={-1}
+        />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="start"
+        side="bottom"
+        sideOffset={2}
+        className="min-w-44"
+        onCloseAutoFocus={(e) => e.preventDefault()}
       >
-        <i className="bi bi-x-lg text-[11px] text-tertiary w-4 text-center" />
-        <span>Close</span>
-      </button>
-      <button
-        type="button"
-        onClick={onCloseOthers}
-        className="flex w-full items-center gap-2 rounded-[3px] px-3 py-1.5 text-left text-[12px] text-secondary transition-colors hover:bg-hover"
-      >
-        <i className="bi bi-x text-[11px] text-tertiary w-4 text-center" />
-        <span>Close Others</span>
-      </button>
-      <button
-        type="button"
-        onClick={onCloseToRight}
-        className="flex w-full items-center gap-2 rounded-[3px] px-3 py-1.5 text-left text-[12px] text-secondary transition-colors hover:bg-hover"
-      >
-        <i className="bi bi-arrow-right-from-line text-[11px] text-tertiary w-4 text-center" />
-        <span>Close to the Right</span>
-      </button>
-      <button
-        type="button"
-        onClick={onCloseAll}
-        className="flex w-full items-center gap-2 rounded-[3px] px-3 py-1.5 text-left text-[12px] text-secondary transition-colors hover:bg-hover"
-      >
-        <i className="bi bi-x-lg text-[11px] text-tertiary w-4 text-center" />
-        <span>Close All</span>
-      </button>
-      <div className="my-1 h-px bg-subtle" />
-      <button
-        type="button"
-        onClick={onRevealInExplorer}
-        className="flex w-full items-center gap-2 rounded-[3px] px-3 py-1.5 text-left text-[12px] text-secondary transition-colors hover:bg-hover"
-      >
-        <i className="bi bi-folder2-open text-[11px] text-tertiary w-4 text-center" />
-        <span>Reveal in Explorer</span>
-      </button>
-      <button
-        type="button"
-        onClick={onCopyPath}
-        className="flex w-full items-center gap-2 rounded-[3px] px-3 py-1.5 text-left text-[12px] text-secondary transition-colors hover:bg-hover"
-      >
-        <i className="bi bi-clipboard text-[11px] text-tertiary w-4 text-center" />
-        <span>Copy Path</span>
-      </button>
-    </div>
+        <DropdownMenuItem onSelect={onCloseTab}>Close</DropdownMenuItem>
+        <DropdownMenuItem onSelect={onCloseOthers}>Close Others</DropdownMenuItem>
+        <DropdownMenuItem onSelect={onCloseToRight}>Close to the Right</DropdownMenuItem>
+        <DropdownMenuItem onSelect={onCloseAll}>Close All</DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={onRevealInExplorer}>Reveal in Explorer</DropdownMenuItem>
+        <DropdownMenuItem onSelect={onCopyPath}>Copy Path</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

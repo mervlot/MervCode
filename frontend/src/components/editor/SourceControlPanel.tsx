@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { GitStatus } from "../../../wailsjs/go/main/App";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { FileTabIcon } from "./FileTabIcons";
@@ -85,15 +86,17 @@ export default function SourceControlPanel({ rootPath, onFileOpen }: SourceContr
         <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-tertiary">
           Source Control
         </span>
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-xs"
           onClick={() => void refresh()}
           title="Refresh"
           aria-label="Refresh source control"
-          className="flex h-6 w-6 items-center justify-center rounded text-tertiary transition-colors hover:bg-hover hover:text-primary"
+          className="size-6 text-tertiary hover:text-primary"
         >
           <i className={`bi bi-arrow-clockwise text-[12px] ${loading ? "animate-spin" : ""}`} />
-        </button>
+        </Button>
       </div>
 
       <div className="min-h-0 flex-1 overflow-auto">
@@ -150,12 +153,13 @@ export default function SourceControlPanel({ rootPath, onFileOpen }: SourceContr
                   const meta = statusMeta(file.status);
                   const name = file.rel.split(/[\\/]/).pop() ?? file.rel;
                   return (
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
                       key={file.path}
                       onClick={() => onFileOpen(file.path)}
                       title={file.rel}
-                      className="flex h-[22px] w-full items-center gap-1.5 px-2.5 text-left text-[12px] transition-colors hover:bg-hover"
+                      className="h-[22px] w-full justify-start gap-1.5 rounded-none px-2.5 text-left text-[12px] font-normal hover:bg-hover"
                     >
                       <span
                         className={`w-3.5 shrink-0 text-center text-[10.5px] font-semibold ${meta.color}`}
@@ -165,7 +169,7 @@ export default function SourceControlPanel({ rootPath, onFileOpen }: SourceContr
                       </span>
                       <FileTabIcon name={name} />
                       <span className="min-w-0 truncate text-secondary">{file.rel}</span>
-                    </button>
+                    </Button>
                   );
                 })}
               </div>

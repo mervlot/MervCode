@@ -1,6 +1,6 @@
 # Frontend
 
-The frontend is a React 18 + TypeScript single-page application rendered inside the
+The frontend is a React 19 + TypeScript single-page application rendered inside the
 Wails WebView. It owns layout, editor models, LSP client state, settings, lint
 scheduling, and terminal UI. Native work always crosses a Wails binding.
 
@@ -11,10 +11,10 @@ scheduling, and terminal UI. Native work always crosses a Wails binding.
 | Entry | `frontend/src/main.tsx` → `App.tsx` → `pages/Home.tsx` |
 | Router | `HashRouter` with a single `/` route (`react-router-dom`) |
 | Theme | `contexts/ThemeContext.tsx` (`mervcode:theme`) |
-| Styling | `index.css` (Tailwind 4 import + theme tokens + Monaspace fonts) |
+| Styling | `index.css` (Tailwind 4 import + MervCode tokens + Monaspace fonts); shadcn/ui controls styled to MervCode tokens; `vscode-workbench` layout/CSS primitives |
 | Editor | Monaco via raw `monaco-editor` (the `@monaco-editor/react` wrapper is installed but unused) |
 | Terminal | `@xterm/xterm` + fit/weblinks/unicode11 addons |
-| Icons | Tabler (`components/icons`, Activity Bar/navigation), react-icons brand logos, Bootstrap Icons + lucide-react (legacy), local file icons (`editor/iconRegistry.tsx`) — see [ICON_SYSTEM.md](ICON_SYSTEM.md) |
+| Icons | lucide-react for shell/activity bar/terminal/dialogs, Tabler (`components/icons`), react-icons brand logos, Bootstrap Icons inside migrated panels, local file icons (`editor/iconRegistry.tsx`) — see [ICON_SYSTEM.md](ICON_SYSTEM.md) |
 | Animations | `motion` / `motion/react` |
 
 ## Directory map
@@ -30,8 +30,12 @@ frontend/src/
 │   ├── ImageViewer.tsx      Image preview
 │   ├── SpreadSheetViewer.tsx CSV/TSV table preview
 │   └── …
-├── components/editor/       Header, sidebar panels, tabs, settings, terminal,
-│                            LSP inspector, Android panel, tool prompts
+├── components/editor/       Workbench title bar, activity bar, sidebar panels,
+│                            editor tabs, settings, terminal, LSP inspector,
+│                            Android panel, tool prompts
+├── components/ui/           shadcn/ui components restyled to MervCode tokens
+├── components/controls/     Shared settings/panel control wrappers
+├── workbench/               Shell commands and path helpers
 ├── hooks/                   useEditorSettings, useTabManager, useFileOps
 ├── editor/
 │   ├── detectLang.ts        extension → Monaco language ID
@@ -81,7 +85,8 @@ Monaco, except save which works everywhere.
 
 ## Command palette
 
-Built in `Header.tsx` as a `Command[]` list and rendered by `CommandPalette.tsx`.
+Built in `workbench/commands.ts` (`buildShellCommands`) and rendered by `CommandPalette.tsx`
+(hosted by `Home.tsx` and opened from `WorkbenchTitleBar.tsx`).
 Commands include: toggle terminal/sidebar, switch theme, save file, close tab/all
 tabs, search, source control, settings, open folder, LSP inspector, and jump-to-tab
 entries. Fuzzy scoring favors substring matches then subsequence matches.

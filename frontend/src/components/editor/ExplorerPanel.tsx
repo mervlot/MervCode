@@ -1,22 +1,53 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  listRecentProjects,
-  loadLastRootPath,
-  saveLastRootPath,
-  type RecentProject,
-} from "../../lib/persistence";
-import iconRegistry from "../../vars/icon.json";
-import { EventsOn } from "../../../wailsjs/runtime/runtime";
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
 import {
-  FolderDialog,
-  ReadDir,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import {
   CreateFile,
   CreateFolder,
-  Rename,
   Delete,
+  FolderDialog,
+  ReadDir,
+  Rename,
   StartWatcher,
   StopWatcher,
 } from "../../../wailsjs/go/main/App";
+import { EventsOn } from "../../../wailsjs/runtime/runtime";
+import {
+  listRecentProjects,
+  loadLastRootPath,
+  type RecentProject,
+  saveLastRootPath,
+} from "../../lib/persistence";
+import iconRegistry from "../../vars/icon.json";
+import type { RevealRequest } from "../../workbench/paths";
 
 // ⚡ Optimization: Extract lookup tables outside the component scope
 // to ensure an O(1) object lookup reference that doesn't trigger object allocations on render.
@@ -46,10 +77,11 @@ interface ExplorerProps {
   // Made content optional so cloud-files don't break the type contract
   onFileOpen?: (file: FileItem & { content?: string }) => void;
   onRootChange?: (root: RootNode | null) => void;
-  restoredOpenDirs?: string[];
+  openDirs?: string[];
   onOpenDirsChange?: (openDirs: string[]) => void;
   openFolderRequest?: number;
   onOpenFolderRequestHandled?: () => void;
+  revealRequest?: RevealRequest | null;
 }
 
 function dirname(path: string) {
@@ -66,16 +98,6 @@ function sortItems(items: FileItem[]): FileItem[] {
       numeric: true,
     });
   });
-}
-
-function sameOpenDirState(
-  a: Record<string, boolean>,
-  b: Record<string, boolean>,
-) {
-  const aKeys = Object.keys(a).filter((key) => a[key]);
-  const bKeys = Object.keys(b).filter((key) => b[key]);
-  if (aKeys.length !== bKeys.length) return false;
-  return aKeys.every((key) => b[key]);
 }
 
 // ⚡ Optimized SafeIcon: Resolves assets statically via public/ with fallback state handling
@@ -155,34 +177,41 @@ export default function ExplorerPanel({
   activeFile,
   onFileOpen,
   onRootChange,
-  restoredOpenDirs = [],
+  openDirs = [],
   onOpenDirsChange,
   openFolderRequest = 0,
   onOpenFolderRequestHandled,
+  revealRequest = null,
 }: ExplorerProps) {
   const [root, setRoot] = useState<RootNode | null>(null);
   const [rootError, setRootError] = useState<string | null>(null);
   const [failedRootPath, setFailedRootPath] = useState<string | null>(null);
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const [loadingRoot, setLoadingRoot] = useState(false);
-  const [openDirs, setOpenDirs] = useState<Record<string, boolean>>({});
   const [cache, setCache] = useState<Record<string, FileItem[]>>({});
   const [recentProjects, setRecentProjects] = useState<RecentProject[]>([]);
-  const [menuOpen, setMenuOpen] = useState(false);
   const [dragOverItem, setDragOverItem] = useState<string | null>(null);
   const [contextMenu, setContextMenu] = useState<{
     x: number;
     y: number;
     item: FileItem;
   } | null>(null);
+  const [nameDialog, setNameDialog] = useState<{
+    mode: "new-file" | "new-folder" | "rename";
+    targetPath: string;
+    value: string;
+    title: string;
+  } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<FileItem | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const optionsMenuRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<RootNode | null>(null);
-  const openDirsRef = useRef<Record<string, boolean>>({});
+  const openDirsRef = useRef<string[]>(openDirs);
   const cacheRef = useRef<Record<string, FileItem[]>>({});
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const refreshRunningRef = useRef(false);
   const refreshQueuedPathRef = useRef<string | null>(null);
+  const lastRevealNonceRef = useRef<number | null>(null);
+  const loadingDirsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     rootRef.current = root;
@@ -196,6 +225,18 @@ export default function ExplorerPanel({
     cacheRef.current = cache;
   }, [cache]);
 
+  function commitOpenDirs(next: string[]) {
+    openDirsRef.current = next;
+    onOpenDirsChange?.(next);
+  }
+
+  function setDirOpen(path: string, open: boolean) {
+    const current = openDirsRef.current;
+    const isOpen = current.includes(path);
+    if (open === isOpen) return;
+    commitOpenDirs(open ? [...current, path] : current.filter((p) => p !== path));
+  }
+
   useEffect(() => {
     void refreshRecentProjects();
     const rootPath = loadLastRootPath();
@@ -204,51 +245,48 @@ export default function ExplorerPanel({
     }
   }, []);
 
+  // Restored folders must also load their children again; otherwise they
+  // render as expanded but empty until the user collapses and reopens them.
   useEffect(() => {
-    if (!root) {
-      // Keep the same object when already empty: `restoredOpenDirs` can be a
-      // fresh array each render, and unconditionally setting {} here caused a
-      // "Maximum update depth exceeded" loop with no workspace open.
-      setOpenDirs((current) => (Object.keys(current).length === 0 ? current : {}));
-      return;
-    }
-    const next: Record<string, boolean> = {};
-    restoredOpenDirs.forEach((path) => {
-      next[path] = true;
-    });
-    setOpenDirs((current) => (sameOpenDirState(current, next) ? current : next));
-  }, [root?.path, restoredOpenDirs]);
+    const currentRoot = root;
+    if (!currentRoot) return;
 
-  useEffect(() => {
-    onOpenDirsChange?.(
-      Object.entries(openDirs)
-        .filter(([, isOpen]) => isOpen)
-        .map(([path]) => path),
+    const openPaths = openDirs.filter(
+      (path) => path !== currentRoot.path && path.startsWith(currentRoot.path),
     );
-  }, [openDirs, onOpenDirsChange]);
+    if (openPaths.length === 0) return;
+
+    let cancelled = false;
+    void (async () => {
+      for (const dirPath of openPaths) {
+        if (cancelled) return;
+        if (cacheRef.current[dirPath]) continue;
+        if (loadingDirsRef.current.has(dirPath)) continue;
+        loadingDirsRef.current.add(dirPath);
+        try {
+          const children = await ReadDir(dirPath);
+          if (cancelled) return;
+          const sorted = children ? sortItems(children) : [];
+          cacheRef.current = { ...cacheRef.current, [dirPath]: sorted };
+          setCache((prev) => ({ ...prev, [dirPath]: sorted }));
+        } catch (error) {
+          console.warn(`Could not restore directory ${dirPath}:`, error);
+        } finally {
+          loadingDirsRef.current.delete(dirPath);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [openDirs, root?.path]);
 
   useEffect(() => {
     const close = () => setContextMenu(null);
     window.addEventListener("click", close);
     return () => window.removeEventListener("click", close);
   }, []);
-
-  // Close the "..." options menu on outside click. Uses mousedown (like the
-  // Settings dropdown) rather than click, since a plain click listener would
-  // fire on the same click that opens the menu (the toggle button's onClick
-  // runs first, then the event bubbles to this listener) and close it again
-  // immediately - mousedown on the toggle button fires before menuOpen ever
-  // becomes true, so it can't self-close.
-  useEffect(() => {
-    if (!menuOpen) return;
-    function handlePointerDown(e: MouseEvent) {
-      if (!optionsMenuRef.current?.contains(e.target as Node)) {
-        setMenuOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handlePointerDown);
-    return () => document.removeEventListener("mousedown", handlePointerDown);
-  }, [menuOpen]);
 
   useEffect(() => {
     if (!root) return;
@@ -264,60 +302,68 @@ export default function ExplorerPanel({
     };
   }, [root?.path]);
 
-  // "Reveal in Explorer" — Home.tsx dispatches this event from the tab context
-  // menu; expand every ancestor directory of the target path and scroll to it.
   useEffect(() => {
-    if (!root) return;
+    lastRevealNonceRef.current = null;
+  }, [root?.path]);
 
-    async function handleReveal(event: Event) {
-      const detail = (event as CustomEvent<{ path: string }>).detail;
-      if (!detail?.path || !root) return;
+  useEffect(() => {
+    if (!root || !revealRequest) return;
+    if (lastRevealNonceRef.current === revealRequest.nonce) return;
+    lastRevealNonceRef.current = revealRequest.nonce;
+
+    let cancelled = false;
+    const targetPath = revealRequest.path;
+
+    async function reveal() {
+      const currentRoot = rootRef.current;
+      if (!currentRoot) return;
 
       const ancestors: string[] = [];
-      let current = dirname(detail.path);
-      while (current && current.length >= root.path.length) {
+      let current = dirname(targetPath);
+      while (current && current.length >= currentRoot.path.length) {
         ancestors.unshift(current);
-        if (current === root.path) break;
+        if (current === currentRoot.path) break;
         current = dirname(current);
       }
 
       for (const dirPath of ancestors) {
-        if (!cache[dirPath]) {
+        if (cancelled) return;
+        if (!cacheRef.current[dirPath]) {
           try {
             const children = await ReadDir(dirPath);
+            if (cancelled) return;
             setCache((prev) => ({ ...prev, [dirPath]: children ? sortItems(children) : [] }));
+            cacheRef.current = {
+              ...cacheRef.current,
+              [dirPath]: children ? sortItems(children) : [],
+            };
           } catch {
             // directory may no longer exist — ignore and keep revealing what we can
           }
         }
       }
 
-      setOpenDirs((prev) => {
-        const next = { ...prev };
-        ancestors.forEach((dirPath) => {
-          next[dirPath] = true;
-        });
-        return next;
-      });
+      if (cancelled) return;
+      const next = [...openDirsRef.current];
+      for (const dirPath of ancestors) {
+        if (!next.includes(dirPath)) next.push(dirPath);
+      }
+      commitOpenDirs(next);
 
       requestAnimationFrame(() => {
+        if (cancelled) return;
         const el = containerRef.current?.querySelector(
-          `[data-path="${CSS.escape(detail.path)}"]`,
+          `[data-path="${CSS.escape(targetPath)}"]`,
         );
         el?.scrollIntoView({ block: "center", behavior: "smooth" });
       });
     }
 
-    window.addEventListener(
-      "mervcode:reveal-in-explorer",
-      handleReveal as EventListener,
-    );
-    return () =>
-      window.removeEventListener(
-        "mervcode:reveal-in-explorer",
-        handleReveal as EventListener,
-      );
-  }, [root, cache]);
+    void reveal();
+    return () => {
+      cancelled = true;
+    };
+  }, [root?.path, revealRequest?.nonce]);
 
   function scheduleRefreshForPath(path?: string) {
     const root = rootRef.current;
@@ -380,7 +426,7 @@ export default function ExplorerPanel({
 
       await Promise.all(
         sortedItems
-          .filter((item) => item.isDir && openDirsRef.current[item.path])
+          .filter((item) => item.isDir && openDirsRef.current.includes(item.path))
           .map((item) => refreshDir(item.path)),
       );
     } catch (error) {
@@ -414,7 +460,7 @@ export default function ExplorerPanel({
 
       await Promise.all(
         sortedItems
-          .filter((item) => item.isDir && openDirsRef.current[item.path])
+          .filter((item) => item.isDir && openDirsRef.current.includes(item.path))
           .map((item) => refreshDir(item.path)),
       );
     } catch (error) {
@@ -471,8 +517,8 @@ export default function ExplorerPanel({
     setFailedRootPath(null);
     setRefreshError(null);
     setCache({});
-    setOpenDirs({});
-    setMenuOpen(false);
+    openDirsRef.current = [];
+    loadingDirsRef.current.clear();
     saveLastRootPath(null);
     onRootChange?.(null);
     try {
@@ -486,7 +532,6 @@ export default function ExplorerPanel({
     const folder = await FolderDialog();
     if (!folder) return;
     await loadRoot(folder);
-    setMenuOpen(false);
   }
 
   async function runFileAction(action: () => Promise<unknown>) {
@@ -512,7 +557,7 @@ export default function ExplorerPanel({
 
   async function toggleDir(item: FileItem) {
     if (!item.isDir) return;
-    const isOpen = openDirs[item.path];
+    const isOpen = openDirsRef.current.includes(item.path);
     if (!isOpen) {
       try {
         const children = await ReadDir(item.path);
@@ -524,7 +569,7 @@ export default function ExplorerPanel({
         );
       }
     }
-    setOpenDirs((prev) => ({ ...prev, [item.path]: !isOpen }));
+    setDirOpen(item.path, !isOpen);
   }
 
   async function handleOpenFile(item: FileItem) {
@@ -562,7 +607,7 @@ export default function ExplorerPanel({
       });
 
       if (targetItem.isDir) {
-        setOpenDirs((prev) => ({ ...prev, [targetItem.path]: true }));
+        setDirOpen(targetItem.path, true);
       }
 
       await refreshExplorer();
@@ -573,7 +618,7 @@ export default function ExplorerPanel({
   }
 
   function Node({ item, depth = 0 }: { item: FileItem; depth?: number }) {
-    const isOpen = !!openDirs[item.path];
+    const isOpen = openDirs.includes(item.path);
     const children = cache[item.path] || item.children || [];
     const isActive = activeFile?.path === item.path;
     const isRootNode = root?.path === item.path;
@@ -660,6 +705,21 @@ export default function ExplorerPanel({
     );
   }
 
+  async function submitNameDialog() {
+    if (!nameDialog || !root) return;
+    const name = nameDialog.value.trim();
+    if (!name) return;
+    const { mode, targetPath } = nameDialog;
+    setNameDialog(null);
+    if (mode === "new-file") {
+      await runFileAction(() => CreateFile(`${targetPath}/${name}`));
+    } else if (mode === "new-folder") {
+      await runFileAction(() => CreateFolder(`${targetPath}/${name}`));
+    } else if (mode === "rename") {
+      await runFileAction(() => Rename(targetPath, `${dirname(targetPath)}/${name}`));
+    }
+  }
+
   return (
     <div
       ref={containerRef}
@@ -672,112 +732,103 @@ export default function ExplorerPanel({
 
         <div className='flex items-center gap-0.5'>
           {root && (
-            <button
+            <Button
               type='button'
-              className='flex h-6 w-6 items-center justify-center rounded text-tertiary transition-colors hover:bg-hover hover:text-primary'
+              variant="ghost"
+              size="icon-xs"
+              className='text-tertiary hover:text-primary'
               onClick={() => void closeFolder()}
               title='Close Folder'
             >
               <i className='bi bi-folder-x' />
-            </button>
+            </Button>
           )}
-          <button
+          <Button
             type='button'
-            className='flex h-6 w-6 items-center justify-center rounded text-tertiary transition-colors hover:bg-hover hover:text-primary'
+            variant="ghost"
+            size="icon-xs"
+            className='text-tertiary hover:text-primary'
             onClick={() => void refreshExplorer()}
             title='Refresh Explorer'
           >
             <i className='bi bi-arrow-clockwise' />
-          </button>
+          </Button>
 
-          <div ref={optionsMenuRef} className='relative'>
-            <button
-              type='button'
-              className='flex h-6 w-6 items-center justify-center rounded text-tertiary transition-colors hover:bg-hover hover:text-primary'
-              onClick={() => setMenuOpen((value) => !value)}
-              title='More Actions'
-            >
-              <i className='bi bi-three-dots' />
-            </button>
-
-            {menuOpen && (
-              <div className='absolute right-0 top-full z-50 mt-1 min-w-48 rounded border border-subtle-strong bg-surface p-1 shadow-app'>
-                {root && (
-                  <>
-                    <button
-                      type='button'
-                      className='flex w-full items-center gap-2 rounded-[3px] px-2 py-1.5 text-left text-[12px] text-secondary transition-colors hover:bg-hover hover:text-primary'
-                      onClick={async () => {
-                        const name = prompt("File name");
-                        setMenuOpen(false);
-                        if (!name) return;
-                        await runFileAction(() => CreateFile(`${root.path}/${name}`));
-                      }}
-                    >
-                      <i className='bi bi-file-earmark-plus' /> New File
-                    </button>
-                    <button
-                      type='button'
-                      className='flex w-full items-center gap-2 rounded-[3px] px-2 py-1.5 text-left text-[12px] text-secondary transition-colors hover:bg-hover hover:text-primary'
-                      onClick={async () => {
-                        const name = prompt("Folder name");
-                        setMenuOpen(false);
-                        if (!name) return;
-                        await runFileAction(() => CreateFolder(`${root.path}/${name}`));
-                      }}
-                    >
-                      <i className='bi bi-folder-plus' /> New Folder
-                    </button>
-                    <button
-                      type='button'
-                      className='flex w-full items-center gap-2 rounded-[3px] px-2 py-1.5 text-left text-[12px] text-secondary transition-colors hover:bg-hover hover:text-primary'
-                      onClick={() => {
-                        setOpenDirs({});
-                        setMenuOpen(false);
-                      }}
-                    >
-                      <i className='bi bi-arrows-collapse' /> Collapse All
-                    </button>
-                    <button
-                      type='button'
-                      className='flex w-full items-center gap-2 rounded-[3px] px-2 py-1.5 text-left text-[12px] text-secondary transition-colors hover:bg-hover hover:text-primary'
-                      onClick={() => void closeFolder()}
-                    >
-                      <i className='bi bi-folder-x' /> Close Folder
-                    </button>
-                    <div className='my-1 border-t border-subtle' />
-                  </>
-                )}
-                <button
-                  type='button'
-                  className='flex w-full items-center gap-2 rounded-[3px] px-2 py-1.5 text-left text-[12px] text-secondary transition-colors hover:bg-hover hover:text-primary'
-                  onClick={handleOpenFolder}
-                >
-                  <i className='bi bi-folder2-open' /> Open Folder
-                </button>
-                {recentProjects.length > 0 && (
-                  <>
-                    <div className='my-1 border-t border-subtle' />
-                    {recentProjects.slice(0, 5).map((project) => (
-                      <button
-                        type='button'
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type='button'
+                variant="ghost"
+                size="icon-xs"
+                className='text-tertiary hover:text-primary'
+                title='More Actions'
+              >
+                <i className='bi bi-three-dots' />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" sideOffset={4} className="min-w-48">
+              {root && (
+                <>
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      setNameDialog({
+                        mode: "new-file",
+                        targetPath: root.path,
+                        value: "",
+                        title: "New File",
+                      })
+                    }
+                  >
+                    <i className='bi bi-file-earmark-plus' /> New File
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      setNameDialog({
+                        mode: "new-folder",
+                        targetPath: root.path,
+                        value: "",
+                        title: "New Folder",
+                      })
+                    }
+                  >
+                    <i className='bi bi-folder-plus' /> New Folder
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => commitOpenDirs([])}>
+                    <i className='bi bi-arrows-collapse' /> Collapse All
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => void closeFolder()}>
+                    <i className='bi bi-folder-x' /> Close Folder
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                </>
+              )}
+              <DropdownMenuItem onSelect={() => void handleOpenFolder()}>
+                <i className='bi bi-folder2-open' /> Open Folder
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                  <i className='bi bi-clock-history' /> Recent
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent className="min-w-52 max-w-72">
+                  {recentProjects.length === 0 ? (
+                    <DropdownMenuItem disabled>No recent folders</DropdownMenuItem>
+                  ) : (
+                    recentProjects.slice(0, 12).map((project) => (
+                      <DropdownMenuItem
                         key={project.rootPath}
-                        className='flex w-full min-w-0 items-center gap-2 rounded-[3px] px-2 py-1.5 text-left text-[12px] text-secondary transition-colors hover:bg-hover hover:text-primary'
-                        onClick={() => {
-                          setMenuOpen(false);
-                          void loadRoot(project.rootPath);
-                        }}
                         title={project.rootPath}
+                        onSelect={() => void loadRoot(project.rootPath)}
                       >
                         <i className='bi bi-clock-history' />
                         <span className='truncate'>{project.name}</span>
-                      </button>
-                    ))}
-                  </>
-                )}
-              </div>
-            )}
-          </div>
+                      </DropdownMenuItem>
+                    ))
+                  )}
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
       <div className='flex-1 overflow-auto px-1.5 py-1.5'>
@@ -785,9 +836,9 @@ export default function ExplorerPanel({
           <div className='mx-1 mb-1 flex items-start gap-2 rounded border border-danger/25 bg-danger-soft px-2.5 py-2 text-[11.5px] break-words text-danger'>
             <i className='bi bi-exclamation-triangle mt-0.5 shrink-0' />
             <span className='min-w-0 flex-1'>{rootError || refreshError}</span>
-            <button
-              type='button'
-              className='shrink-0 rounded border border-danger/30 px-1.5 py-0.5 text-[10.5px] transition-colors hover:bg-danger/10'
+            <Button
+              type='button' variant="destructive-outline" size="xs"
+              className='h-auto shrink-0 px-1.5 py-0.5 text-[10.5px]'
               onClick={() => {
                 if (rootError && failedRootPath) {
                   void loadRoot(failedRootPath);
@@ -797,7 +848,7 @@ export default function ExplorerPanel({
               }}
             >
               Retry
-            </button>
+            </Button>
           </div>
         )}
         {!root && rootError ? (
@@ -816,21 +867,21 @@ export default function ExplorerPanel({
             </div>
             <div className='flex items-center gap-2'>
               {failedRootPath && (
-                <button
-                  type='button'
-                  className='inline-flex h-7 items-center gap-1.5 rounded border border-subtle-strong bg-surface-2 px-3 text-[12px] text-secondary transition-colors hover:bg-hover hover:text-primary'
+                <Button
+                  type='button' variant="outline" size="sm"
+                  className='px-3 text-[12px]'
                   onClick={() => void loadRoot(failedRootPath)}
                 >
                   Retry
-                </button>
+                </Button>
               )}
-              <button
-                type='button'
-                className='inline-flex h-7 items-center gap-1.5 rounded border border-subtle-strong bg-surface-2 px-3 text-[12px] text-secondary transition-colors hover:bg-hover hover:text-primary'
+              <Button
+                type='button' variant="outline" size="sm"
+                className='px-3 text-[12px]'
                 onClick={handleOpenFolder}
               >
                 Open Folder
-              </button>
+              </Button>
             </div>
             {recentProjects.length > 0 && (
               <div className='mt-3 w-full max-w-56 text-left'>
@@ -839,16 +890,16 @@ export default function ExplorerPanel({
                 </p>
                 <div className='space-y-0.5'>
                   {recentProjects.slice(0, 5).map((project) => (
-                    <button
-                      type='button'
+                    <Button
+                      type='button' variant="ghost" size="sm"
                       key={project.rootPath}
-                      className='flex w-full items-center gap-2 rounded-[3px] px-2 py-1.5 text-left text-[12px] text-secondary transition-colors hover:bg-hover hover:text-primary'
+                      className='h-auto w-full justify-start gap-2 rounded-[3px] px-2 py-1.5 text-left text-[12px] font-normal text-secondary hover:text-primary'
                       onClick={() => void loadRoot(project.rootPath)}
                       title={project.rootPath}
                     >
                       <i className='bi bi-folder2' />
                       <span className='truncate'>{project.name}</span>
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </div>
@@ -868,13 +919,13 @@ export default function ExplorerPanel({
                 Open a folder to start working.
               </p>
             </div>
-            <button
-              type='button'
-              className='inline-flex h-7 items-center gap-1.5 rounded border border-subtle-strong bg-surface-2 px-3 text-[12px] text-secondary transition-colors hover:bg-hover hover:text-primary'
+            <Button
+              type='button' variant="outline" size="sm"
+              className='px-3 text-[12px]'
               onClick={handleOpenFolder}
             >
               Open Folder
-            </button>
+            </Button>
             {recentProjects.length > 0 && (
               <div className='mt-3 w-full max-w-56 text-left'>
                 <p className='mb-1 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-tertiary'>
@@ -882,16 +933,16 @@ export default function ExplorerPanel({
                 </p>
                 <div className='space-y-0.5'>
                   {recentProjects.slice(0, 5).map((project) => (
-                    <button
-                      type='button'
+                    <Button
+                      type='button' variant="ghost" size="sm"
                       key={project.rootPath}
-                      className='flex w-full items-center gap-2 rounded-[3px] px-2 py-1.5 text-left text-[12px] text-secondary transition-colors hover:bg-hover hover:text-primary'
+                      className='h-auto w-full justify-start gap-2 rounded-[3px] px-2 py-1.5 text-left text-[12px] font-normal text-secondary hover:text-primary'
                       onClick={() => void loadRoot(project.rootPath)}
                       title={project.rootPath}
                     >
                       <i className='bi bi-folder2' />
                       <span className='truncate'>{project.name}</span>
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </div>
@@ -909,73 +960,111 @@ export default function ExplorerPanel({
           }}
           className='fixed z-50 flex min-w-44 flex-col rounded border border-subtle-strong bg-surface p-1 shadow-app'
         >
-          <button
-            type='button'
-            className='flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-[12px] text-secondary transition-colors hover:bg-hover hover:text-primary'
-            onClick={async () => {
-              const name = prompt("File name");
-              if (!name) return;
+          <Button
+            type='button' variant="ghost" size="sm"
+            className='h-auto w-full justify-start gap-2 px-2.5 py-1.5 text-left text-[12px] font-normal text-secondary hover:text-primary'
+            onClick={() => {
               const targetDir = contextMenu.item.isDir
                 ? contextMenu.item.path
                 : dirname(contextMenu.item.path);
-              await runFileAction(() => CreateFile(`${targetDir}/${name}`));
+              setContextMenu(null);
+              setNameDialog({ mode: "new-file", targetPath: targetDir, value: "", title: "New File" });
             }}
           >
             <i className='bi bi-file-earmark-plus' /> New File
-          </button>
+          </Button>
 
-          <button
-            type='button'
-            className='flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-[12px] text-secondary transition-colors hover:bg-hover hover:text-primary'
-            onClick={async () => {
-              const name = prompt("Folder name");
-              if (!name) return;
+          <Button
+            type='button' variant="ghost" size="sm"
+            className='h-auto w-full justify-start gap-2 px-2.5 py-1.5 text-left text-[12px] font-normal text-secondary hover:text-primary'
+            onClick={() => {
               const targetDir = contextMenu.item.isDir
                 ? contextMenu.item.path
                 : dirname(contextMenu.item.path);
               if (contextMenu.item.isDir) {
-                setOpenDirs((prev) => ({
-                  ...prev,
-                  [contextMenu.item.path]: true,
-                }));
+                setDirOpen(contextMenu.item.path, true);
               }
-              await runFileAction(() => CreateFolder(`${targetDir}/${name}`));
+              setContextMenu(null);
+              setNameDialog({ mode: "new-folder", targetPath: targetDir, value: "", title: "New Folder" });
             }}
           >
             <i className='bi bi-folder-plus' /> New Folder
-          </button>
+          </Button>
 
           <div className='my-1 border-t border-subtle' />
 
-          <button
-            type='button'
-            className='flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-[12px] text-secondary transition-colors hover:bg-hover hover:text-primary'
-            onClick={async () => {
-              const name = prompt("Rename", contextMenu.item.name);
-              if (!name) return;
-              await runFileAction(() =>
-                Rename(
-                  contextMenu.item.path,
-                  `${dirname(contextMenu.item.path)}/${name}`,
-                ),
-              );
+          <Button
+            type='button' variant="ghost" size="sm"
+            className='h-auto w-full justify-start gap-2 px-2.5 py-1.5 text-left text-[12px] font-normal text-secondary hover:text-primary'
+            onClick={() => {
+              const item = contextMenu.item;
+              setContextMenu(null);
+              setNameDialog({ mode: "rename", targetPath: item.path, value: item.name, title: "Rename" });
             }}
           >
             <i className='bi bi-pencil' /> Rename
-          </button>
+          </Button>
 
-          <button
-            type='button'
-            className='flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-[12px] text-danger transition-colors hover:bg-danger-soft'
-            onClick={async () => {
-              if (!confirm(`Delete "${contextMenu.item.name}"?`)) return;
-              await runFileAction(() => Delete(contextMenu.item.path));
+          <Button
+            type='button' variant="ghost" size="sm"
+            className='h-auto w-full justify-start gap-2 px-2.5 py-1.5 text-left text-[12px] text-danger hover:bg-danger-soft hover:text-danger'
+            onClick={() => {
+              const item = contextMenu.item;
+              setContextMenu(null);
+              setDeleteTarget(item);
             }}
           >
             <i className='bi bi-trash' /> Delete
-          </button>
+          </Button>
         </div>
       )}
+
+      <Dialog open={nameDialog !== null} onOpenChange={(open) => !open && setNameDialog(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{nameDialog?.title ?? ""}</DialogTitle>
+            <DialogDescription>Enter a name.</DialogDescription>
+          </DialogHeader>
+          <Input
+            value={nameDialog?.value ?? ""}
+            onChange={(e) => setNameDialog((prev) => (prev ? { ...prev, value: e.target.value } : prev))}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void submitNameDialog();
+              }
+            }}
+            autoFocus
+          />
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setNameDialog(null)}>Cancel</Button>
+            <Button type="button" variant="default" onClick={() => void submitNameDialog()}>OK</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete "{deleteTarget?.name ?? ""}"?</AlertDialogTitle>
+            <AlertDialogDescription>This action cannot be undone.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setDeleteTarget(null)}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={(e) => {
+                e.preventDefault();
+                const target = deleteTarget;
+                setDeleteTarget(null);
+                if (target) void runFileAction(() => Delete(target.path));
+              }}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

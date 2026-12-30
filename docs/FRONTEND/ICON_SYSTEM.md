@@ -105,7 +105,7 @@ Extensions, Testing, Remote Development, Problems, Output and Debug Console are
 
 | Concept | Icon | Used by |
 | --- | --- | --- |
-| `menu` | `IconMenu2` | Header app menu button |
+| `menu` | `IconMenu2` | Workbench title bar/show-all commands |
 | `close` | `IconX` | Settings search clear |
 | `keyboard` | `IconKeyboard` | Settings → Shortcuts |
 | `typography` | `IconTypography` | Settings → Text Editor |
@@ -116,7 +116,7 @@ Extensions, Testing, Remote Development, Problems, Output and Debug Console are
 | `mouse` | `IconMouse` | Settings → Scrolling |
 | `advanced` | `IconSettings2` | Settings → Advanced |
 
-The header branch indicator reuses `navigationIcons["source-control"]`, and the
+The branch indicator reuses `navigationIcons["source-control"]`, and the
 Settings page sidebar/search reuse the UI/navigation icons, so
 there is one artwork source per concept.
 

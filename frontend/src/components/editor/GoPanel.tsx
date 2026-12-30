@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   GoBuild,
   GoCancel,
@@ -17,13 +19,9 @@ import {
 import type { main } from "../../../wailsjs/go/models";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import {
-  buttonClass,
-  dangerButtonClass,
   errorText,
-  inputClass,
   monoClass,
   panelHeaderClass,
-  primaryButtonClass,
   sectionBodyClass,
   sectionHeaderClass,
   sectionLabelClass,
@@ -217,15 +215,17 @@ export default function GoPanel({ onBack, rootPath }: GoPanelProps) {
   return (
     <div className="flex h-full flex-col overflow-hidden bg-panel text-primary">
       <div className={panelHeaderClass}>
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-xs"
           onClick={onBack}
           title="Back"
           aria-label="Back to Explorer"
-          className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-tertiary transition-colors hover:bg-hover hover:text-primary"
+          className="text-tertiary hover:text-primary"
         >
           <i className="bi bi-chevron-left text-[14px]" />
-        </button>
+        </Button>
         <div className="flex min-w-0 flex-1 items-baseline gap-2">
           <span className="truncate text-[12.5px] font-medium text-primary">Go</span>
           {selected && (
@@ -234,9 +234,9 @@ export default function GoPanel({ onBack, rootPath }: GoPanelProps) {
             </span>
           )}
         </div>
-        <button
+        <Button
           type="button"
-          className={buttonClass}
+          variant="outline" size="xs"
           onClick={() => {
             setError(null);
             setMessage(null);
@@ -247,7 +247,7 @@ export default function GoPanel({ onBack, rootPath }: GoPanelProps) {
         >
           <i className="bi bi-arrow-clockwise text-[11px]" />
           <span className="sr-only">Refresh</span>
-        </button>
+        </Button>
       </div>
 
       <div className="panel-sections min-h-0 flex-1 overflow-y-auto">
@@ -342,20 +342,20 @@ export default function GoPanel({ onBack, rootPath }: GoPanelProps) {
           </div>
           <div className={sectionBodyClass}>
             <div className="flex min-w-0 gap-1.5">
-              <input
-                className={`${inputClass} flex-1`}
+              <Input
+                className="flex-1"
                 placeholder="Version (e.g. 1.24.4)"
                 value={versionToInstall}
                 onChange={(e) => setVersionToInstall(e.target.value)}
               />
-              <button
+              <Button
                 type="button"
-                className={primaryButtonClass}
+                variant="default" size="xs"
                 disabled={running || !versionToInstall.trim()}
                 onClick={() => void doInstallVersion()}
               >
                 Install
-              </button>
+              </Button>
             </div>
             {installs.length > 0 && (
               <div className="-mx-3 divide-y divide-subtle border-y border-subtle">
@@ -367,9 +367,9 @@ export default function GoPanel({ onBack, rootPath }: GoPanelProps) {
                       className={`px-3 py-3 transition-colors ${active ? "bg-accent-soft/40" : ""}`}
                     >
                       <div className="flex min-w-0 items-start gap-3">
-                        <button
-                          type="button"
-                          className="flex min-w-0 flex-1 items-start gap-2.5 text-left"
+                        <Button
+                          type="button" variant="ghost" size="sm"
+                          className="h-auto min-w-0 flex-1 items-start justify-start gap-2.5 text-left font-normal"
                           onClick={() => void doSelect(i.path)}
                           disabled={running}
                           title={active ? "Active Go installation" : "Select this Go installation"}
@@ -387,16 +387,16 @@ export default function GoPanel({ onBack, rootPath }: GoPanelProps) {
                               {active ? "Active" : "Select to use"}
                             </span>
                           </span>
-                        </button>
+                        </Button>
                         {!active && (
-                          <button
+                          <Button
                             type="button"
-                            className={buttonClass}
+                            variant="outline" size="xs"
                             disabled={running}
                             onClick={() => void doSelect(i.path)}
                           >
                             Use
-                          </button>
+                          </Button>
                         )}
                       </div>
                       <div className="mt-2.5 pl-4">
@@ -471,14 +471,14 @@ export default function GoPanel({ onBack, rootPath }: GoPanelProps) {
                         {tool.path && <PathValue label={`${tool.name} path`} value={tool.path} />}
                       </div>
                       {!tool.functional && tool.installable && (
-                        <button
+                        <Button
                           type="button"
-                          className={buttonClass}
+                          variant="outline" size="xs"
                           disabled={running}
                           onClick={() => void doInstallTool(tool.id)}
                         >
                           Install
-                        </button>
+                        </Button>
                       )}
                     </div>
                   );
@@ -522,55 +522,55 @@ export default function GoPanel({ onBack, rootPath }: GoPanelProps) {
                 </div>
 
                 <div className="flex min-w-0 gap-1.5">
-                  <input
-                    className={`${inputClass} flex-1`}
+                  <Input
+                    className="flex-1"
                     placeholder="module path (for go mod init)"
                     value={modulePath}
                     onChange={(e) => setModulePath(e.target.value)}
                   />
-                  <button
+                  <Button
                     type="button"
-                    className={buttonClass}
+                    variant="outline" size="xs"
                     disabled={running || !modulePath.trim() || !!project?.hasMod}
                     onClick={() =>
                       void runAction("go mod init", () => GoInitModule(rootPath, modulePath.trim()))
                     }
                   >
                     Init
-                  </button>
+                  </Button>
                 </div>
 
                 <div className="flex flex-wrap gap-1.5">
-                  <button
+                  <Button
                     type="button"
-                    className={buttonClass}
+                    variant="outline" size="xs"
                     disabled={running || !rootPath}
                     onClick={() => void runAction("go mod tidy", () => GoModTidy(rootPath))}
                   >
                     Tidy
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className={buttonClass}
+                    variant="outline" size="xs"
                     disabled={running || !rootPath}
                     onClick={() => void runAction("go mod download", () => GoModDownload(rootPath))}
                   >
                     Download deps
-                  </button>
+                  </Button>
                 </div>
 
                 <div className="space-y-1">
                   <span className="text-[10.5px] text-tertiary">Test target</span>
                   <div className="flex min-w-0 gap-1.5">
-                    <input
-                      className={`${inputClass} flex-1 font-mono`}
+                    <Input
+                      className="flex-1 font-mono"
                       placeholder="./..."
                       value={testTarget}
                       onChange={(e) => setTestTarget(e.target.value)}
                     />
-                    <button
+                    <Button
                       type="button"
-                      className={primaryButtonClass}
+                      variant="default" size="xs"
                       disabled={running || !rootPath}
                       onClick={() =>
                         void runAction("go test", () =>
@@ -579,24 +579,26 @@ export default function GoPanel({ onBack, rootPath }: GoPanelProps) {
                       }
                     >
                       Test
-                    </button>
+                    </Button>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-1.5">
-                  <label className="min-w-0 space-y-1">
+                  <label htmlFor="merv-gopanel-587" className="min-w-0 space-y-1">
                     <span className="block text-[10.5px] text-tertiary">Build package</span>
-                    <input
-                      className={`${inputClass} font-mono`}
+                    <Input
+                      id="merv-gopanel-587"
+                      className="font-mono"
                       placeholder="."
                       value={buildPkg}
                       onChange={(e) => setBuildPkg(e.target.value)}
                     />
                   </label>
-                  <label className="min-w-0 space-y-1">
+                  <label htmlFor="merv-gopanel-596" className="min-w-0 space-y-1">
                     <span className="block text-[10.5px] text-tertiary">Run package</span>
-                    <input
-                      className={`${inputClass} font-mono`}
+                    <Input
+                      id="merv-gopanel-596"
+                      className="font-mono"
                       placeholder="."
                       value={runPkg}
                       onChange={(e) => setRunPkg(e.target.value)}
@@ -604,9 +606,9 @@ export default function GoPanel({ onBack, rootPath }: GoPanelProps) {
                   </label>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
-                  <button
+                  <Button
                     type="button"
-                    className={buttonClass}
+                    variant="outline" size="xs"
                     disabled={running || !rootPath}
                     onClick={() =>
                       void runAction("go build", () =>
@@ -615,17 +617,17 @@ export default function GoPanel({ onBack, rootPath }: GoPanelProps) {
                     }
                   >
                     Build
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className={buttonClass}
+                    variant="outline" size="xs"
                     disabled={running || !rootPath}
                     onClick={() =>
                       void runAction("go run", () => GoRun(rootPath, runPkg.trim() || ".", []))
                     }
                   >
                     Run
-                  </button>
+                  </Button>
                 </div>
 
                 <div className="-mx-3 space-y-3 border-y border-subtle px-3 py-3">
@@ -633,29 +635,29 @@ export default function GoPanel({ onBack, rootPath }: GoPanelProps) {
                     Cross-compile
                   </div>
                   <div className="grid grid-cols-2 gap-1.5">
-                    <input
-                      className={inputClass}
+                    <Input
+
                       placeholder="GOOS e.g. windows"
                       value={crossOs}
                       onChange={(e) => setCrossOs(e.target.value)}
                     />
-                    <input
-                      className={inputClass}
+                    <Input
+
                       placeholder="GOARCH e.g. amd64"
                       value={crossArch}
                       onChange={(e) => setCrossArch(e.target.value)}
                     />
                   </div>
                   <div className="flex min-w-0 gap-1.5">
-                    <input
-                      className={`${inputClass} flex-1`}
+                    <Input
+                      className="flex-1"
                       placeholder="output e.g. bin/app.exe"
                       value={crossOutput}
                       onChange={(e) => setCrossOutput(e.target.value)}
                     />
-                    <button
+                    <Button
                       type="button"
-                      className={buttonClass}
+                      variant="outline" size="xs"
                       disabled={
                         running ||
                         !rootPath ||
@@ -676,20 +678,20 @@ export default function GoPanel({ onBack, rootPath }: GoPanelProps) {
                       }
                     >
                       Build
-                    </button>
+                    </Button>
                   </div>
                 </div>
 
                 {running && activeRunId && (
-                  <button
+                  <Button
                     type="button"
-                    className={dangerButtonClass}
+                    variant="destructive-outline" size="xs"
                     onClick={() => {
                       void GoCancel(activeRunId);
                     }}
                   >
                     Cancel
-                  </button>
+                  </Button>
                 )}
               </>
             )}

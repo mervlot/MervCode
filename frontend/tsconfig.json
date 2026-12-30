@@ -4,6 +4,9 @@
     // File Layout
     "rootDir": "./src",
     "outDir": "./dist",
+    "paths": {
+      "@/*": ["./src/*"]
+    },
 
     // Environment Settings
     // See also https://aka.ms/tsconfig/module
@@ -42,12 +45,10 @@
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
     "skipLibCheck": true,
-  
-    "noUncheckedSideEffectImports": true,
-    "moduleDetection": "force",
 
+    "noUncheckedSideEffectImports": true,
+    "moduleDetection": "force"
   },
 
-  "include": ["src"],
-  
+  "include": ["src"]
 }

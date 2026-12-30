@@ -1,8 +1,9 @@
 # App Shell (`Home.tsx`)
 
-`frontend/src/pages/Home.tsx` (515 lines) is the IDE shell. It composes the header,
-sidebar, editor area, status bar, terminal, dialogs, and command palette, and owns
-most cross-cutting state.
+`frontend/src/pages/Home.tsx` is the IDE shell. It composes `vscode-workbench`'s
+`WorkbenchShell`, `TitleBar` (via `WorkbenchTitleBar`), and `ResizablePane`
+primitives with MervCode's activity bar, sidebar, editor area, bottom terminal
+panel, status bar, dialogs, and command palette, and owns most cross-cutting state.
 
 ## Responsibilities
 
@@ -17,20 +18,23 @@ most cross-cutting state.
 - Backend event subscriptions.
 - Ctrl+wheel font zoom folding into the persisted `fontSize` setting.
 - Full-window Settings page overlay (state preserved behind it; opened via `Ctrl/Cmd+,`).
+- Bottom-panel hide/maximize without unmounting: hiding adds `.merv-panel-hidden` to the
+  bottom `ResizablePane`; maximizing adds `.merv-panel-maximized` on the shell root so
+  `.merv-editor-column` is hidden via CSS while Monaco tabs stay mounted. The shell
+  never receives `panelMaximized={true}`.
 
 ## Layout
 
 ```text
 ┌──────────────────────────────────────────────────────────────┐
-│ Header (frameless window controls, menu, palette, git branch)│
+│ WorkbenchTitleBar (TitleBar slots: menus, cmd center, actions)│
 ├──────┬───────────────────────────────────────────────────────┤
-│ Left │ Sidebar (Explorer/Search/Git/Android/JVM/Go)          │
-│ Bar  │                                                       │
-│      ├───────────────────────────────────────────────────────┤
-│      │ EditorArea (tabs + active file / settings / viewers)  │
+│ Act. │ Sidebar (ResizablePane: Explorer/Search/Git/tools)    │
+│ Bar  ├───────────────────────────────────────────────────────┤
+│      │ EditorArea (EditorTabs + toolbar + active view)       │
 │      │                                                       │
 │      ├───────────────────────────────────────────────────────┤
-│      │ TerminalPanel (toggleable, resizable)                 │
+│      │ TerminalPanel (ResizablePane; mounted when hidden)    │
 ├──────┴───────────────────────────────────────────────────────┤
 │ StatusBar (cursor, language, branch, dirty count, …)         │
 └──────────────────────────────────────────────────────────────┘
@@ -64,6 +68,11 @@ Responsibilities:
 - Drag-and-drop reorder via HTML5 drag events.
 - Dirty tracking from `savedContent` vs `liveContent`.
 - Tab context menu state.
+- Dirty-tab close paths (button, middle-click, `Ctrl+W`, context-menu Close/Others/To
+  Right/All) stay synchronous: clean tabs close immediately; dirty tabs set
+  `pendingDiscard` and open `DiscardChangesDialog` (shadcn `AlertDialog`).
+  `confirmPendingDiscard()` performs the deferred close and `cancelPendingDiscard()`
+  dismisses it. `revealTabInExplorer` issues a state-driven `{ path, nonce }` request.
 
 Tabs are plain `FileTab` objects (`name`, `path`, `content?`, `category?`, `isDir`).
 
@@ -80,7 +89,14 @@ Tabs are plain `FileTab` objects (`name`, `path`, `content?`, `category?`, `isDi
 ## Explorer (`ExplorerPanel.tsx`)
 
 - Renders a lazy directory tree from `ReadDir`.
-- Tracks expanded directories (`openDirs`).
+- Expanded directories (`openDirs`) are owned by `Home` and passed down as the
+  single source of truth; clicks call `onOpenDirsChange` directly instead of
+  running a local-state sync effect, preventing expand/collapse flicker.
+- Open dirs persist per project in the order opened, are saved immediately on
+  toggle (serialized so older snapshots cannot overwrite newer ones), and are
+  flushed before switching roots. Restored folders reload their children.
+- The Explorer `...` actions menu uses shadcn `DropdownMenu`; recent projects
+  live under a `Recent` submenu that opens beside the menu on hover/click.
 - Supports create file/folder, rename, delete, drag-move, and open.
 - Uses a large local SVG icon map plus special folder icons.
 - Handles the `openFolderRequest` prop from `Home` (which mounts Explorer
@@ -88,7 +104,9 @@ Tabs are plain `FileTab` objects (`name`, `path`, `content?`, `category?`, `isDi
 - Shows a root loading state and a root-open error with Retry/Open Folder/Recent
   projects instead of an empty tree.
 - Shows refresh/file-action errors in a dismissible banner with Retry.
-- Handles the `mervcode:reveal-in-explorer` custom event from the tab context menu.
+- Handles the `revealRequest` (`{ path, nonce }`) prop from `Home` → `Sidebar`, waiting
+  for the async root to load before revealing; repeated reveals of the same path retry
+  via the changing nonce (no window event is dispatched).
 - Owns `StartWatcher`/`StopWatcher` and debounces `workspace-changed` refreshes.
 - Context menus for file operations.
 
@@ -102,21 +120,21 @@ Tabs are plain `FileTab` objects (`name`, `path`, `content?`, `category?`, `isDi
 - Clicking a result opens the file at the matched line.
 - Shows loading/error/empty states and hides result groups without a query.
 
-## Source control (`SourceControlPanel.tsx`, `Header.tsx`)
+## Source control (`SourceControlPanel.tsx`, `StatusBar.tsx` / workbench shell)
 
 - Calls `GitStatus(root)` on mount/refresh and resets when the root changes.
 - Refreshes on `workspace-changed` with a 300 ms debounce.
 - A request-id guard drops stale responses.
 - Renders branch and changed files with status labels (A/D/R/U/M).
 - Clicking a file opens it.
-- Header also loads the git branch for display.
+- Status bar loads/displays the git branch for the current workspace.
 - No staging or commit actions.
 
 ## Status bar and footer
 
 - `StatusBar.tsx` shows cursor position, language, indentation, encoding-ish info,
   branch, and dirty count depending on props.
-- `Footer.tsx` provides auxiliary status/actions.
+- `Footer.tsx` is legacy and not mounted by the current shell.
 
 ## Dialogs and overlays
 
@@ -124,9 +142,14 @@ Tabs are plain `FileTab` objects (`name`, `path`, `content?`, `category?`, `isDi
 - `ToolchainPrompt` — missing runtime/tool install flow. It checks tools on mount,
   offers automatic installation only when `ToolStatus.autoInstallable` is true,
   otherwise shows manual hints, and re-checks tools after an install.
-- `TabContextMenu` — close/reveal actions.
-- `LspInspector` — developer diagnostics (polling while open).
-- Native `confirm()` is used for quit-with-unsaved-changes.
+- `TabContextMenu` — shadcn `ContextMenu` with close/close others/right/all, copy path,
+  and reveal actions.
+- `DiscardChangesDialog` — shadcn `AlertDialog` for dirty-tab closes.
+- `LspInspector` — developer diagnostics (polling while open, shadcn `Dialog`).
+- `SettingsPanel` — full-window overlay; reset confirmation uses shadcn `AlertDialog`.
+- Explorer create/rename/delete prompts use shadcn `Dialog`/`AlertDialog`; only the
+  browser-native `beforeunload` unsaved-changes guard remains native (in-app close
+  flows use the discard dialog).
 
 ## Side panels
 

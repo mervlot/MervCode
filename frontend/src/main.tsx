@@ -1,8 +1,13 @@
 import ReactDOM from "react-dom/client";
 import { HashRouter } from "react-router-dom";
 import "bootstrap-icons/font/bootstrap-icons.css";
+import "vscode-workbench/styles/tokens.css";
+import "vscode-workbench/styles/shell.css";
+import "vscode-workbench/styles/title-bar.css";
+import "vscode-workbench/styles/resizable-pane.css";
 import App from "./App";
 import "./index.css";
+import "./styles/workbench-theme.css";
 import { installBackendTracing } from "./lib/backendLog";
 import { installFrontendLogging } from "./lib/logging";
 

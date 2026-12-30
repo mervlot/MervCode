@@ -1,4 +1,5 @@
 import type { UiIconId } from "../components/icons";
+import { SYSTEM_TERMINAL_FONT } from "../hooks/useEditorSettings";
 import type { EditorSettings } from "../types";
 
 /**
@@ -148,6 +149,7 @@ const INHERIT_FONT_OPTIONS: SelectOption[] = [
 ];
 
 const TERMINAL_FONT_OPTIONS: SelectOption[] = [
+  { value: SYSTEM_TERMINAL_FONT, label: "System Default" },
   {
     value: '"Cascadia Code", "JetBrains Mono", Consolas, monospace',
     label: "Cascadia Code / JetBrains Mono",

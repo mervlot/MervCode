@@ -303,7 +303,8 @@ func normalizePathList(paths []string) []string {
 		seen[path] = true
 		out = append(out, path)
 	}
-	sort.Strings(out)
+	// Preserve the order folders were opened in so the saved tree state
+	// restores exactly as the user left it instead of being re-sorted.
 	return out
 }
 

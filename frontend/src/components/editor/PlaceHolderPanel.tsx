@@ -1,3 +1,5 @@
+import { Button } from "@/components/ui/button";
+
 interface PlaceholderPanelProps {
   activeTab: string;
   onBack: () => void;
@@ -12,9 +14,9 @@ export default function PlaceholderPanel({
     <div className='h-full bg-panel flex flex-col'>
       <div className='flex h-9 shrink-0 items-center justify-between border-b border-subtle px-3 text-[11px] font-semibold uppercase tracking-wider text-tertiary'>
         <span>{panelName}</span>
-        <button type='button' className='rounded px-2 py-0.5 text-[11px] normal-case text-tertiary transition-colors hover:bg-hover hover:text-primary' onClick={onBack}>
+        <Button type='button' variant="ghost" size="sm" className='h-6 px-2 text-[11px] normal-case' onClick={onBack}>
           Back
-        </button>
+        </Button>
       </div>
       <div className='flex-1 overflow-auto p-4 text-secondary'>
         <div className='rounded border border-subtle bg-surface p-4 space-y-3'>

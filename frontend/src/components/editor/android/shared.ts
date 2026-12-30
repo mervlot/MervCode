@@ -24,18 +24,6 @@ export function formatKB(kb: number): string {
   return `${Math.round(kb / 1024)} MB`;
 }
 
-export const inputClass =
-  "h-7 w-full min-w-0 rounded border border-subtle-strong bg-surface-2 px-2 text-[12px] text-primary outline-none transition-colors duration-100 placeholder:text-faint hover:border-(--border-strong) focus:border-(--border-focus) disabled:cursor-not-allowed disabled:opacity-50";
-
-export const buttonClass =
-  "inline-flex h-6 min-w-0 shrink-0 items-center justify-center gap-1 rounded border border-subtle-strong bg-surface-2 px-2 text-[11.5px] text-secondary transition-colors duration-100 hover:bg-hover hover:text-primary disabled:cursor-not-allowed disabled:opacity-40";
-
-export const primaryButtonClass =
-  "inline-flex h-6 min-w-0 shrink-0 items-center justify-center gap-1 rounded bg-accent px-2.5 text-[11.5px] font-medium text-white transition-colors duration-100 hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-40";
-
-export const dangerButtonClass =
-  "inline-flex h-6 min-w-0 shrink-0 items-center justify-center gap-1 rounded border border-danger/35 px-2 text-[11.5px] text-danger transition-colors duration-100 hover:bg-danger-soft disabled:cursor-not-allowed disabled:opacity-40";
-
 export const panelHeaderClass =
   "flex h-9 shrink-0 select-none items-center gap-2 border-b border-subtle bg-panel pl-1.5 pr-2";
 

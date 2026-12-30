@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Input } from "@/components/ui/input";
 
 interface SpreadsheetViewerProps {
   content?: string;
@@ -67,7 +68,7 @@ export default function SpreadsheetViewer({
 
         <div className='relative flex items-center'>
           <i className='bi bi-search text-[12px] absolute left-2.5 text-faint' />
-          <input
+          <Input
             type='text'
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}

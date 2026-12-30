@@ -1,3 +1,5 @@
+import { Button } from "@/components/ui/button";
+
 interface EmptyStateProps {
   onOpenFolder: () => void;
 }
@@ -15,13 +17,9 @@ export default function EmptyState({ onOpenFolder }: EmptyStateProps) {
         </p>
       </div>
       <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={onOpenFolder}
-          className="rounded bg-accent px-3 py-1.5 text-[12px] font-medium text-white transition-colors hover:bg-accent-strong"
-        >
+        <Button type="button" variant="default" onClick={onOpenFolder}>
           Open Folder
-        </button>
+        </Button>
         <span className="flex items-center gap-1.5 text-[11px] text-tertiary">
           <kbd className="rounded border border-subtle-strong bg-surface px-1.5 py-0.5 font-mono text-[10px] text-tertiary">
             Ctrl Shift P

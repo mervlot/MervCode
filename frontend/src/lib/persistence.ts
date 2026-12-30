@@ -79,16 +79,23 @@ export async function loadProjectState(rootPath: string): Promise<ProjectWorkspa
   return normalized;
 }
 
-export async function saveProjectState(state: ProjectWorkspaceState) {
-  saveLastRootPath(state.rootPath);
-  await SaveProjectWorkspaceState(
-    new main.ProjectWorkspaceState({
-      ...state,
-      name: state.name || projectNameFromPath(state.rootPath),
-      tabs: state.tabs ?? [],
-      openDirs: state.openDirs ?? [],
-    }),
-  );
+let pendingSave: Promise<void> = Promise.resolve();
+
+export function saveProjectState(
+  state: ProjectWorkspaceState,
+  options: { updateLastRoot?: boolean } = {},
+): Promise<void> {
+  if (options.updateLastRoot !== false) saveLastRootPath(state.rootPath);
+  const snapshot = new main.ProjectWorkspaceState({
+    ...state,
+    name: state.name || projectNameFromPath(state.rootPath),
+    tabs: state.tabs ?? [],
+    openDirs: state.openDirs ?? [],
+  });
+  // Serialize saves so an older snapshot can never land after a newer one.
+  const next = pendingSave.catch(() => {}).then(() => SaveProjectWorkspaceState(snapshot));
+  pendingSave = next.catch(() => {});
+  return next;
 }
 
 export async function listRecentProjects(): Promise<RecentProject[]> {

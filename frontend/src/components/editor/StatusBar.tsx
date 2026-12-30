@@ -1,3 +1,7 @@
+import { GitBranch } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { GitStatus } from "../../../wailsjs/go/main/App";
 import { TechIcon, technologyForLanguage, technologyIcons } from "../icons";
 
 interface StatusBarProps {
@@ -5,7 +9,13 @@ interface StatusBarProps {
   line?: number;
   column?: number;
   unsavedCount?: number;
-  branch?: string;
+  rootPath?: string | null;
+  onOpenSourceControl?: () => void;
+}
+
+interface GitStatusResult {
+  isRepo: boolean;
+  branch: string;
 }
 
 export default function StatusBar({
@@ -13,38 +23,65 @@ export default function StatusBar({
   line = 1,
   column = 1,
   unsavedCount = 0,
-  branch,
+  rootPath,
+  onOpenSourceControl,
 }: StatusBarProps) {
+  const [branch, setBranch] = useState<string | null>(null);
   const languageLabel = fileType.toUpperCase();
   const languageIcon = technologyForLanguage(fileType);
   const gitBrand = technologyIcons.git;
 
+  useEffect(() => {
+    let cancelled = false;
+    if (!rootPath) {
+      setBranch(null);
+      return;
+    }
+    void (async () => {
+      try {
+        const result = (await GitStatus(rootPath)) as GitStatusResult;
+        if (!cancelled) {
+          setBranch(result?.isRepo && result.branch ? result.branch : null);
+        }
+      } catch {
+        if (!cancelled) setBranch(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [rootPath]);
+
   return (
-    <footer className="flex h-6 shrink-0 select-none items-center justify-between border-t border-subtle bg-panel px-3 text-[10.5px] text-tertiary">
-      <div className="flex items-center gap-3">
-        {branch && gitBrand && (
-          <span className="flex items-center gap-1">
-            <TechIcon brand={gitBrand} size={12} />
-            {branch}
-          </span>
+    <footer className="flex h-[var(--app-statusbar-height)] shrink-0 select-none items-center justify-between border-t border-subtle bg-panel px-2.5 text-[10.5px] text-tertiary">
+      <div className="flex min-w-0 items-center gap-3">
+        {branch && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onOpenSourceControl}
+            className="h-5 min-w-0 gap-1 rounded px-1.5 text-[10.5px] font-normal text-tertiary hover:bg-hover hover:text-primary"
+            title="Open Source Control"
+          >
+            {gitBrand ? <TechIcon brand={gitBrand} size={12} /> : <GitBranch size={12} />}
+            <span className="max-w-40 truncate">{branch}</span>
+          </Button>
         )}
         <span className="flex items-center gap-1">
           {languageIcon && <TechIcon brand={languageIcon} size={12} label={languageLabel} />}
-          <span>{languageLabel}</span>
+          {languageLabel}
         </span>
       </div>
       <div className="flex items-center gap-3">
         {unsavedCount > 0 && (
-          <span className="flex items-center gap-1.5 text-accent-fg">
-            <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+          <span className="text-warning" title={`${unsavedCount} unsaved file(s)`}>
             {unsavedCount} unsaved
           </span>
         )}
-        <span className="tabular-nums">
+        <span>
           Ln {line}, Col {column}
         </span>
-        <span className="text-faint">·</span>
-        <span>UTF-8</span>
       </div>
     </footer>
   );

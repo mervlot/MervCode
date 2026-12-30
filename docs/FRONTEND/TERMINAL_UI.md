@@ -2,9 +2,11 @@
 
 ## Overview
 
-`frontend/src/components/editor/TerminalPanel.tsx` (398 lines) provides tabbed
-integrated terminals using xterm.js. It is the UI half of the cross-platform (go-pty) backend
-described in [`../BACKEND/TERMINAL.md`](../BACKEND/TERMINAL.md).
+`frontend/src/components/editor/TerminalPanel.tsx` provides tabbed integrated
+terminals using xterm.js. It is the UI half of the cross-platform (go-pty) backend
+described in [`../BACKEND/TERMINAL.md`](../BACKEND/TERMINAL.md). The panel is always
+mounted by `Home` inside a `vscode-workbench` `ResizablePane`; hiding/maximizing uses
+CSS classes so live PTYs and xterm instances survive.
 
 ## Dependencies
 
@@ -17,21 +19,18 @@ described in [`../BACKEND/TERMINAL.md`](../BACKEND/TERMINAL.md).
 
 ## Session model
 
-- Each terminal tab has an id and a resolved shell command.
-- `shellById` remembers the shell chosen at creation.
-- Shell resolution from the `defaultShell` setting:
-
-| Setting | Command |
-| --- | --- |
-| `powershell` | `powershell.exe -NoLogo` |
-| `cmd` | `cmd.exe` |
-| other/empty | `powershell.exe -NoLogo` |
-
-`resolveShell` has no `pwsh` case; the settings schema exposes only System Default,
-Windows PowerShell, and Command Prompt.
-
-- A shell is fixed for the lifetime of a session; changing the setting affects only
-  new terminals.
+- Each terminal tab has an id, label, kind (`shell` or `adb`), profile id, and serial.
+- Profiles come from backend `ListTerminalProfiles` (with a Windows fallback list when
+  unavailable): local shells plus ADB device shells. The profile dropdown always opens
+  downward as a portaled Radix `DropdownMenu` (`side="bottom"`, `align="end"`,
+  `avoidCollisions={false}`), with a trigger-rect-measured scrolling max-height.
+- New tabs resolve `defaultShell` (System Default, bash, zsh, sh, Windows PowerShell,
+  or Command Prompt) against detected profiles; unknown/unavailable values fall back to
+  the default shell profile.
+- A profile/shell is fixed for the lifetime of a session; changing the setting affects
+  only new terminals.
+- Session metadata (`profileId`/`serial`) is remembered for reconnecting exited ADB
+  shells and for PTY replay/fit.
 
 ## Lifecycle
 
@@ -43,9 +42,9 @@ sequenceDiagram
     participant G as terminal.go
 
     U->>P: New terminal
-    P->>P: resolveShell(defaultShell)
-    P->>W: StartTerminal(id, shell)
-    W->>G: StartTerminal(id, shell) -> go-pty PTY
+    P->>P: resolveShell(defaultShell) or chosen profile
+    P->>W: StartTerminalProfile(id, profileId, serial)
+    W->>G: StartTerminalProfile -> go-pty PTY
     P->>P: create xterm instance + addons
     P->>W: ResizeTerminal(id, cols, rows)
     G-->>P: terminal:output:<id>
@@ -66,20 +65,32 @@ sequenceDiagram
 
 - `FitAddon` computes cols/rows from the container.
 - `ResizeTerminal` is called after fit and on layout changes.
-- Terminal height is driven by the `terminalHeight` setting and panel drag.
+- Terminal height is driven by the `terminalHeight` setting and the bottom
+  `ResizablePane` sash; double-clicking the sash resets height to 260 px.
+- Maximize hides the editor column via CSS while keeping Monaco and xterm mounted.
 
 ## Rendering options
 
-- Font family/size from terminal settings.
-- Cursor blink from settings.
+- Font family/size/line-height/letter-spacing/minimum-contrast from terminal settings.
+  The System Default stack starts with real monospace families plus Nerd Font fallbacks;
+  saved legacy/`ui-monospace` fonts migrate to it, and legacy `terminalLetterSpacing: 4`
+  migrates to `0`.
+- Cursor style/width/blink and smooth scroll from settings.
 - Scrollback from settings.
-- Theme colors come from the app's CSS variables/theme.
+- Dedicated `XTERM_DARK_THEME` (`#000000` background) and `XTERM_LIGHT_THEME`
+  (`#ffffff` background) palettes follow the active app theme; the `.xterm` viewport
+  has 6px/10px padding and MervCode-styled scrollbar chrome.
 
-## Tabs
+## Header and tabs
 
-- Add, select, and close terminal tabs.
+- Single compact shadcn header with session tabs, new-terminal, profile dropdown,
+  clear, maximize/restore, and close-panel controls; an empty state offers
+  "New Terminal" when there are no sessions.
+- Add, select, and close terminal tabs; exited ADB tabs show a reconnect action.
 - Closing a tab calls `StopTerminal(id)` and disposes the xterm instance.
 - Multiple tabs can run concurrently; each has an independent PTY session.
+- Hiding the panel toggles `.merv-panel-hidden` rather than unmounting the panel, so
+  PTY sessions keep running and scrollback is preserved.
 
 ## Failure handling
 

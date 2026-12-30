@@ -65,6 +65,8 @@ accidentally alter terminal behavior.
 - `SettingsPanel.tsx` is rendered as a full-window page by `Home.tsx` (not an editor
   tab), supports search across fields, and shows grouped results.
 - Each field has getter/setter helpers to read/write nested `EditorSettings` paths.
+- Controls are shadcn/ui components restyled to MervCode tokens (`Select`, `Slider`,
+  `Switch`, `Input`, `Checkbox`, `Button`) wrapped by `components/controls/` where shared.
 
 ### Search behavior
 
@@ -111,9 +113,18 @@ accidentally alter terminal behavior.
 ## Workspace state
 
 - Last root restored on startup.
-- Project tabs/open dirs restored from the backend registry.
+- Project tabs/open dirs restored from the backend registry. Open dirs keep their
+  saved order, restored folders reload their children, and persistence is gated on
+  hydration so startup cannot overwrite saved expanded folders with an empty list.
 - Content is stored with each tab; live content is snapshotted before shutdown.
 - Unknown/missing project state is normalized to an empty state.
+- Tab close state in `useTabManager` is synchronous except for dirty tabs: close
+  requests set a deferred `pendingDiscard` (`kind`, `paths`, optional `path`) that
+  `DiscardChangesDialog` confirms or cancels; confirming applies the close with normal
+  active-tab fallback and editor-ref cleanup. Only the browser `beforeunload` guard
+  remains native.
+- Reveal in Explorer is a state-driven `{ path, nonce }` request from `Home` → `Sidebar`
+  → `ExplorerPanel` (awaiting async root load, retryable via nonce), not a window event.
 
 ## Backend tracing
 

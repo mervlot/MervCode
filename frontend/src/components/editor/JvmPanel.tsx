@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { SelectField } from "@/components/controls/SelectField";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import {
   DetectJDKs,
   GradleBuild,
@@ -25,13 +29,9 @@ import {
 import { main } from "../../../wailsjs/go/models";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import {
-  buttonClass,
-  dangerButtonClass,
   errorText,
-  inputClass,
   monoClass,
   panelHeaderClass,
-  primaryButtonClass,
   sectionBodyClass,
   sectionHeaderClass,
   sectionLabelClass,
@@ -322,23 +322,27 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
   return (
     <div className="flex h-full flex-col overflow-hidden bg-panel text-primary">
       <div className={panelHeaderClass}>
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-xs"
           onClick={onBack}
           title="Back"
           aria-label="Back to Explorer"
-          className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-tertiary transition-colors hover:bg-hover hover:text-primary"
+          className="text-tertiary hover:text-primary"
         >
           <i className="bi bi-chevron-left text-[14px]" />
-        </button>
+        </Button>
         <div className="flex min-w-0 flex-1 items-baseline gap-2">
           <span className="truncate text-[12.5px] font-medium text-primary">Java &amp; Kotlin</span>
           <span className="truncate font-mono text-[10.5px] text-tertiary">
             {resolved ? `JDK ${resolved.major}` : "No JDK"}
           </span>
         </div>
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-xs"
           disabled={busy}
           onClick={() => {
             void loadEnvironment();
@@ -347,10 +351,10 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
           }}
           title="Refresh Java & Kotlin environment"
           aria-label="Refresh Java and Kotlin environment"
-          className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-tertiary transition-colors hover:bg-hover hover:text-primary disabled:opacity-40"
+          className="text-tertiary hover:text-primary disabled:opacity-40"
         >
           <i className={`bi bi-arrow-clockwise text-[12px] ${busy ? "animate-spin" : ""}`} />
-        </button>
+        </Button>
       </div>
 
       <div className="panel-sections min-h-0 flex-1 overflow-y-auto">
@@ -383,21 +387,20 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
                 </div>
               )}
             </div>
-            <label className="block space-y-1">
+            <label htmlFor="merv-jvmpanel-390" className="block space-y-1">
               <span className="text-[11.5px] text-tertiary">Preferred JDK</span>
-              <select
-                className={inputClass}
+              <SelectField
+                id="merv-jvmpanel-390"
                 value={config?.jdkPath || ""}
                 disabled={busy || !config}
-                onChange={(e) => void saveConfig({ jdkPath: e.target.value })}
-              >
-                <option value="">Auto-detect (JAVA_HOME → PATH → discovered)</option>
-                {jdkOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
+                onValueChange={(v) => void saveConfig({ jdkPath: v })}
+                options={[
+                  { value: "", label: "Auto-detect (JAVA_HOME → PATH → discovered)" },
+                  ...jdkOptions,
+                ]}
+                aria-label="Preferred JDK"
+                className="w-full"
+              />
             </label>
             <div className="grid grid-cols-2 gap-2 text-[11.5px] text-tertiary">
               <div>
@@ -497,27 +500,28 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
                 </p>
               </div>
             )}
-            <label className="block space-y-1">
+            <label htmlFor="merv-jvmpanel-502" className="block space-y-1">
               <span className="text-[11.5px] text-tertiary">Kotlin LSP directory override</span>
               <div className="flex min-w-0 gap-1.5">
-                <input
-                  className={inputClass}
+                <Input
+                  id="merv-jvmpanel-502"
+
                   value={kotlinLspPath}
                   placeholder="Auto-detect bundled runtime/kotlin/kotlin-lsp-<platform>"
                   disabled={busy || !config}
                   spellCheck={false}
                   onChange={(e) => setKotlinLspPath(e.target.value)}
                 />
-                <button
+                <Button
                   type="button"
-                  className={buttonClass}
+                  variant="outline" size="xs"
                   disabled={
                     busy || !config || kotlinLspPath.trim() === (config.kotlinLspPath ?? "")
                   }
                   onClick={() => void saveConfig({ kotlinLspPath: kotlinLspPath.trim() })}
                 >
                   Save
-                </button>
+                </Button>
               </div>
             </label>
           </div>
@@ -592,57 +596,57 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
                     </div>
                   </div>
                 ) : null}
-                <label className="flex items-center gap-2 text-[11.5px] text-secondary">
-                  <input
-                    type="checkbox"
+                <label htmlFor="merv-jvmpanel-597" className="flex items-center gap-2 text-[11.5px] text-secondary">
+                  <Checkbox
+                    id="merv-jvmpanel-597"
                     checked={offline}
                     disabled={busy || !config}
-                    onChange={(e) => void saveConfig({ offline: e.target.checked })}
+                    onCheckedChange={(checked) => void saveConfig({ offline: checked === true })}
                   />
                   Offline mode
                 </label>
                 <div className="text-[11px] text-tertiary">{OFFLINE_HINT}</div>
                 <div className="flex flex-wrap gap-1.5">
-                  <button
+                  <Button
                     type="button"
-                    className={primaryButtonClass}
+                    variant="default" size="xs"
                     disabled={busy}
                     onClick={() => void runGradle("Build", () => GradleBuild(rootPath ?? "", []))}
                   >
                     Build
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className={buttonClass}
+                    variant="outline" size="xs"
                     disabled={busy}
                     onClick={() => void runGradle("Test", () => GradleTest(rootPath ?? "", []))}
                   >
                     Test
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className={buttonClass}
+                    variant="outline" size="xs"
                     disabled={busy}
                     onClick={() => void runGradle("Sync", () => GradleSync(rootPath ?? ""))}
                   >
                     Sync
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className={buttonClass}
+                    variant="outline" size="xs"
                     disabled={busy}
                     onClick={() => void runGradle("Clean", () => GradleClean(rootPath ?? ""))}
                   >
                     Clean
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className={dangerButtonClass}
+                    variant="destructive-outline" size="xs"
                     disabled={running !== "gradle"}
                     onClick={() => void GradleCancel()}
                   >
                     Cancel
-                  </button>
+                  </Button>
                 </div>
                 {gradleTasksList.length > 0 && (
                   <details className="-mx-3 border-y border-subtle">
@@ -651,17 +655,17 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
                     </summary>
                     <div className="max-h-48 overflow-auto border-t border-subtle">
                       {gradleTasksList.map((task) => (
-                        <button
-                          type="button"
+                        <Button
+                          type="button" variant="ghost" size="sm"
                           key={task}
                           disabled={busy}
-                          className="block w-full px-3 py-2 text-left font-mono text-[11px] text-secondary transition-colors hover:bg-hover disabled:opacity-40"
+                          className="block h-auto w-full justify-start px-3 py-2 text-left font-mono text-[11px] font-normal text-secondary disabled:opacity-40"
                           onClick={() =>
                             void runGradle(task, () => GradleBuild(rootPath ?? "", [task]))
                           }
                         >
                           {task}
-                        </button>
+                        </Button>
                       ))}
                     </div>
                   </details>
@@ -673,21 +677,22 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
             )}
             <div className="-mx-3 space-y-3 border-t border-subtle px-3 pt-3">
               <div className="flex items-end gap-2">
-                <label className="min-w-0 flex-1 space-y-1">
+                <label htmlFor="merv-jvmpanel-677" className="min-w-0 flex-1 space-y-1">
                   <span className="text-[11.5px] text-tertiary">
                     Install managed Gradle (default 9.9.4)
                   </span>
-                  <input
-                    className={inputClass}
+                  <Input
+                    id="merv-jvmpanel-677"
+
                     value={installVersion}
                     placeholder="9.9.4"
                     disabled={busy}
                     onChange={(e) => setInstallVersion(e.target.value)}
                   />
                 </label>
-                <button
+                <Button
                   type="button"
-                  className={buttonClass}
+                  variant="outline" size="xs"
                   disabled={busy}
                   onClick={() => {
                     const version = installVersion.trim();
@@ -714,7 +719,7 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
                   }}
                 >
                   {installingGradle ? "Installing…" : "Install"}
-                </button>
+                </Button>
               </div>
               {gradleInstallProgress && (
                 <div className="text-[11px] break-words text-tertiary">{gradleInstallProgress}</div>
@@ -740,12 +745,12 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
             {kpm?.error && <div className="text-[11.5px] text-danger">{kpm.error}</div>}
             {kpm?.available && (
               <>
-                <label className="flex items-center gap-2 text-[11.5px] text-secondary">
-                  <input
-                    type="checkbox"
+                <label htmlFor="merv-jvmpanel-744" className="flex items-center gap-2 text-[11.5px] text-secondary">
+                  <Checkbox
+                    id="merv-jvmpanel-744"
                     checked={kpmOffline}
                     disabled={busy || !config}
-                    onChange={(e) => void saveConfig({ kpmOffline: e.target.checked })}
+                    onCheckedChange={(checked) => void saveConfig({ kpmOffline: checked === true })}
                   />
                   KPM offline mode
                 </label>
@@ -763,39 +768,38 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
                       ) : null}
                     </div>
                     <div className="flex flex-wrap gap-1.5">
-                      <button
+                      <Button
                         type="button"
-                        className={primaryButtonClass}
+                        variant="default" size="xs"
                         disabled={busy || !kpmTask}
                         onClick={() =>
                           void runKpm(`kpm ${kpmTask}`, () => KPMRun(rootPath ?? "", kpmTask, []))
                         }
                       >
                         Run task
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
-                        className={dangerButtonClass}
+                        variant="destructive-outline" size="xs"
                         disabled={running !== "kpm"}
                         onClick={() => void KPMKill()}
                       >
                         Cancel
-                      </button>
+                      </Button>
                     </div>
                     <div className="flex min-w-0 gap-1.5">
-                      <select
-                        className={inputClass}
+                      <SelectField
                         value={kpmTask}
                         disabled={busy || kpmTasksList.length === 0}
-                        onChange={(e) => setKpmTask(e.target.value)}
-                      >
-                        {kpmTasksList.length === 0 && <option value="">No tasks</option>}
-                        {kpmTasksList.map((task) => (
-                          <option key={task} value={task}>
-                            {task}
-                          </option>
-                        ))}
-                      </select>
+                        onValueChange={setKpmTask}
+                        options={
+                          kpmTasksList.length === 0
+                            ? [{ value: "", label: "No tasks" }]
+                            : kpmTasksList.map((task) => ({ value: task, label: task }))
+                        }
+                        aria-label="KPM task"
+                        className="w-full"
+                      />
                     </div>
                     <div className="space-y-1">
                       <div className="text-[11.5px] text-tertiary">Dependencies</div>
@@ -822,16 +826,16 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
                       )}
                     </div>
                     <div className="flex min-w-0 gap-1.5">
-                      <input
-                        className={inputClass}
+                      <Input
+
                         placeholder="group:artifact:version"
                         value={coordinateToAdd}
                         disabled={busy}
                         onChange={(e) => setCoordinateToAdd(e.target.value)}
                       />
-                      <button
+                      <Button
                         type="button"
-                        className={buttonClass}
+                        variant="outline" size="xs"
                         disabled={busy || !coordinateToAdd.trim()}
                         onClick={() => {
                           const coordinate = coordinateToAdd.trim();
@@ -841,19 +845,19 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
                         }}
                       >
                         Add
-                      </button>
+                      </Button>
                     </div>
                     <div className="flex min-w-0 gap-1.5">
-                      <input
-                        className={inputClass}
+                      <Input
+
                         placeholder="coordinate to remove"
                         value={coordinateToRemove}
                         disabled={busy}
                         onChange={(e) => setCoordinateToRemove(e.target.value)}
                       />
-                      <button
+                      <Button
                         type="button"
-                        className={dangerButtonClass}
+                        variant="destructive-outline" size="xs"
                         disabled={busy || !coordinateToRemove.trim()}
                         onClick={() => {
                           const coordinate = coordinateToRemove.trim();
@@ -863,7 +867,7 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
                         }}
                       >
                         Remove
-                      </button>
+                      </Button>
                     </div>
                   </>
                 ) : (
@@ -871,32 +875,32 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
                     <div className="text-[11.5px] text-tertiary">
                       No kpm.json in this folder. Create a KPM project:
                     </div>
-                    <input
-                      className={inputClass}
+                    <Input
+
                       placeholder="project name"
                       value={initName}
                       disabled={busy || !projectReady}
                       onChange={(e) => setInitName(e.target.value)}
                     />
                     <div className="flex min-w-0 gap-1.5">
-                      <input
-                        className={inputClass}
+                      <Input
+
                         placeholder="group"
                         value={initGroup}
                         disabled={busy || !projectReady}
                         onChange={(e) => setInitGroup(e.target.value)}
                       />
-                      <input
-                        className={inputClass}
+                      <Input
+
                         placeholder="version"
                         value={initVersion}
                         disabled={busy || !projectReady}
                         onChange={(e) => setInitVersion(e.target.value)}
                       />
                     </div>
-                    <button
+                    <Button
                       type="button"
-                      className={primaryButtonClass}
+                      variant="default" size="xs"
                       disabled={busy || !projectReady}
                       onClick={() =>
                         void runKpm("kpm init", () =>
@@ -912,7 +916,7 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
                       }
                     >
                       Initialise KPM project
-                    </button>
+                    </Button>
                   </>
                 )}
               </>
@@ -928,16 +932,16 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
           <div className={sectionHeaderClass}>
             <span className={sectionLabelClass}>{outputTitle || "Output"}</span>
             {output && (
-              <button
+              <Button
                 type="button"
-                className={buttonClass}
+                variant="outline" size="xs"
                 onClick={() => {
                   setOutput("");
                   setOutputTitle("");
                 }}
               >
                 Clear
-              </button>
+              </Button>
             )}
           </div>
           <div className={sectionBodyClass}>

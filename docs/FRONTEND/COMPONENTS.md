@@ -5,43 +5,50 @@ behavioral inventory, not an exhaustive JSX listing.
 
 ## Shell and chrome
 
+`Home.tsx` composes the `vscode-workbench` layout primitives (`WorkbenchShell`,
+`TitleBar`, `ResizablePane`) with MervCode/shadcn controls. Native OS window
+decorations remain (`main.go` `Frameless: false`).
+
 | Component | Responsibility | Notes |
 | --- | --- | --- |
-| `Header.tsx` | Frameless title bar, window controls, menu, command palette host, git branch, dirty indicator | Uses `window.runtime` minimize/maximize; builds the `Command[]` list. |
-| `TopMenu.tsx` | Menu-bar dropdowns | Calls the open-folder and settings callbacks passed by `Home`. |
-| `ToolBar.tsx` | Toolbar actions | Layout/terminal/sidebar toggles. |
-| `LeftBar.tsx` | Vertical icon rail | Core tabs (Explorer, Search, Source Control), divider, tool tabs (Android, Java & Kotlin, Go), Settings. |
-| `Sidebar.tsx` | Panel host | Resizable; switches between panels inside an `ErrorBoundary` keyed by active tab. |
-| `StatusBar.tsx` | Bottom status | Cursor, language, branch, dirty count. |
-| `Footer.tsx` | Auxiliary status/actions | Complements StatusBar. |
+| `WorkbenchTitleBar.tsx` | Title bar menus, command center, sidebar/terminal toggles | Uses `vscode-workbench` `TitleBar` slots with shadcn `Menubar`/`Button` and lucide icons. |
+| `ActivityBar.tsx` | Vertical icon rail | Core tabs (Explorer, Search, Source Control), tool tabs (Android, Java & Kotlin, Go, C/C++, Rust), Settings. |
+| `Sidebar.tsx` | Panel host | Switches between panels inside an `ErrorBoundary` keyed by active tab; wrapped by `ResizablePane` in `Home`. |
+| `EditorArea.tsx` | Editor column host | Composes `EditorTabs`, `ToolBar`, active viewer/editor, and empty state; keeps inactive tabs mounted. |
+| `EditorTabs.tsx` | Tab strip | Drag reorder, dirty markers, close buttons, context menu (shadcn `ContextMenu`), middle-click close. |
+| `TabContextMenu.tsx` | Shared tab context menu content | Close/close others/close right/close all/copy path/reveal in Explorer. |
+| `StatusBar.tsx` | Bottom status | Cursor, language, indentation, branch, dirty count, Source Control entry. |
+| `ToolBar.tsx` | Editor toolbar actions | Show/hide controls controlled by editor settings. |
 | `EmptyState.tsx` | No-workspace state | Open-folder call to action. |
 | `ErrorBoundary.tsx` | Render error containment | Wraps panels/viewers. |
+| `DiscardChangesDialog.tsx` | Dirty-tab close confirmation | shadcn `AlertDialog` driven by `useTabManager`'s deferred `pendingDiscard` state. |
+| `Footer.tsx` | Legacy auxiliary component | Not mounted by the current shell. |
 
 ## Explorer and workspace
 
 | Component | Responsibility |
 | --- | --- |
-| `ExplorerPanel.tsx` | Lazy tree, file/folder CRUD, rename/delete, context menus, prop-driven open-folder request. |
-| `Workspace.tsx` | Alternate/simple workspace tree built on `FolderDialog`, `ReadDir`, `ReadFile`. |
+| `ExplorerPanel.tsx` | Lazy tree, file/folder CRUD, rename/delete, dialogs/context menus, prop-driven open-folder and reveal requests. |
+| `Workspace.tsx` | Legacy alternate workspace tree; not mounted by the current shell. |
 | `FileTabIcons.tsx` | Tab icon selection. |
-| `src/editor/iconRegistry.tsx` | Extension/folder → icon mapping driven by `vars/icon.json` plus local SVGs. |
+| `src/editor/iconRegistry.tsx` | Legacy file/dir icon map driven by `vars/icon.json` plus local SVGs. |
 
-`ExplorerPanel.tsx` is the primary tree (841 lines). `Workspace.tsx` is a simpler
-older tree component; verify which one the active shell mounts before changing tree
-behavior.
+`ExplorerPanel.tsx` is the mounted tree. Reveal in Explorer is driven by a
+`{ path, nonce }` request passed from `Home` → `Sidebar` → `ExplorerPanel`, which
+waits for its root to load; no window event is dispatched.
 
 ## Tabs and editor area
 
 | Component | Responsibility |
 | --- | --- |
-| `EditorArea.tsx` | Composes tabs + active view; renders empty state. |
-| `TabBar.tsx` | Tab strip, drag reorder, dirty markers, close buttons. |
-| `TabContextMenu.tsx` | Context actions (close, close others, reveal). |
+| `EditorArea.tsx` | Composes `EditorTabs`, toolbar, active view; renders empty state and keeps inactive tabs mounted. |
+| `EditorTabs.tsx` | Tab strip, drag reorder, dirty markers, close buttons, shadcn context menu. |
+| `TabContextMenu.tsx` | Shared context actions (close, close others/right/all, copy path, reveal). |
 | `FileViewer.tsx` | Routes a tab to Editor/ImageViewer/SpreadSheetViewer/media viewers. |
 | `Editor.tsx` (page) | Monaco host and feature lifecycle. |
 | `ImageViewer.tsx` (page) | Zoomable image preview from data URI/base64. |
 | `SpreadSheetViewer.tsx` (page) | CSV/TSV table preview with search. |
-| `SettingsPanel.tsx` | Full-window schema-driven settings page with search, section/group navigation, confirmation reset, and Back/Esc return. |
+| `SettingsPanel.tsx` | Full-window schema-driven settings page with shadcn controls, search, section/group navigation, AlertDialog reset confirmation, and Back/Esc return. |
 
 ## Search and source control
 
@@ -72,17 +79,19 @@ behavior.
 
 ## Shared UI primitives (`components/ui/`)
 
-| Component | Responsibility |
-| --- | --- |
-| `Toggle.tsx` | Animated on/off switch (uses `motion/react`). |
-| `Slider.tsx` | Range input with value readout. |
-| `Select.tsx` | Styled dropdown used by the settings schema. |
+shadcn/ui components (Radix UI primitives + `cmdk`) restyled to MervCode tokens:
+`button`, `checkbox`, `input`, `textarea`, `select`, `slider`, `switch`, `tabs`,
+`dialog`, `alert-dialog`, `dropdown-menu`, `context-menu`, `menubar`, `command`,
+`scroll-area`, `separator`, `badge`, and `tooltip`. Shared settings-field wrappers
+live in `components/controls/` (`SelectField.tsx`). MervCode's palette tokens
+(`bg-surface`, `text-secondary`, `bg-accent`, etc.) are used directly; shadcn's
+default palette CSS variables are not imported.
 
 ## Supporting frontend modules
 
 | Module | Responsibility |
 | --- | --- |
-| `hooks/useTabManager.ts` | Tab state, dirty tracking, drag reorder, cycling. |
+| `hooks/useTabManager.ts` | Tab state, dirty tracking, drag reorder, cycling, deferred dirty-discard confirmation (`pendingDiscard`), reveal-in-Explorer request. |
 | `hooks/useFileOps.ts` | Open/save via Wails, line reveal. |
 | `hooks/useEditorSettings.ts` | Settings load/merge/update/persist. |
 | `lib/persistence.ts` | Last root + project state load/save wrappers. |
@@ -100,8 +109,8 @@ behavior.
 
 ## Duplication / dead-code notes
 
-- `Workspace.tsx` and `ExplorerPanel.tsx` overlap. Confirm mount points before
-  changing file-tree behavior; keeping both risks divergent behavior.
+- `Workspace.tsx`, `Footer.tsx`, and `editor/iconRegistry.tsx` are legacy/unmounted
+  code kept out of the active shell; do not route new features through them.
 - `FileViewer.tsx` imports `detectLang` directly; keep viewer routing consistent
   when adding new viewers.
 - Several dependencies (`@xterm/addon-clipboard`, `@xterm/addon-search`,

@@ -11,7 +11,9 @@ This document lists the tools used to develop, build, validate, and run MervCode
 | Rust toolchain (optional external) | Rust language support | `rustc`, `cargo`, `rustup`, `rust-analyzer`, `rustfmt`, `clippy` detected at runtime from the host; not bundled. |
 | pnpm | Frontend package manager and script runner | Preferred for all frontend commands; configured in `wails.json`. |
 | TypeScript | Frontend static typing | `pnpm --dir frontend run typecheck`. |
-| React | UI framework | React 18. |
+| React | UI framework | React 19. |
+| shadcn/ui + Radix UI | UI controls/dialogs/menus | shadcn/ui components styled to MervCode tokens; Radix primitives for menus/dialogs/selects. |
+| vscode-workbench | Layout primitives | Used for shell layout/resizable panes/title-bar CSS primitives; interactive controls remain MervCode/shadcn. |
 | Vite | Frontend build/dev server | Used by Wails hooks. |
 | Tailwind CSS 4 | Styling | Via `@tailwindcss/vite`. |
 | Biome | Frontend lint/format checking | `pnpm --dir frontend run lint`. |

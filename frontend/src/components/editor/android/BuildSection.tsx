@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { SelectField } from "@/components/controls/SelectField";
+import { Button } from "@/components/ui/button";
 import {
   AdbInstall,
   AdbStartApp,
@@ -10,11 +12,8 @@ import {
 import type { main } from "../../../../wailsjs/go/models";
 import { EventsOn } from "../../../../wailsjs/runtime/runtime";
 import {
-  buttonClass,
   errorText,
-  inputClass,
   monoClass,
-  primaryButtonClass,
   sectionBodyClass,
   sectionHeaderClass,
   sectionLabelClass,
@@ -173,14 +172,14 @@ export default function BuildSection({ rootPath, serial }: BuildSectionProps) {
       <div className={sectionHeaderClass}>
         <span className={sectionLabelClass}>Build &amp; run</span>
         <div className="flex items-center gap-1">
-          <button
+          <Button
             type="button"
-            className={buttonClass}
+            variant="outline" size="xs"
             disabled={loading || running}
             onClick={() => void loadProject()}
           >
             {loading ? "Scanning…" : "Rescan"}
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -209,67 +208,63 @@ export default function BuildSection({ rootPath, serial }: BuildSectionProps) {
             </div>
 
             <div className="grid grid-cols-2 gap-1">
-              <label className="space-y-0.5">
+              <label htmlFor="merv-buildsection-211" className="space-y-0.5">
                 <span className="text-[10px] text-tertiary">Variant</span>
-                <select
-                  className={inputClass}
+                <SelectField
+                  id="merv-buildsection-211"
                   value={variant}
-                  onChange={(e) => setVariant(e.target.value)}
-                >
-                  {(project.variants ?? ["debug", "release"]).map((v) => (
-                    <option key={v} value={v}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
+                  onValueChange={setVariant}
+                  options={(project.variants ?? ["debug", "release"]).map((v) => ({ value: v, label: v }))}
+                  aria-label="Variant"
+                  className="w-full"
+                />
               </label>
-              <label className="space-y-0.5">
+              <label htmlFor="merv-buildsection-221" className="space-y-0.5">
                 <span className="text-[10px] text-tertiary">Module</span>
-                <select
-                  className={inputClass}
+                <SelectField
+                  id="merv-buildsection-221"
                   value={module}
-                  onChange={(e) => setModule(e.target.value)}
-                >
-                  <option value="">root project</option>
-                  {project.modules
-                    .filter((m) => m.path && m.path !== ".")
-                    .map((m) => (
-                      <option key={m.path} value={m.name}>
-                        {m.name}
-                      </option>
-                    ))}
-                </select>
+                  onValueChange={setModule}
+                  options={[
+                    { value: "", label: "root project" },
+                    ...project.modules
+                      .filter((m) => m.path && m.path !== ".")
+                      .map((m) => ({ value: m.name, label: m.name })),
+                  ]}
+                  aria-label="Module"
+                  className="w-full"
+                />
               </label>
             </div>
 
             <div className="flex flex-wrap gap-1">
-              <button
+              <Button
                 type="button"
-                className={primaryButtonClass}
+                variant="default" size="xs"
                 disabled={running || !project.gradleAvailable}
                 onClick={() => void build()}
               >
                 Build
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                className={primaryButtonClass}
+                variant="default" size="xs"
                 disabled={running || !project.gradleAvailable || !serial}
                 onClick={() => void buildAndRun()}
                 title={!serial ? "Select an authorized device to run" : "Build, install and launch"}
               >
                 Run
-              </button>
+              </Button>
               {running && (
-                <button
+                <Button
                   type="button"
-                  className={buttonClass}
+                  variant="outline" size="xs"
                   onClick={() => {
                     void CancelAndroidBuild().catch((err) => setError(errorText(err)));
                   }}
                 >
                   Cancel
-                </button>
+                </Button>
               )}
             </div>
 
@@ -287,34 +282,30 @@ export default function BuildSection({ rootPath, serial }: BuildSectionProps) {
             {apks.length > 0 && (
               <div className="space-y-1">
                 <span className="text-[10px] uppercase tracking-wider text-tertiary">APK</span>
-                <select
-                  className={inputClass}
+                <SelectField
                   value={selectedApk}
-                  onChange={(e) => setSelectedApk(e.target.value)}
-                >
-                  {apks.map((apk) => (
-                    <option key={apk} value={apk}>
-                      {shortPath(apk, 56)}
-                    </option>
-                  ))}
-                </select>
+                  onValueChange={setSelectedApk}
+                  options={apks.map((apk) => ({ value: apk, label: shortPath(apk, 56) }))}
+                  aria-label="APK"
+                  className="w-full"
+                />
                 <div className="flex flex-wrap gap-1">
-                  <button
+                  <Button
                     type="button"
-                    className={buttonClass}
+                    variant="outline" size="xs"
                     disabled={running || !selectedApk || !serial}
                     onClick={() => void installSelected()}
                   >
                     Install APK
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className={buttonClass}
+                    variant="outline" size="xs"
                     disabled={!serial || !project.applicationId}
                     onClick={() => void launchApp()}
                   >
                     Launch app
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}

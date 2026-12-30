@@ -1,4 +1,6 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { SearchInWorkspace } from "../../../wailsjs/go/main/App";
 import { FileTabIcon } from "./FileTabIcons";
 
@@ -111,39 +113,43 @@ export default function SearchPanel({ rootPath, onResultOpen }: SearchPanelProps
           Search
         </span>
         {hasQuery && (
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-xs"
             onClick={() => setQuery("")}
             title="Clear search"
             aria-label="Clear search"
-            className="flex h-6 w-6 items-center justify-center rounded text-tertiary transition-colors hover:bg-hover hover:text-primary"
+            className="size-6 text-tertiary hover:text-primary"
           >
             <i className="bi bi-x-lg text-[11px]" />
-          </button>
+          </Button>
         )}
       </div>
 
       <div className="shrink-0 border-b border-subtle p-2">
         <div className="relative flex items-center">
           <i className="bi bi-search pointer-events-none absolute left-2.5 text-[12px] text-tertiary" />
-          <input
+          <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={rootPath ? "Search in workspace" : "Open a folder to search"}
             aria-label="Search in workspace"
             spellCheck={false}
             disabled={!rootPath}
-            className="h-7 w-full rounded border border-subtle-strong bg-surface-2 pl-7 pr-7 text-[12px] text-primary outline-none transition-colors placeholder:text-faint hover:border-(--border-strong) focus:border-(--border-focus) disabled:cursor-not-allowed disabled:opacity-50"
+            className="h-7 w-full pl-7 pr-7"
           />
           {query && (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-xs"
               onClick={() => setQuery("")}
               aria-label="Clear search"
-              className="absolute right-1.5 flex h-5 w-5 items-center justify-center rounded text-tertiary transition-colors hover:bg-hover hover:text-primary"
+              className="absolute right-1.5 size-5 text-tertiary hover:text-primary"
             >
               <i className="bi bi-x text-[12px]" />
-            </button>
+            </Button>
           )}
         </div>
         {hasQuery && rootPath && !loading && !error && (
@@ -192,12 +198,12 @@ export default function SearchPanel({ rootPath, onResultOpen }: SearchPanelProps
                   </span>
                 </div>
                 {matches.map((m) => (
-                  <button
-                    type="button"
+                  <Button
+                    type="button" variant="ghost" size="sm"
                     key={`${path}-${m.line}-${m.preview}`}
                     onClick={() => onResultOpen(path, m.line)}
                     title={`${path}:${m.line}`}
-                    className="flex h-6 w-full items-center gap-2 px-3 text-left text-[11.5px] transition-colors hover:bg-hover"
+                    className="h-auto w-full justify-start gap-2 px-3 py-1 text-left text-[11.5px] font-normal"
                   >
                     <span className="w-7 shrink-0 text-right font-mono text-[10.5px] tabular-nums text-faint">
                       {m.line}
@@ -205,7 +211,7 @@ export default function SearchPanel({ rootPath, onResultOpen }: SearchPanelProps
                     <span className="min-w-0 flex-1 truncate font-mono text-secondary">
                       <HighlightedPreview text={m.preview} query={query} />
                     </span>
-                  </button>
+                  </Button>
                 ))}
               </div>
             );

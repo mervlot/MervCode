@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { SelectField } from "@/components/controls/SelectField";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import {
   GetRustConfig,
   InstallTools,
@@ -19,13 +23,9 @@ import {
 import type { main } from "../../../wailsjs/go/models";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import {
-  buttonClass,
-  dangerButtonClass,
   errorText,
-  inputClass,
   monoClass,
   panelHeaderClass,
-  primaryButtonClass,
   sectionBodyClass,
   sectionHeaderClass,
   sectionLabelClass,
@@ -438,15 +438,17 @@ export default function RustPanel({ onBack, rootPath }: RustPanelProps) {
   return (
     <div className="flex h-full flex-col overflow-hidden bg-panel text-primary">
       <div className={panelHeaderClass}>
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-xs"
           onClick={onBack}
           title="Back"
           aria-label="Back to Explorer"
-          className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-tertiary transition-colors hover:bg-hover hover:text-primary"
+          className="text-tertiary hover:text-primary"
         >
           <i className="bi bi-chevron-left text-[14px]" />
-        </button>
+        </Button>
         <div className="flex min-w-0 flex-1 items-baseline gap-2">
           <span className="truncate text-[12.5px] font-medium text-primary">Rust</span>
           {selected && (
@@ -455,9 +457,11 @@ export default function RustPanel({ onBack, rootPath }: RustPanelProps) {
             </span>
           )}
         </div>
-        <button
+        <Button
           type="button"
-          className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-tertiary transition-colors hover:bg-hover hover:text-primary"
+          variant="ghost"
+          size="icon-xs"
+          className="text-tertiary hover:text-primary"
           onClick={() => {
             setError(null);
             setMessage(null);
@@ -467,7 +471,7 @@ export default function RustPanel({ onBack, rootPath }: RustPanelProps) {
           title="Refresh Rust environment"
         >
           <i className={`bi bi-arrow-clockwise text-[12px] ${projectBusy ? "animate-spin" : ""}`} />
-        </button>
+        </Button>
       </div>
 
       <div className="panel-sections min-h-0 flex-1 overflow-y-auto">
@@ -640,14 +644,14 @@ export default function RustPanel({ onBack, rootPath }: RustPanelProps) {
                 <span className="text-[10.5px] leading-snug text-tertiary">
                   rustup is functional and can add missing components.
                 </span>
-                <button
+                <Button
                   type="button"
-                  className={buttonClass}
+                  variant="outline" size="xs"
                   disabled={projectBusy}
                   onClick={() => void installComponents()}
                 >
                   Install missing
-                </button>
+                </Button>
               </div>
             ) : (
               tools.some((tool) => !tool.functional && tool.id !== "rustup") && (
@@ -681,14 +685,14 @@ export default function RustPanel({ onBack, rootPath }: RustPanelProps) {
         <section>
           <div className={sectionHeaderClass}>
             <span className={sectionLabelClass}>Cargo settings</span>
-            <button
+            <Button
               type="button"
-              className={buttonClass}
+              variant="outline" size="xs"
               disabled={!cfg || projectBusy}
               onClick={() => void saveConfig()}
             >
               {busy === "save-config" ? "Saving…" : "Save"}
-            </button>
+            </Button>
           </div>
           <div className={sectionBodyClass}>
             {!cfg ? (
@@ -696,24 +700,26 @@ export default function RustPanel({ onBack, rootPath }: RustPanelProps) {
             ) : (
               <>
                 <div className="grid grid-cols-2 gap-1.5">
-                  <label className="min-w-0 space-y-1">
+                  <label htmlFor="merv-rustpanel-703" className="min-w-0 space-y-1">
                     <span className="block text-[10.5px] text-tertiary">Profile</span>
-                    <select
-                      className={inputClass}
+                    <SelectField
+                      id="merv-rustpanel-703"
                       value={profile}
-                      onChange={(e) =>
-                        setProfile(e.target.value === "release" ? "release" : "debug")
-                      }
+                      onValueChange={(v) => setProfile(v === "release" ? "release" : "debug")}
                       disabled={projectBusy}
-                    >
-                      <option value="debug">debug</option>
-                      <option value="release">release</option>
-                    </select>
+                      options={[
+                        { value: "debug", label: "debug" },
+                        { value: "release", label: "release" },
+                      ]}
+                      aria-label="Profile"
+                      className="w-full"
+                    />
                   </label>
-                  <label className="min-w-0 space-y-1">
+                  <label htmlFor="merv-rustpanel-717" className="min-w-0 space-y-1">
                     <span className="block text-[10.5px] text-tertiary">Target</span>
-                    <input
-                      className={`${inputClass} font-mono`}
+                    <Input
+                      id="merv-rustpanel-717"
+                      className="font-mono"
                       placeholder="host default"
                       value={target}
                       onChange={(e) => setTarget(e.target.value)}
@@ -721,10 +727,11 @@ export default function RustPanel({ onBack, rootPath }: RustPanelProps) {
                     />
                   </label>
                 </div>
-                <label className="block min-w-0 space-y-1">
+                <label htmlFor="merv-rustpanel-728" className="block min-w-0 space-y-1">
                   <span className="block text-[10.5px] text-tertiary">Toolchain override</span>
-                  <input
-                    className={`${inputClass} font-mono`}
+                  <Input
+                    id="merv-rustpanel-728"
+                    className="font-mono"
                     placeholder="e.g. stable or nightly"
                     value={cfg.toolchain}
                     onChange={(e) => updateCfg({ toolchain: e.target.value })}
@@ -732,38 +739,39 @@ export default function RustPanel({ onBack, rootPath }: RustPanelProps) {
                   />
                 </label>
                 <div className="flex flex-wrap gap-x-3 gap-y-1.5 text-[10.5px] text-secondary">
-                  <label className="flex items-center gap-1.5">
-                    <input
-                      type="checkbox"
+                  <label htmlFor="merv-rustpanel-739" className="flex items-center gap-1.5">
+                    <Checkbox
+                      id="merv-rustpanel-739"
                       checked={Boolean(cfg.offline)}
-                      onChange={(e) => updateCfg({ offline: e.target.checked })}
+                      onCheckedChange={(checked) => updateCfg({ offline: checked === true })}
                       disabled={projectBusy}
                     />
                     Offline
                   </label>
-                  <label className="flex items-center gap-1.5">
-                    <input
-                      type="checkbox"
+                  <label htmlFor="merv-rustpanel-747" className="flex items-center gap-1.5">
+                    <Checkbox
+                      id="merv-rustpanel-747"
                       checked={Boolean(cfg.locked)}
-                      onChange={(e) => updateCfg({ locked: e.target.checked })}
+                      onCheckedChange={(checked) => updateCfg({ locked: checked === true })}
                       disabled={projectBusy}
                     />
                     Locked
                   </label>
-                  <label className="flex items-center gap-1.5">
-                    <input
-                      type="checkbox"
+                  <label htmlFor="merv-rustpanel-755" className="flex items-center gap-1.5">
+                    <Checkbox
+                      id="merv-rustpanel-755"
                       checked={Boolean(cfg.allFeatures)}
-                      onChange={(e) => updateCfg({ allFeatures: e.target.checked })}
+                      onCheckedChange={(checked) => updateCfg({ allFeatures: checked === true })}
                       disabled={projectBusy}
                     />
                     All features
                   </label>
                 </div>
-                <label className="block min-w-0 space-y-1">
+                <label htmlFor="merv-rustpanel-764" className="block min-w-0 space-y-1">
                   <span className="block text-[10.5px] text-tertiary">Features</span>
-                  <input
-                    className={`${inputClass} font-mono`}
+                  <Input
+                    id="merv-rustpanel-764"
+                    className="font-mono"
                     placeholder="feature-a, feature-b"
                     value={featuresText}
                     onChange={(e) => setFeaturesText(e.target.value)}
@@ -780,50 +788,55 @@ export default function RustPanel({ onBack, rootPath }: RustPanelProps) {
                     Custom tool paths
                   </summary>
                   <div className="space-y-2 border-t border-subtle px-2.5 py-2.5">
-                    <label className="block min-w-0 space-y-1">
+                    <label htmlFor="merv-rustpanel-784" className="block min-w-0 space-y-1">
                       <span className="block text-[10px] text-tertiary">rustc executable</span>
-                      <input
-                        className={`${inputClass} font-mono`}
+                      <Input
+                        id="merv-rustpanel-784"
+                        className="font-mono"
                         placeholder="auto-detect"
                         value={cfg.rustcPath}
                         onChange={(e) => updateCfg({ rustcPath: e.target.value })}
                         disabled={projectBusy}
                       />
                     </label>
-                    <label className="block min-w-0 space-y-1">
+                    <label htmlFor="merv-rustpanel-794" className="block min-w-0 space-y-1">
                       <span className="block text-[10px] text-tertiary">cargo executable</span>
-                      <input
-                        className={`${inputClass} font-mono`}
+                      <Input
+                        id="merv-rustpanel-794"
+                        className="font-mono"
                         placeholder="auto-detect"
                         value={cfg.cargoPath}
                         onChange={(e) => updateCfg({ cargoPath: e.target.value })}
                         disabled={projectBusy}
                       />
                     </label>
-                    <label className="block min-w-0 space-y-1">
+                    <label htmlFor="merv-rustpanel-804" className="block min-w-0 space-y-1">
                       <span className="block text-[10px] text-tertiary">rustup executable</span>
-                      <input
-                        className={`${inputClass} font-mono`}
+                      <Input
+                        id="merv-rustpanel-804"
+                        className="font-mono"
                         placeholder="auto-detect"
                         value={cfg.rustupPath}
                         onChange={(e) => updateCfg({ rustupPath: e.target.value })}
                         disabled={projectBusy}
                       />
                     </label>
-                    <label className="block min-w-0 space-y-1">
+                    <label htmlFor="merv-rustpanel-814" className="block min-w-0 space-y-1">
                       <span className="block text-[10px] text-tertiary">rust-analyzer executable</span>
-                      <input
-                        className={`${inputClass} font-mono`}
+                      <Input
+                        id="merv-rustpanel-814"
+                        className="font-mono"
                         placeholder="auto-detect"
                         value={cfg.analyzerPath}
                         onChange={(e) => updateCfg({ analyzerPath: e.target.value })}
                         disabled={projectBusy}
                       />
                     </label>
-                    <label className="block min-w-0 space-y-1">
+                    <label htmlFor="merv-rustpanel-824" className="block min-w-0 space-y-1">
                       <span className="block text-[10px] text-tertiary">rustfmt executable</span>
-                      <input
-                        className={`${inputClass} font-mono`}
+                      <Input
+                        id="merv-rustpanel-824"
+                        className="font-mono"
                         placeholder="auto-detect"
                         value={cfg.rustfmtPath}
                         onChange={(e) => updateCfg({ rustfmtPath: e.target.value })}
@@ -923,27 +936,29 @@ export default function RustPanel({ onBack, rootPath }: RustPanelProps) {
               </div>
             ) : (
               <>
-                <label className="block min-w-0 space-y-1">
+                <label htmlFor="merv-rustpanel-927" className="block min-w-0 space-y-1">
                   <span className="block text-[10.5px] text-tertiary">Package</span>
-                  <select
-                    className={inputClass}
+                  <SelectField
+                    id="merv-rustpanel-927"
                     value={pkg}
-                    onChange={(e) => setPkg(e.target.value)}
+                    onValueChange={setPkg}
                     disabled={projectBusy}
-                  >
-                    <option value="">Default / workspace root</option>
-                    {packages.map((p) => (
-                      <option key={p.manifestPath} value={p.name}>
-                        {p.name}
-                        {p.kind ? ` (${p.kind})` : ""}
-                      </option>
-                    ))}
-                  </select>
+                    options={[
+                      { value: "", label: "Default / workspace root" },
+                      ...packages.map((p) => ({
+                        value: p.name,
+                        label: `${p.name}${p.kind ? ` (${p.kind})` : ""}`,
+                      })),
+                    ]}
+                    aria-label="Package"
+                    className="w-full"
+                  />
                 </label>
-                <label className="block min-w-0 space-y-1">
+                <label htmlFor="merv-rustpanel-944" className="block min-w-0 space-y-1">
                   <span className="block text-[10.5px] text-tertiary">Run arguments</span>
-                  <input
-                    className={`${inputClass} font-mono`}
+                  <Input
+                    id="merv-rustpanel-944"
+                    className="font-mono"
                     placeholder="e.g. --name Rust"
                     value={runArgs}
                     onChange={(e) => setRunArgs(e.target.value)}
@@ -951,9 +966,9 @@ export default function RustPanel({ onBack, rootPath }: RustPanelProps) {
                   />
                 </label>
                 <div className="grid grid-cols-2 gap-1.5">
-                  <button
+                  <Button
                     type="button"
-                    className={`${buttonClass} w-full`}
+                    variant="outline" size="xs" className="w-full"
                     disabled={projectBusy}
                     onClick={() =>
                       void runAction("cargo build", () =>
@@ -962,10 +977,10 @@ export default function RustPanel({ onBack, rootPath }: RustPanelProps) {
                     }
                   >
                     Build
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className={`${primaryButtonClass} w-full`}
+                    variant="default" size="xs" className="w-full"
                     disabled={projectBusy}
                     onClick={() =>
                       void runAction("cargo run", () =>
@@ -974,10 +989,10 @@ export default function RustPanel({ onBack, rootPath }: RustPanelProps) {
                     }
                   >
                     Run
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className={`${buttonClass} w-full`}
+                    variant="outline" size="xs" className="w-full"
                     disabled={projectBusy}
                     onClick={() =>
                       void runAction("cargo check", () =>
@@ -986,10 +1001,10 @@ export default function RustPanel({ onBack, rootPath }: RustPanelProps) {
                     }
                   >
                     Check
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className={`${buttonClass} w-full`}
+                    variant="outline" size="xs" className="w-full"
                     disabled={projectBusy}
                     onClick={() =>
                       void runAction("cargo test", () =>
@@ -998,12 +1013,12 @@ export default function RustPanel({ onBack, rootPath }: RustPanelProps) {
                     }
                   >
                     Test
-                  </button>
+                  </Button>
                 </div>
                 <div className="grid grid-cols-3 gap-1.5">
-                  <button
+                  <Button
                     type="button"
-                    className={`${buttonClass} w-full`}
+                    variant="outline" size="xs" className="w-full"
                     disabled={projectBusy}
                     onClick={() =>
                       void runAction("cargo clippy", () =>
@@ -1012,23 +1027,23 @@ export default function RustPanel({ onBack, rootPath }: RustPanelProps) {
                     }
                   >
                     Clippy
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className={`${buttonClass} w-full`}
+                    variant="outline" size="xs" className="w-full"
                     disabled={projectBusy}
                     onClick={() => void runAction("cargo fmt", () => RustFormat(rootPath))}
                   >
                     Format
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className={`${dangerButtonClass} w-full`}
+                    variant="destructive-outline" size="xs" className="w-full"
                     disabled={projectBusy}
                     onClick={() => void runAction("cargo clean", () => RustClean(rootPath, pkg))}
                   >
                     Clean
-                  </button>
+                  </Button>
                 </div>
                 <div className="text-[10px] leading-snug text-tertiary">
                   Uses profile <span className="font-mono text-secondary">{profile}</span>
@@ -1043,13 +1058,13 @@ export default function RustPanel({ onBack, rootPath }: RustPanelProps) {
                   . Action output streams below and can be cancelled while running.
                 </div>
                 {running && activeRunId && (
-                  <button
+                  <Button
                     type="button"
-                    className={`${dangerButtonClass} w-full`}
+                    variant="destructive-outline" size="xs" className="w-full"
                     onClick={() => void cancelActive()}
                   >
                     Cancel running Cargo action
-                  </button>
+                  </Button>
                 )}
               </>
             )}
@@ -1071,20 +1086,22 @@ export default function RustPanel({ onBack, rootPath }: RustPanelProps) {
             ) : (
               <>
                 <div className="grid grid-cols-2 gap-1.5">
-                  <label className="min-w-0 space-y-1">
+                  <label htmlFor="merv-rustpanel-1075" className="min-w-0 space-y-1">
                     <span className="block text-[10.5px] text-tertiary">Name</span>
-                    <input
-                      className={`${inputClass} font-mono`}
+                    <Input
+                      id="merv-rustpanel-1075"
+                      className="font-mono"
                       placeholder="crate name"
                       value={depName}
                       onChange={(e) => setDepName(e.target.value)}
                       disabled={projectBusy}
                     />
                   </label>
-                  <label className="min-w-0 space-y-1">
+                  <label htmlFor="merv-rustpanel-1085" className="min-w-0 space-y-1">
                     <span className="block text-[10.5px] text-tertiary">Version</span>
-                    <input
-                      className={`${inputClass} font-mono`}
+                    <Input
+                      id="merv-rustpanel-1085"
+                      className="font-mono"
                       placeholder="optional"
                       value={depVersion}
                       onChange={(e) => setDepVersion(e.target.value)}
@@ -1092,30 +1109,33 @@ export default function RustPanel({ onBack, rootPath }: RustPanelProps) {
                     />
                   </label>
                 </div>
-                <label className="block min-w-0 space-y-1">
+                <label htmlFor="merv-rustpanel-1096" className="block min-w-0 space-y-1">
                   <span className="block text-[10.5px] text-tertiary">Local path</span>
-                  <input
-                    className={`${inputClass} font-mono`}
+                  <Input
+                    id="merv-rustpanel-1096"
+                    className="font-mono"
                     placeholder="path to crate (optional)"
                     value={depPath}
                     onChange={(e) => setDepPath(e.target.value)}
                     disabled={projectBusy}
                   />
                 </label>
-                <label className="block min-w-0 space-y-1">
+                <label htmlFor="merv-rustpanel-1106" className="block min-w-0 space-y-1">
                   <span className="block text-[10.5px] text-tertiary">Git URL</span>
-                  <input
-                    className={`${inputClass} font-mono`}
+                  <Input
+                    id="merv-rustpanel-1106"
+                    className="font-mono"
                     placeholder="https://… (name required)"
                     value={depGit}
                     onChange={(e) => setDepGit(e.target.value)}
                     disabled={projectBusy}
                   />
                 </label>
-                <label className="block min-w-0 space-y-1">
+                <label htmlFor="merv-rustpanel-1116" className="block min-w-0 space-y-1">
                   <span className="block text-[10.5px] text-tertiary">Features</span>
-                  <input
-                    className={`${inputClass} font-mono`}
+                  <Input
+                    id="merv-rustpanel-1116"
+                    className="font-mono"
                     placeholder="feature-a, feature-b"
                     value={depFeatures}
                     onChange={(e) => setDepFeatures(e.target.value)}
@@ -1123,60 +1143,60 @@ export default function RustPanel({ onBack, rootPath }: RustPanelProps) {
                   />
                 </label>
                 <div className="flex flex-wrap gap-x-3 gap-y-1.5 text-[10.5px] text-secondary">
-                  <label className="flex items-center gap-1.5">
-                    <input
-                      type="checkbox"
+                  <label htmlFor="merv-rustpanel-1127" className="flex items-center gap-1.5">
+                    <Checkbox
+                      id="merv-rustpanel-1127"
                       checked={depOptional}
-                      onChange={(e) => setDepOptional(e.target.checked)}
+                      onCheckedChange={(checked) => setDepOptional(checked === true)}
                       disabled={projectBusy}
                     />
                     Optional
                   </label>
-                  <label className="flex items-center gap-1.5">
-                    <input
-                      type="checkbox"
+                  <label htmlFor="merv-rustpanel-1135" className="flex items-center gap-1.5">
+                    <Checkbox
+                      id="merv-rustpanel-1135"
                       checked={depDev}
-                      onChange={(e) => setDepDev(e.target.checked)}
+                      onCheckedChange={(checked) => setDepDev(checked === true)}
                       disabled={projectBusy}
                     />
                     Dev
                   </label>
-                  <label className="flex items-center gap-1.5">
-                    <input
-                      type="checkbox"
+                  <label htmlFor="merv-rustpanel-1143" className="flex items-center gap-1.5">
+                    <Checkbox
+                      id="merv-rustpanel-1143"
                       checked={depBuild}
-                      onChange={(e) => setDepBuild(e.target.checked)}
+                      onCheckedChange={(checked) => setDepBuild(checked === true)}
                       disabled={projectBusy}
                     />
                     Build
                   </label>
-                  <label className="flex items-center gap-1.5">
-                    <input
-                      type="checkbox"
+                  <label htmlFor="merv-rustpanel-1151" className="flex items-center gap-1.5">
+                    <Checkbox
+                      id="merv-rustpanel-1151"
                       checked={depNoDefault}
-                      onChange={(e) => setDepNoDefault(e.target.checked)}
+                      onCheckedChange={(checked) => setDepNoDefault(checked === true)}
                       disabled={projectBusy}
                     />
                     No default features
                   </label>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
-                  <button
+                  <Button
                     type="button"
-                    className={`${primaryButtonClass} w-full`}
+                    variant="default" size="xs" className="w-full"
                     disabled={projectBusy}
                     onClick={() => void addDependency()}
                   >
                     Add dependency
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className={`${dangerButtonClass} w-full`}
+                    variant="destructive-outline" size="xs" className="w-full"
                     disabled={projectBusy}
                     onClick={() => void removeDependency()}
                   >
                     Remove dependency
-                  </button>
+                  </Button>
                 </div>
               </>
             )}
@@ -1188,50 +1208,49 @@ export default function RustPanel({ onBack, rootPath }: RustPanelProps) {
             <span className={sectionLabelClass}>Create project</span>
           </div>
           <div className={sectionBodyClass}>
-            <label className="block min-w-0 space-y-1">
+            <label htmlFor="merv-rustpanel-1188" className="block min-w-0 space-y-1">
               <span className="block text-[10.5px] text-tertiary">Template</span>
-              <select
-                className={inputClass}
+              <SelectField
+                id="merv-rustpanel-1188"
                 value={createKind}
-                onChange={(e) => setCreateKind(e.target.value)}
+                onValueChange={setCreateKind}
                 disabled={projectBusy}
-              >
-                {CREATE_KINDS.map((kind) => (
-                  <option key={kind.value} value={kind.value}>
-                    {kind.label}
-                  </option>
-                ))}
-              </select>
+                options={CREATE_KINDS.map((kind) => ({ value: kind.value, label: kind.label }))}
+                aria-label="Template"
+                className="w-full"
+              />
             </label>
-            <label className="block min-w-0 space-y-1">
+            <label htmlFor="merv-rustpanel-1199" className="block min-w-0 space-y-1">
               <span className="block text-[10.5px] text-tertiary">Package / folder name</span>
-              <input
-                className={`${inputClass} font-mono`}
+              <Input
+                id="merv-rustpanel-1199"
+                className="font-mono"
                 placeholder="hello_world"
                 value={createName}
                 onChange={(e) => setCreateName(e.target.value)}
                 disabled={projectBusy}
               />
             </label>
-            <label className="block min-w-0 space-y-1">
+            <label htmlFor="merv-rustpanel-1209" className="block min-w-0 space-y-1">
               <span className="block text-[10.5px] text-tertiary">Parent folder</span>
               <div className="flex min-w-0 gap-1.5">
-                <input
-                  className={`${inputClass} min-w-0 flex-1 font-mono`}
+                <Input
+                  id="merv-rustpanel-1209"
+                  className="min-w-0 flex-1 font-mono"
                   placeholder="/path/to/parent"
                   value={createParent}
                   onChange={(e) => setCreateParent(e.target.value)}
                   disabled={projectBusy}
                 />
                 {rootPath && (
-                  <button
+                  <Button
                     type="button"
-                    className={buttonClass}
+                    variant="outline" size="xs"
                     disabled={projectBusy}
                     onClick={() => setCreateParent(rootPath)}
                   >
                     Workspace
-                  </button>
+                  </Button>
                 )}
               </div>
             </label>
@@ -1241,14 +1260,14 @@ export default function RustPanel({ onBack, rootPath }: RustPanelProps) {
             >
               Target: {createDestination || "—"}
             </div>
-            <button
+            <Button
               type="button"
-              className={`${primaryButtonClass} w-full`}
+              variant="default" size="xs" className="w-full"
               disabled={projectBusy || !createName.trim() || !createDestination}
               onClick={() => void createProject()}
             >
               Create project
-            </button>
+            </Button>
             <div className="text-[10px] leading-snug text-tertiary">
               Creates real Cargo source files. Refuses to overwrite a non-empty directory.
             </div>

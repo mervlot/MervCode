@@ -33,7 +33,9 @@ localStorage["mervcode:editorSettings"]
 
 The full-window Settings page (opened from the activity bar, app menu, command palette, or `Ctrl/Cmd+,`) exposes a **Reset Defaults** button with confirmation. It resets editor and terminal settings to `defaultEditorSettings` and restores the dark theme. Press `Esc` or **Back** to return to the workspace without losing open tabs.
 
-The Settings page uses flat, compact rows with 3–4px radii and no card-heavy chrome. The dark theme is pure black (`#000000`) with blue accents (`#3b82f6`); the light theme uses a white canvas and ghost-white (`#fafafa`) chrome with blue accents (`#0078d4`). No gradients or glow effects are used.
+The Settings page uses shadcn/ui controls (Radix `Select`/`Slider`/`Switch`, native-style `Input`, `Button`, `AlertDialog`) restyled to MervCode tokens in flat, compact rows with 3–4px radii and no card-heavy chrome. The dark theme is pure black (`#000000`) with blue accents (`#3b82f6`); the light theme uses a white canvas and ghost-white (`#fafafa`) chrome with blue accents (`#0078d4`). No gradients or glow effects are used; shadcn's default palette variables are not imported.
+
+Settings load through `useEditorSettings.ts`, which deep-merges saved values with defaults and migrates saved legacy terminal fonts (including `ui-monospace`, which renders proportionally under Linux WebKitGTK) to the System Default monospace stack, and migrates the old `terminalLetterSpacing: 4` default to `0`.
 
 ## Adding a setting
 
@@ -104,6 +106,27 @@ Terminal settings are separate from Monaco editor settings:
 - `terminalHeight`
 
 They are passed from `EditorArea.tsx` into `TerminalPanel.tsx` and used by xterm. Existing terminal tabs update font/cursor/scrollback/theme options where xterm supports it. New tabs use the current `defaultShell` and active theme.
+
+The System Default terminal font stack starts with real monospace families (`"DejaVu Sans Mono", "Liberation Mono", "Noto Sans Mono", Menlo, Consolas`) followed by Nerd Font fallbacks (`JetBrainsMono Nerd Font Mono`, `FantasqueSansM Nerd Font Mono`, `Symbols Nerd Font Mono`, etc.) so glyphs such as the Linux Tux icon render without breaking xterm cell measurement. The stack still ends in generic `monospace`.
+
+## Terminal panel UI
+
+`TerminalPanel.tsx` has a single compact shadcn header containing session tabs,
+new-terminal, profile picker, clear, maximize/restore, and close controls, plus an
+empty state when no session exists. The xterm viewport has padding and MervCode-styled
+scrollbar chrome, with dedicated dark (`#000000`) and light (`#ffffff`) xterm palettes.
+
+- The profile picker is a portaled Radix `DropdownMenu` that always opens downward
+  (`side="bottom"`, `align="end"`, `avoidCollisions={false}`), measures the trigger rect
+  for an internal scrolling `maxHeight`, and never uses `absolute bottom-0`.
+- The bottom panel is a `vscode-workbench` `ResizablePane`: dragging persists
+  `terminalHeight` and double-clicking the sash resets it to the 260px default.
+- Hiding the panel toggles `.merv-panel-hidden` on the mounted pane instead of
+  unmounting `TerminalPanel`, so live PTY sessions and scrollback survive.
+- Maximizing hides the editor column via CSS while keeping Monaco tabs mounted; the
+  shell is never passed `panelMaximized={true}`.
+- `mervcode:terminal:open` (and the title-bar/status/shortcut toggles) continue to open
+  and focus the panel without restarting sessions.
 
 ## Integrated terminal architecture
 

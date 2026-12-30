@@ -65,7 +65,7 @@ flowchart TD
 | --- | --- |
 | `frontend/src/pages/Home.tsx` | Main IDE shell, layout state, settings hook, workspace/tabs composition. |
 | `frontend/src/pages/Editor.tsx` | Monaco editor lifecycle, active-tab LSP/lint/format feature attachment. |
-| `frontend/src/components/editor/` | Header, sidebar, explorer, search, git, tabs, settings, terminal, inspector. |
+| `frontend/src/components/editor/` | Workbench title bar, activity bar, sidebar, explorer, search, git, editor tabs, settings, terminal, inspector. |
 | `frontend/src/hooks/` | Reusable state hooks such as tabs, file operations, editor settings. |
 | `frontend/src/editor/detectLang.ts` | File name/extension to Monaco language ID. |
 | `frontend/src/editor/languageIds.ts` | Concrete Monaco language IDs to backend toolchain IDs. |
@@ -79,10 +79,11 @@ flowchart TD
 
 `Home.tsx` composes the app shell:
 
-- Header/menu/command palette.
-- Sidebar with Explorer, Search, Source Control, Android, Java & Kotlin, Go, C/C++, and Rust panels (Settings is a full-window page from the rail).
-- Editor area with tab bar, editor host, and terminal.
-- Status bar.
+- `vscode-workbench` shell layout (`WorkbenchShell`, `TitleBar`, `ResizablePane`) with a title bar, activity bar, resizable sidebar, editor area, bottom terminal panel, and status bar.
+- shadcn/ui + Radix UI controls (styled to MervCode tokens) for menus, buttons, dialogs, and inputs.
+- Sidebar with Explorer, Search, Source Control, Android, Java & Kotlin, Go, C/C++, and Rust panels (Settings is a full-window page from the activity bar).
+- Editor area with draggable tabs, editor host, and a bottom terminal panel that stays mounted when hidden or maximized.
+- Status bar with git branch/status and editor context.
 
 Open files are represented as `FileTab` objects. Text file content is kept in React state for dirty tracking and persisted workspace restore. Monaco models are created per file URI in `Editor.tsx`.
 

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   AdbBugreport,
   AdbConnect,
@@ -16,13 +18,10 @@ import {
 } from "../../../../wailsjs/go/main/App";
 import type { main } from "../../../../wailsjs/go/models";
 import {
-  buttonClass,
   deviceName,
   errorText,
   formatKB,
-  inputClass,
   monoClass,
-  primaryButtonClass,
   sectionBodyClass,
   sectionHeaderClass,
   sectionLabelClass,
@@ -97,23 +96,23 @@ export default function DevicesSection({
           Devices{devices.length > 0 ? ` (${devices.length})` : ""}
         </span>
         <div className="flex items-center gap-1">
-          <button
+          <Button
             type="button"
-            className={buttonClass}
+            variant="outline" size="xs"
             disabled={busy !== null}
             onClick={() => void restartAdb()}
             title="Run adb kill-server then start-server"
           >
             Restart ADB
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className={buttonClass}
+            variant="outline" size="xs"
             disabled={loading}
             onClick={() => void onRefresh()}
           >
             Refresh
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -134,11 +133,11 @@ export default function DevicesSection({
           </div>
         ) : (
           devices.map((device) => (
-            <button
-              type="button"
+            <Button
+              type="button" variant="ghost" size="sm"
               key={device.serial}
               onClick={() => onSelect(device.serial)}
-              className={`w-full text-left px-3 py-2 border-b border-subtle transition-colors ${
+              className={`h-auto w-full justify-start flex-col items-stretch gap-0 whitespace-normal rounded-none border-b border-subtle px-3 py-2 text-left font-normal ${
                 device.serial === selectedSerial ? "bg-accent-soft" : "hover:bg-hover"
               }`}
             >
@@ -157,35 +156,35 @@ export default function DevicesSection({
                   {device.android ? ` · Android ${device.android}` : ""}
                 </span>
               </div>
-            </button>
+            </Button>
           ))
         )}
       </div>
 
       <div className={sectionBodyClass}>
-        <button
-          type="button"
-          className="text-[11px] text-accent-fg hover:underline"
+        <Button
+          type="button" variant="link" size="xs"
+          className="h-auto p-0 text-[11px]"
           onClick={() => setWirelessOpen((v) => !v)}
         >
           {wirelessOpen ? "Hide wireless debugging" : "Wireless debugging…"}
-        </button>
+        </Button>
 
         {wirelessOpen && (
           <div className="space-y-2 rounded border border-subtle p-2">
             <div className="space-y-1">
               <span className="text-[11px] text-tertiary">Connect to a device (pair first)</span>
               <div className="flex gap-1">
-                <input
-                  className={inputClass}
+                <Input
+
                   value={address}
                   placeholder="192.168.1.20:5555"
                   onChange={(e) => setAddress(e.target.value)}
                   spellCheck={false}
                 />
-                <button
+                <Button
                   type="button"
-                  className={buttonClass}
+                  variant="outline" size="xs"
                   disabled={busy !== null || !address.trim()}
                   onClick={() =>
                     void run(
@@ -196,10 +195,10 @@ export default function DevicesSection({
                   }
                 >
                   Connect
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
-                  className={buttonClass}
+                  variant="outline" size="xs"
                   disabled={busy !== null || !address.trim()}
                   onClick={() =>
                     void run(
@@ -210,7 +209,7 @@ export default function DevicesSection({
                   }
                 >
                   Disconnect
-                </button>
+                </Button>
               </div>
             </div>
 
@@ -219,15 +218,15 @@ export default function DevicesSection({
                 Pair (code is never stored or logged)
               </span>
               <div className="flex gap-1">
-                <input
-                  className={inputClass}
+                <Input
+
                   value={pairAddress}
                   placeholder="pair host:port"
                   onChange={(e) => setPairAddress(e.target.value)}
                   spellCheck={false}
                 />
-                <input
-                  className={`${inputClass} w-24`}
+                <Input
+                  className="w-24"
                   value={pairCode}
                   placeholder="code"
                   inputMode="numeric"
@@ -235,9 +234,9 @@ export default function DevicesSection({
                   onChange={(e) => setPairCode(e.target.value)}
                   spellCheck={false}
                 />
-                <button
+                <Button
                   type="button"
-                  className={buttonClass}
+                  variant="outline" size="xs"
                   disabled={
                     busy !== null || !pairAddress.trim() || !/^\d{6}$/.test(pairCode.trim())
                   }
@@ -250,14 +249,14 @@ export default function DevicesSection({
                   }
                 >
                   Pair
-                </button>
+                </Button>
               </div>
             </div>
 
             {selected?.serial && (
-              <button
+              <Button
                 type="button"
-                className={buttonClass}
+                variant="outline" size="xs"
                 disabled={busy !== null || selected.state !== "device"}
                 onClick={() =>
                   void run(
@@ -269,7 +268,7 @@ export default function DevicesSection({
                 title="adb tcpip 5555"
               >
                 Enable TCP/IP on {deviceName(selected)}
-              </button>
+              </Button>
             )}
           </div>
         )}
@@ -290,16 +289,16 @@ export default function DevicesSection({
         )}
 
         {selected && selected.state !== "device" && (
-          <button
+          <Button
             type="button"
-            className={buttonClass}
+            variant="outline" size="xs"
             disabled={busy !== null}
             onClick={() =>
               void run("reconnect", () => AdbReconnect(selected.serial), "Reconnect requested.")
             }
           >
             Reconnect {selected.serial}
-          </button>
+          </Button>
         )}
       </div>
     </section>
@@ -396,36 +395,36 @@ function SelectedDevicePanel({
   return (
     <div className="space-y-2 pt-1">
       <div className="flex flex-wrap gap-1">
-        <button type="button" className={primaryButtonClass} onClick={openShell}>
+        <Button type="button" variant="default" size="xs" onClick={openShell}>
           ADB shell
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className={buttonClass}
+          variant="outline" size="xs"
           disabled={busy !== null}
           onClick={() => void loadDetails()}
         >
           Device info
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className={buttonClass}
+          variant="outline" size="xs"
           disabled={busy !== null}
           onClick={() => void capture()}
         >
           Screenshot
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className={buttonClass}
+          variant="outline" size="xs"
           disabled={busy !== null}
           onClick={() => void bugreport()}
         >
           Bugreport
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className={buttonClass}
+          variant="outline" size="xs"
           disabled={busy !== null}
           onClick={() => {
             void AdbReconnect(device.serial)
@@ -434,7 +433,7 @@ function SelectedDevicePanel({
           }}
         >
           Reconnect
-        </button>
+        </Button>
       </div>
 
       {message && <p className="text-[11px] text-success break-words">{message}</p>}
@@ -490,17 +489,17 @@ function SelectedDevicePanel({
         <div className="flex items-center justify-between">
           <span className="text-[11px] uppercase tracking-wider text-tertiary">Logcat</span>
           <div className="flex items-center gap-1">
-            <button
+            <Button
               type="button"
-              className={buttonClass}
+              variant="outline" size="xs"
               disabled={busy !== null}
               onClick={() => void loadLogcat()}
             >
               Load
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className={buttonClass}
+              variant="outline" size="xs"
               disabled={busy !== null}
               onClick={() => {
                 void AdbLogcatClear(device.serial)
@@ -509,12 +508,12 @@ function SelectedDevicePanel({
               }}
             >
               Clear
-            </button>
+            </Button>
           </div>
         </div>
         <div className="flex gap-1">
-          <input
-            className={`${inputClass} w-20`}
+          <Input
+            className="w-20"
             type="number"
             min={1}
             max={5000}
@@ -522,8 +521,8 @@ function SelectedDevicePanel({
             onChange={(e) => setLines(Number(e.target.value) || 300)}
             title="Line count"
           />
-          <input
-            className={inputClass}
+          <Input
+
             value={filter}
             placeholder="filter tag (optional)"
             onChange={(e) => setFilter(e.target.value)}

@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import {
   AdbDumpsysPackage,
   AdbForceStop,
@@ -9,12 +12,8 @@ import {
   FileDialog,
 } from "../../../../wailsjs/go/main/App";
 import {
-  buttonClass,
-  dangerButtonClass,
   errorText,
-  inputClass,
   monoClass,
-  primaryButtonClass,
   sectionBodyClass,
   sectionHeaderClass,
   sectionLabelClass,
@@ -95,9 +94,9 @@ export default function AppsSection({ serial }: AppsSectionProps) {
     <section>
       <div className={sectionHeaderClass}>
         <span className={sectionLabelClass}>Applications</span>
-        <button type="button" className={buttonClass} onClick={() => setOpen((v) => !v)}>
+        <Button type="button" variant="outline" size="xs" onClick={() => setOpen((v) => !v)}>
           {open ? "Collapse" : "Open"}
-        </button>
+        </Button>
       </div>
 
       {open && (
@@ -105,16 +104,16 @@ export default function AppsSection({ serial }: AppsSectionProps) {
           <div className="space-y-1">
             <span className="text-[11px] text-tertiary">Install APK</span>
             <div className="flex gap-1">
-              <input
-                className={inputClass}
+              <Input
+
                 value={apkPath}
                 placeholder="path/to/app-debug.apk"
                 onChange={(e) => setApkPath(e.target.value)}
                 spellCheck={false}
               />
-              <button
+              <Button
                 type="button"
-                className={buttonClass}
+                variant="outline" size="xs"
                 onClick={() => {
                   void FileDialog("Select APK", "*.apk").then((file) => {
                     if (file) setApkPath(file);
@@ -122,28 +121,28 @@ export default function AppsSection({ serial }: AppsSectionProps) {
                 }}
               >
                 Browse
-              </button>
+              </Button>
             </div>
             <div className="flex flex-wrap items-center gap-2 text-[11px] text-tertiary">
-              <label className="flex items-center gap-1">
-                <input
-                  type="checkbox"
+              <label htmlFor="merv-appssection-127" className="flex items-center gap-1">
+                <Checkbox
+                  id="merv-appssection-127"
                   checked={reinstall}
-                  onChange={(e) => setReinstall(e.target.checked)}
+                  onCheckedChange={(checked) => setReinstall(checked === true)}
                 />
                 Reinstall (-r)
               </label>
-              <label className="flex items-center gap-1">
-                <input
-                  type="checkbox"
+              <label htmlFor="merv-appssection-134" className="flex items-center gap-1">
+                <Checkbox
+                  id="merv-appssection-134"
                   checked={grantPermissions}
-                  onChange={(e) => setGrantPermissions(e.target.checked)}
+                  onCheckedChange={(checked) => setGrantPermissions(checked === true)}
                 />
                 Grant permissions (-g)
               </label>
-              <button
+              <Button
                 type="button"
-                className={primaryButtonClass}
+                variant="default" size="xs"
                 disabled={busy !== null || !apkPath.trim()}
                 onClick={() =>
                   void run(
@@ -154,24 +153,24 @@ export default function AppsSection({ serial }: AppsSectionProps) {
                 }
               >
                 Install
-              </button>
+              </Button>
             </div>
           </div>
 
           <div className="flex items-center justify-between pt-1">
             <span className="text-[11px] uppercase tracking-wider text-tertiary">Packages</span>
-            <label className="flex items-center gap-1 text-[11px] text-tertiary">
-              <input
-                type="checkbox"
+            <label htmlFor="merv-appssection-160" className="flex items-center gap-1 text-[11px] text-tertiary">
+              <Checkbox
+                id="merv-appssection-160"
                 checked={includeSystem}
-                onChange={(e) => setIncludeSystem(e.target.checked)}
+                onCheckedChange={(checked) => setIncludeSystem(checked === true)}
               />
               System
             </label>
           </div>
 
-          <input
-            className={inputClass}
+          <Input
+
             value={filter}
             placeholder={`Filter ${packages.length} packages`}
             onChange={(e) => setFilter(e.target.value)}
@@ -185,11 +184,11 @@ export default function AppsSection({ serial }: AppsSectionProps) {
               <p className="px-2 py-1 text-[11px] text-tertiary">No packages.</p>
             ) : (
               filtered.map((pkg) => (
-                <button
-                  type="button"
+                <Button
+                  type="button" variant="ghost" size="xs"
                   key={pkg}
                   onClick={() => setSelectedPkg(pkg)}
-                  className={`w-full text-left px-2 py-1 text-[11px] truncate ${
+                  className={`h-auto w-full justify-start truncate px-2 py-1 text-left text-[11px] font-normal ${
                     pkg === selectedPkg
                       ? "bg-accent-soft text-primary"
                       : "text-secondary hover:bg-hover"
@@ -197,7 +196,7 @@ export default function AppsSection({ serial }: AppsSectionProps) {
                   title={pkg}
                 >
                   {pkg}
-                </button>
+                </Button>
               ))
             )}
           </div>
@@ -206,9 +205,9 @@ export default function AppsSection({ serial }: AppsSectionProps) {
             <div className="space-y-1">
               <p className="text-[11px] text-primary break-all">{selectedPkg}</p>
               <div className="flex flex-wrap gap-1">
-                <button
+                <Button
                   type="button"
-                  className={buttonClass}
+                  variant="outline" size="xs"
                   disabled={busy !== null}
                   onClick={() =>
                     void run(
@@ -219,10 +218,10 @@ export default function AppsSection({ serial }: AppsSectionProps) {
                   }
                 >
                   Launch
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
-                  className={buttonClass}
+                  variant="outline" size="xs"
                   disabled={busy !== null}
                   onClick={() =>
                     void run(
@@ -233,10 +232,10 @@ export default function AppsSection({ serial }: AppsSectionProps) {
                   }
                 >
                   Force stop
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
-                  className={buttonClass}
+                  variant="outline" size="xs"
                   disabled={busy !== null}
                   onClick={() =>
                     void run(
@@ -249,10 +248,10 @@ export default function AppsSection({ serial }: AppsSectionProps) {
                   }
                 >
                   Details
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
-                  className={confirmPkg === selectedPkg ? dangerButtonClass : buttonClass}
+                  variant={confirmPkg === selectedPkg ? "destructive-outline" : "outline"} size="xs"
                   disabled={busy !== null}
                   onClick={() => {
                     if (confirmPkg !== selectedPkg) {
@@ -268,7 +267,7 @@ export default function AppsSection({ serial }: AppsSectionProps) {
                   }}
                 >
                   {confirmPkg === selectedPkg ? "Confirm uninstall" : "Uninstall"}
-                </button>
+                </Button>
               </div>
               {details && <pre className={monoClass}>{details}</pre>}
             </div>

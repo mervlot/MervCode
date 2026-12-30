@@ -1,12 +1,11 @@
 import { useCallback, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { AdbPull, AdbPush, FileDialog, SaveFileDialog } from "../../../../wailsjs/go/main/App";
 import type { main } from "../../../../wailsjs/go/models";
 import {
-  buttonClass,
   errorText,
-  inputClass,
   monoClass,
-  primaryButtonClass,
   sectionBodyClass,
   sectionHeaderClass,
   sectionLabelClass,
@@ -64,9 +63,9 @@ export default function FilesSection({ serial }: FilesSectionProps) {
     <section>
       <div className={sectionHeaderClass}>
         <span className={sectionLabelClass}>Files</span>
-        <button type="button" className={buttonClass} onClick={() => setOpen((v) => !v)}>
+        <Button type="button" variant="outline" size="xs" onClick={() => setOpen((v) => !v)}>
           {open ? "Collapse" : "Open"}
-        </button>
+        </Button>
       </div>
 
       {open && (
@@ -74,16 +73,16 @@ export default function FilesSection({ serial }: FilesSectionProps) {
           <div className="space-y-1">
             <span className="text-[11px] text-tertiary">Push to device</span>
             <div className="flex gap-1">
-              <input
-                className={inputClass}
+              <Input
+
                 value={localPath}
                 placeholder="local file"
                 onChange={(e) => setLocalPath(e.target.value)}
                 spellCheck={false}
               />
-              <button
+              <Button
                 type="button"
-                className={buttonClass}
+                variant="outline" size="xs"
                 onClick={() => {
                   void FileDialog("Select file to push", "*").then((file) => {
                     if (file) setLocalPath(file);
@@ -91,45 +90,45 @@ export default function FilesSection({ serial }: FilesSectionProps) {
                 }}
               >
                 File
-              </button>
+              </Button>
             </div>
             <div className="flex gap-1">
-              <input
-                className={inputClass}
+              <Input
+
                 value={remotePath}
                 placeholder="/sdcard/Download/"
                 onChange={(e) => setRemotePath(e.target.value)}
                 spellCheck={false}
               />
-              <button
+              <Button
                 type="button"
-                className={primaryButtonClass}
+                variant="default" size="xs"
                 disabled={busy !== null || !localPath.trim()}
                 onClick={() => void push()}
               >
                 Push
-              </button>
+              </Button>
             </div>
           </div>
 
           <div className="space-y-1 pt-1">
             <span className="text-[11px] text-tertiary">Pull from device</span>
             <div className="flex gap-1">
-              <input
-                className={inputClass}
+              <Input
+
                 value={pullRemote}
                 placeholder="/sdcard/Download/file"
                 onChange={(e) => setPullRemote(e.target.value)}
                 spellCheck={false}
               />
-              <button
+              <Button
                 type="button"
-                className={primaryButtonClass}
+                variant="default" size="xs"
                 disabled={busy !== null || !pullRemote.trim()}
                 onClick={() => void pull()}
               >
                 Pull
-              </button>
+              </Button>
             </div>
           </div>
 

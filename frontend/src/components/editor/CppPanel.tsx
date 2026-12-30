@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
+import { SelectField } from "@/components/controls/SelectField";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   CheckLanguageTools,
   CppBuildActiveFile,
@@ -14,12 +17,8 @@ import {
 import type { main } from "../../../wailsjs/go/models";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import {
-  buttonClass,
-  dangerButtonClass,
   errorText,
-  inputClass,
   panelHeaderClass,
-  primaryButtonClass,
   sectionBodyClass,
   sectionHeaderClass,
   sectionLabelClass,
@@ -228,30 +227,34 @@ export default function CppPanel({ onBack, rootPath }: Props) {
   return (
     <div className="flex h-full flex-col overflow-hidden bg-panel text-primary">
       <div className={panelHeaderClass}>
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-xs"
           onClick={onBack}
           title="Back"
           aria-label="Back to Explorer"
-          className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-tertiary transition-colors hover:bg-hover hover:text-primary"
+          className="text-tertiary hover:text-primary"
         >
           <i className="bi bi-chevron-left text-[14px]" />
-        </button>
+        </Button>
         <div className="flex min-w-0 flex-1 items-baseline gap-2">
           <span className="truncate text-[12.5px] font-medium text-primary">C/C++</span>
           <span className="truncate text-[10.5px] text-tertiary">
             {selected ? selected.name : "No toolchain"}
           </span>
         </div>
-        <button
+        <Button
           type="button"
-          className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-tertiary transition-colors hover:bg-hover hover:text-primary"
+          variant="ghost"
+          size="icon-xs"
+          className="text-tertiary hover:text-primary"
           onClick={() => void load()}
           disabled={!!busy}
           title="Refresh C/C++ environment"
         >
           <i className={`bi bi-arrow-clockwise text-[12px] ${busy ? "animate-spin" : ""}`} />
-        </button>
+        </Button>
       </div>
 
       <div className="panel-sections min-h-0 flex-1 overflow-y-auto">
@@ -335,14 +338,14 @@ export default function CppPanel({ onBack, rootPath }: Props) {
                       </div>
                     </div>
                     {env.selectedId !== t.id && (
-                      <button
+                      <Button
                         type="button"
-                        className={buttonClass}
+                        variant="outline" size="xs"
                         disabled={!!busy}
                         onClick={() => void selectToolchain(t.id)}
                       >
                         Use
-                      </button>
+                      </Button>
                     )}
                   </div>
                 ))}
@@ -392,14 +395,14 @@ export default function CppPanel({ onBack, rootPath }: Props) {
                       </div>
                     </div>
                     {!present && pkg && (
-                      <button
+                      <Button
                         type="button"
-                        className={buttonClass}
+                        variant="outline" size="xs"
                         disabled={!!busy}
                         onClick={() => void install(pkg.id)}
                       >
                         {installing ? "Installing…" : installedManifest ? "Reinstall" : "Install"}
-                      </button>
+                      </Button>
                     )}
                   </div>
                 );
@@ -433,49 +436,47 @@ export default function CppPanel({ onBack, rootPath }: Props) {
           </div>
           <div className={sectionBodyClass}>
             <div className="grid grid-cols-2 gap-2">
-              <label className="block space-y-1">
+              <label htmlFor="merv-cpppanel-439" className="block space-y-1">
                 <span className="text-[11px] text-tertiary">C standard</span>
-                <select
-                  className={inputClass}
+                <SelectField
+                  id="merv-cpppanel-439"
                   value={cfg?.standardC || "c17"}
                   disabled={!cfg || !!busy}
-                  onChange={(e) =>
-                    setCfg((prev) => (prev ? { ...prev, standardC: e.target.value } : prev))
+                  onValueChange={(v) =>
+                    setCfg((prev) => (prev ? { ...prev, standardC: v } : prev))
                   }
-                >
-                  {["c11", "c17", "c23", "gnu11", "gnu17", "gnu23"].map((std) => (
-                    <option key={std} value={std}>
-                      {std}
-                    </option>
-                  ))}
-                </select>
+                  options={["c11", "c17", "c23", "gnu11", "gnu17", "gnu23"].map((std) => ({
+                    value: std,
+                    label: std,
+                  }))}
+                  aria-label="C standard"
+                  className="w-full"
+                />
               </label>
-              <label className="block space-y-1">
+              <label htmlFor="merv-cpppanel-455" className="block space-y-1">
                 <span className="text-[11px] text-tertiary">C++ standard</span>
-                <select
-                  className={inputClass}
+                <SelectField
+                  id="merv-cpppanel-455"
                   value={cfg?.standardCxx || "c++20"}
                   disabled={!cfg || !!busy}
-                  onChange={(e) =>
-                    setCfg((prev) => (prev ? { ...prev, standardCxx: e.target.value } : prev))
+                  onValueChange={(v) =>
+                    setCfg((prev) => (prev ? { ...prev, standardCxx: v } : prev))
                   }
-                >
-                  {["c++14", "c++17", "c++20", "c++23", "gnu++17", "gnu++20", "gnu++23"].map(
-                    (std) => (
-                      <option key={std} value={std}>
-                        {std}
-                      </option>
-                    ),
+                  options={["c++14", "c++17", "c++20", "c++23", "gnu++17", "gnu++20", "gnu++23"].map(
+                    (std) => ({ value: std, label: std }),
                   )}
-                </select>
+                  aria-label="C++ standard"
+                  className="w-full"
+                />
               </label>
             </div>
-            <label className="block space-y-1">
+            <label htmlFor="merv-cpppanel-471" className="block space-y-1">
               <span className="text-[11px] text-tertiary">
                 Compile commands directory (optional)
               </span>
-              <input
-                className={inputClass}
+              <Input
+                id="merv-cpppanel-471"
+
                 value={cfg?.compileCommandsDir || ""}
                 disabled={!cfg || !!busy}
                 onChange={(e) =>
@@ -489,14 +490,14 @@ export default function CppPanel({ onBack, rootPath }: Props) {
               <span className="text-[10.5px] text-tertiary">
                 Used by clangd, clang-tidy, and single-file builds.
               </span>
-              <button
+              <Button
                 type="button"
-                className={primaryButtonClass}
+                variant="default" size="xs"
                 disabled={!cfg || !!busy}
                 onClick={() => void saveConfig()}
               >
                 {busy === "config" ? "Saving…" : "Save"}
-              </button>
+              </Button>
             </div>
           </div>
         </section>
@@ -529,23 +530,23 @@ export default function CppPanel({ onBack, rootPath }: Props) {
                         </div>
                       </div>
                       {installed ? (
-                        <button
+                        <Button
                           type="button"
-                          className={dangerButtonClass}
+                          variant="destructive-outline" size="xs"
                           disabled={!!busy}
                           onClick={() => void uninstall(pkg.id)}
                         >
                           Remove
-                        </button>
+                        </Button>
                       ) : (
-                        <button
+                        <Button
                           type="button"
-                          className={primaryButtonClass}
+                          variant="default" size="xs"
                           disabled={!!busy}
                           onClick={() => void install(pkg.id)}
                         >
                           {busy === `install:${pkg.id}` ? "Installing…" : "Install"}
-                        </button>
+                        </Button>
                       )}
                     </div>
                     <div className="text-[10.5px] text-tertiary">{pkg.notes}</div>
@@ -576,9 +577,10 @@ export default function CppPanel({ onBack, rootPath }: Props) {
             <span className={sectionLabelClass}>Build / Run</span>
           </div>
           <div className={sectionBodyClass}>
-            <label className="block space-y-1">
+            <label htmlFor="merv-cpppanel-577" className="block space-y-1">
               <span className="text-[11.5px] text-tertiary">Source file path</span>
-              <input
+              <Input
+                id="merv-cpppanel-577"
                 className="h-7 w-full min-w-0 rounded border border-subtle-strong bg-surface-2 px-2 text-[12px] text-primary outline-none transition-colors duration-100 placeholder:text-faint hover:border-(--border-strong) focus:border-(--border-focus)"
                 value={fileToBuild}
                 onChange={(e) => setFileToBuild(e.target.value)}
@@ -587,22 +589,22 @@ export default function CppPanel({ onBack, rootPath }: Props) {
               />
             </label>
             <div className="flex flex-wrap gap-2">
-              <button
+              <Button
                 type="button"
-                className={primaryButtonClass}
+                variant="default" size="xs"
                 disabled={!!busy || !fileToBuild.trim()}
                 onClick={() => void buildFile()}
               >
                 {busy === "build" ? "Building…" : "Build file"}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                className={buttonClass}
+                variant="outline" size="xs"
                 disabled={!!busy || !lastBinary}
                 onClick={() => void runBinary()}
               >
                 {busy === "run" ? "Running…" : "Run binary"}
-              </button>
+              </Button>
             </div>
             {lastBinary && <PathValue label="Built binary" value={lastBinary} />}
             {buildOutput && (

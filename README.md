@@ -7,7 +7,7 @@ MervCode is a native desktop IDE built with **Wails v2**, a **Go backend**, a **
 ## Highlights
 
 - Native desktop app via Wails v2.
-- React 18 + TypeScript frontend.
+- React 19 + TypeScript frontend.
 - Monaco Editor with custom language registry.
 - LSP bridge over local WebSockets to stdio language servers.
 - Supported language families:
@@ -28,7 +28,7 @@ MervCode is a native desktop IDE built with **Wails v2**, a **Go backend**, a **
 | --- | --- |
 | Desktop shell | Wails v2 |
 | Backend | Go 1.23 |
-| Frontend | React 18, TypeScript, Vite |
+| Frontend | React 19, TypeScript, Vite, shadcn/ui + Radix UI, vscode-workbench layout primitives |
 | Styling | Tailwind CSS 4, Bootstrap Icons, custom theme tokens |
 | Animation | `motion` / `motion/react` |
 | Editor | Monaco Editor |
@@ -68,7 +68,7 @@ MervCode is a native desktop IDE built with **Wails v2**, a **Go backend**, a **
 │   └── src/
 │       ├── pages/Home.tsx          # Main IDE layout/state composition
 │       ├── pages/Editor.tsx        # Monaco editor host and feature lifecycle
-│       ├── components/editor/      # Header/sidebar/tabs/settings/terminal/etc.
+│       ├── components/editor/      # Title bar/activity bar/sidebar/tabs/settings/terminal/etc.
 │       ├── hooks/                  # useTabManager/useFileOps/useEditorSettings
 │       ├── editor/
 │       │   ├── detectLang.ts       # File extension -> Monaco language ID

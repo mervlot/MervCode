@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { ListLSPServers, KillLSPServer } from "../../../wailsjs/go/main/App";
+import { Button } from "@/components/ui/button";
+import { KillLSPServer, ListLSPServers } from "../../../wailsjs/go/main/App";
 import type { ConnectionSnapshot } from "../../editor/lsp/connection";
 import {
   getConnectionByKey,
@@ -7,8 +8,8 @@ import {
 } from "../../editor/lsp/connectionRegistry";
 import {
   computeMethodStats,
-  lspLogger,
   type LogEntry,
+  lspLogger,
   type NotificationLogEntry,
   type RequestLogEntry,
 } from "../../editor/lsp/logger";
@@ -111,10 +112,12 @@ export default function LspInspector({
             Developer
           </div>
           {SECTIONS.map((s) => (
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
               key={s.id}
               onClick={() => setSection(s.id)}
-              className={`mx-1.5 flex items-center gap-2 rounded px-2.5 py-1.5 text-left text-[12.5px] transition-colors ${
+              className={`mx-1.5 h-auto w-full justify-start gap-2 px-2.5 py-1.5 text-left text-[12.5px] font-medium ${
                 section === s.id
                   ? "bg-accent-soft text-primary"
                   : "text-secondary hover:bg-hover hover:text-primary"
@@ -122,7 +125,7 @@ export default function LspInspector({
             >
               <i className={`bi bi-${s.icon} w-4 text-center text-[13px]`} />
               {s.label}
-            </button>
+            </Button>
           ))}
           <div className="mt-auto px-3 pt-2 text-[10.5px] text-faint">
             {connections.length} connection{connections.length === 1 ? "" : "s"}{" "}
@@ -135,12 +138,14 @@ export default function LspInspector({
             <span className="text-[13px] font-medium text-primary">
               {SECTIONS.find((s) => s.id === section)?.label}
             </span>
-            <button
+            <Button
+              variant="ghost"
+              size="icon-xs"
               onClick={onClose}
-              className="flex h-6 w-6 items-center justify-center rounded text-tertiary hover:bg-hover hover:text-primary"
+              className="text-tertiary hover:text-primary"
             >
               <i className="bi bi-x-lg text-[12px]" />
-            </button>
+            </Button>
           </div>
 
           <div className="min-h-0 flex-1 overflow-hidden">
@@ -270,19 +275,19 @@ function ServersSection({
               <td className="py-1.5">
                 <div className="flex gap-1.5">
                   {conn.status === "disabled" ? (
-                    <button
+                    <Button
                       onClick={() => getConnectionByKey(conn.key)?.reconnect()}
-                      className="rounded border border-subtle-strong px-2 py-0.5 text-[11px] text-secondary hover:bg-hover"
+                      variant="outline" size="xs" className="h-auto px-2 py-0.5 text-[11px]"
                     >
                       Restart
-                    </button>
+                    </Button>
                   ) : server ? (
-                    <button
+                    <Button
                       onClick={() => void KillLSPServer(server.id)}
-                      className="rounded border border-subtle-strong px-2 py-0.5 text-[11px] text-secondary hover:bg-hover"
+                      variant="outline" size="xs" className="h-auto px-2 py-0.5 text-[11px]"
                     >
                       Kill
-                    </button>
+                    </Button>
                   ) : null}
                 </div>
               </td>
@@ -407,10 +412,12 @@ function RequestListSection({ entries }: { entries: RequestLogEntry[] }) {
     <div className="flex h-full min-h-0">
       <div className="w-80 shrink-0 overflow-auto border-r border-subtle">
         {ordered.map((entry) => (
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             key={entry.seq}
             onClick={() => setSelected(entry)}
-            className={`flex w-full flex-col gap-0.5 border-b border-subtle/60 px-2.5 py-1.5 text-left text-[11.5px] ${
+            className={`h-auto w-full flex-col items-start justify-start gap-0.5 whitespace-normal border-b border-subtle/60 px-2.5 py-1.5 text-left text-[11.5px] font-normal ${
               active?.seq === entry.seq ? "bg-accent-soft" : "hover:bg-hover"
             }`}
           >
@@ -429,7 +436,7 @@ function RequestListSection({ entries }: { entries: RequestLogEntry[] }) {
                 </>
               )}
             </div>
-          </button>
+          </Button>
         ))}
       </div>
       <div className="min-w-0 flex-1 overflow-auto p-3">
@@ -480,10 +487,12 @@ function NotificationListSection({
     <div className="flex h-full min-h-0">
       <div className="w-80 shrink-0 overflow-auto border-r border-subtle">
         {ordered.map((entry) => (
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             key={entry.seq}
             onClick={() => setSelected(entry)}
-            className={`flex w-full flex-col gap-0.5 border-b border-subtle/60 px-2.5 py-1.5 text-left text-[11.5px] ${
+            className={`h-auto w-full flex-col items-start justify-start gap-0.5 whitespace-normal border-b border-subtle/60 px-2.5 py-1.5 text-left text-[11.5px] font-normal ${
               active?.seq === entry.seq ? "bg-accent-soft" : "hover:bg-hover"
             }`}
           >
@@ -496,7 +505,7 @@ function NotificationListSection({
             <div className="text-[10.5px] text-faint">
               {entry.lang} · {new Date(entry.time).toLocaleTimeString()}
             </div>
-          </button>
+          </Button>
         ))}
       </div>
       <div className="min-w-0 flex-1 overflow-auto p-3">

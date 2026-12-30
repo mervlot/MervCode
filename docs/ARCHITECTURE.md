@@ -14,7 +14,7 @@ layers:
 ```mermaid
 flowchart TB
     subgraph Desktop["Wails desktop process"]
-        subgraph UI["WebView (React 18 + Monaco + xterm)"]
+        subgraph UI["WebView (React 19 + Monaco + xterm)"]
             Home["Home.tsx<br/>shell state + shortcuts"]
             Editor["Editor.tsx<br/>Monaco host"]
             LSPClient["editor/lsp<br/>LSPConnection per (lang, root)"]

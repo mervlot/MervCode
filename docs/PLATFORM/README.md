@@ -32,8 +32,9 @@ locally (no sudo) and are wired up by `dev.sh`.
 
 ## Windows-specific behavior
 
-- **Frameless window** (`Frameless: true`) with custom controls in
-  `Header.tsx`. Window minimize/maximize/close go through `window.runtime`.
+- **Native OS window frame** (`Frameless: false`). The in-app title bar
+  (`WorkbenchTitleBar.tsx`) contains menus, the command center, and layout toggles,
+  not custom window controls.
 - **WebView2** is the rendering engine; it must be installed on the target machine
   or packaged by the installer.
 - **Terminal**: the pseudo-console API requires a Windows version that supports

@@ -147,7 +147,7 @@ palette already advertises it).
 
 **Why.** Advertised shortcut does nothing; violates least-surprise.
 
-**Files/modules.** `frontend/src/pages/Home.tsx`, `Header.tsx` (palette entry),
+**Files/modules.** `frontend/src/pages/Home.tsx`, `workbench/commands.ts` (palette entry),
 `docs` shortcut table.
 
 **Dependencies.** None.
@@ -258,7 +258,7 @@ fragile and non-portable.
 control source.
 
 **Files/modules.** `func.go` (git operations), `SourceControlPanel.tsx`,
-`Header.tsx`, new diff viewer.
+`WorkbenchTitleBar.tsx`/`StatusBar.tsx`, new diff viewer.
 
 **Dependencies.** Monaco diff editor.
 

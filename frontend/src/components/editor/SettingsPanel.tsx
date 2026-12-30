@@ -1,4 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { SelectField } from "@/components/controls/SelectField";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Slider } from "@/components/ui/slider";
+import { Switch } from "@/components/ui/switch";
 import { ListTerminalShells } from "../../../wailsjs/go/main/App";
 import { type ThemeMode, useTheme } from "../../contexts/ThemeContext";
 import {
@@ -8,9 +14,6 @@ import {
 } from "../../editor/settingsSchema";
 import type { EditorSettings } from "../../types";
 import { AppIcon, navigationIcons, uiIcons } from "../icons";
-import Select from "../ui/Select";
-import Slider from "../ui/Slider";
-import Toggle from "../ui/Toggle";
 
 interface SettingsPanelProps {
   settings: EditorSettings;
@@ -38,6 +41,26 @@ const THEME_OPTIONS = [
   { value: "light", label: "Light" },
 ];
 
+function SettingRow({
+  label,
+  description,
+  control,
+}: {
+  label: string;
+  description?: string;
+  control: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-6 px-4 py-3">
+      <div className="min-w-0">
+        <div className="text-[12.5px] text-primary">{label}</div>
+        {description && <div className="mt-0.5 text-[11px] leading-relaxed text-tertiary">{description}</div>}
+      </div>
+      <div className="shrink-0">{control}</div>
+    </div>
+  );
+}
+
 function SettingControl({
   field,
   settings,
@@ -56,48 +79,80 @@ function SettingControl({
   switch (field.type) {
     case "theme":
       return (
-        <Select
+        <SettingRow
           label={field.label}
-          desc={field.description}
-          value={theme}
-          options={THEME_OPTIONS}
-          onChange={(v) => setTheme(v === "light" ? "light" : "dark")}
+          description={field.description}
+          control={
+            <SelectField
+              value={theme}
+              options={THEME_OPTIONS}
+              onValueChange={(v) => setTheme(v === "light" ? "light" : "dark")}
+              className="w-40"
+              aria-label={field.label}
+            />
+          }
         />
       );
     case "toggle":
       return (
-        <Toggle
+        <SettingRow
           label={field.label}
-          desc={field.description}
-          checked={field.get(settings)}
-          onChange={() => onChange(field.set(settings, !field.get(settings)))}
+          description={field.description}
+          control={
+            <Switch
+              checked={field.get(settings)}
+              onCheckedChange={(checked) => onChange(field.set(settings, checked))}
+              aria-label={field.label}
+            />
+          }
         />
       );
-    case "slider":
+    case "slider": {
+      const value = Number(field.get(settings));
       return (
-        <Slider
+        <SettingRow
           label={field.label}
-          desc={field.description}
-          min={field.min}
-          max={field.max}
-          {...(field.step !== undefined ? { step: field.step } : {})}
-          {...(field.suffix !== undefined ? { suffix: field.suffix } : {})}
-          value={field.get(settings)}
-          onChange={(v) => onChange(field.set(settings, v))}
+          description={field.description}
+          control={
+            <div className="flex items-center gap-3">
+              <Slider
+                min={field.min}
+                max={field.max}
+                step={field.step ?? 1}
+                value={[value]}
+                onValueChange={(values) => {
+                  const v = values[0];
+                  if (v !== undefined) onChange(field.set(settings, v));
+                }}
+                className="w-36"
+                aria-label={field.label}
+              />
+              <span className="w-12 text-right font-mono text-[11px] text-tertiary">
+                {value}{field.suffix ?? ""}
+              </span>
+            </div>
+          }
         />
       );
+    }
     case "select": {
       const options =
         field.id === "defaultShell" && shellOptions && shellOptions.length > 0
           ? shellOptions
           : field.options;
       return (
-        <Select
+        <SettingRow
           label={field.label}
-          desc={field.description}
-          value={field.get(settings)}
-          options={options}
-          onChange={(v) => onChange(field.set(settings, v))}
+          description={field.description}
+          control={
+            <SelectField
+              value={String(field.get(settings))}
+              options={options.map((o) => ({ value: String(o.value), label: o.label }))}
+              onValueChange={(v) => onChange(field.set(settings, v))}
+              className="w-44"
+              aria-label={field.label}
+            />
+          }
         />
       );
     }
@@ -260,22 +315,25 @@ export default function SettingsPanel({
   }
 
   return (
-    <div
-      className="flex h-full w-full flex-col overflow-hidden bg-canvas text-primary"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Settings"
-    >
-      <header className="flex h-10 shrink-0 items-center gap-2 border-b border-subtle bg-panel px-2.5 text-[12px] sm:px-3">
-        <button
-          type="button"
-          onClick={onClose}
-          title="Back to workspace (Esc)"
-          className="flex h-7 items-center gap-1.5 rounded px-2 font-medium text-secondary transition-colors hover:bg-hover hover:text-primary"
-        >
-          <AppIcon icon={uiIcons.back} size={15} />
-          <span>Back</span>
-        </button>
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        showCloseButton={false}
+        className="flex h-screen w-screen max-w-none translate-x-[-50%] translate-y-[-50%] flex-col gap-0 overflow-hidden rounded-none border-0 bg-canvas p-0 text-primary shadow-none sm:max-w-none"
+      >
+        <DialogTitle className="sr-only">Settings</DialogTitle>
+        <DialogDescription className="sr-only">Editor and workspace settings.</DialogDescription>
+        <header className="flex h-10 shrink-0 items-center gap-2 border-b border-subtle bg-panel px-2.5 text-[12px] sm:px-3">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onClose}
+            title="Back to workspace (Esc)"
+            className="h-7 gap-1.5 px-2 font-medium text-secondary hover:text-primary"
+          >
+            <AppIcon icon={uiIcons.back} size={15} />
+            <span>Back</span>
+          </Button>
         <span className="mx-0.5 h-4 w-px bg-subtle" aria-hidden="true" />
         <span className="font-medium text-secondary">Settings</span>
         <div className="ml-auto flex items-center gap-2.5 pr-1 text-[11px] text-tertiary">
@@ -300,7 +358,7 @@ export default function SettingsPanel({
                 size={13}
                 className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-tertiary"
               />
-              <input
+              <Input
                 ref={searchRef}
                 type="text"
                 value={searchQuery}
@@ -308,18 +366,20 @@ export default function SettingsPanel({
                 placeholder="Search settings"
                 aria-label="Search settings"
                 spellCheck={false}
-                className="h-8 w-full rounded border border-subtle-strong bg-surface-2 pl-8 pr-7 text-[12px] text-primary outline-none transition-colors placeholder:text-faint focus:border-(--border-focus)"
+                className="h-8 w-full pl-8 pr-7"
               />
               {searchQuery && (
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon-xs"
                   onClick={() => setSearchQuery("")}
                   title="Clear search"
                   aria-label="Clear search"
-                  className="absolute right-2 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded text-tertiary transition-colors hover:bg-hover hover:text-primary"
+                  className="absolute right-1.5 top-1/2 size-5 -translate-y-1/2 text-tertiary hover:text-primary"
                 >
                   <AppIcon icon={uiIcons.close} size={11} />
-                </button>
+                </Button>
               )}
             </div>
           </div>
@@ -331,11 +391,11 @@ export default function SettingsPanel({
             {SETTINGS_SECTIONS.map((section) => {
               const active = !isSearching && activeSectionId === section.id;
               return (
-                <button
-                  type="button"
+                <Button
+                  type="button" variant="ghost" size="sm"
                   key={section.id}
                   onClick={() => selectSection(section.id)}
-                  className={`group relative mb-0.5 flex w-full items-center gap-2.5 rounded px-2.5 py-1.5 text-left text-[12.5px] font-medium transition-colors ${
+                  className={`group relative mb-0.5 h-auto w-full justify-start gap-2.5 px-2.5 py-1.5 text-left text-[12.5px] font-medium ${
                     active
                       ? "bg-hover text-primary"
                       : "text-secondary hover:bg-hover hover:text-primary"
@@ -352,16 +412,16 @@ export default function SettingsPanel({
                     }
                   />
                   <span className="truncate">{section.label}</span>
-                </button>
+                </Button>
               );
             })}
 
             <div className="mx-2 my-2 border-t border-subtle" />
 
-            <button
-              type="button"
+            <Button
+              type="button" variant="ghost" size="sm"
               onClick={() => selectSection(SHORTCUTS_ID)}
-              className={`group relative flex w-full items-center gap-2.5 rounded px-2.5 py-1.5 text-left text-[12.5px] font-medium transition-colors ${
+              className={`group relative h-auto w-full justify-start gap-2.5 px-2.5 py-1.5 text-left text-[12.5px] font-medium ${
                 onShortcuts
                   ? "bg-hover text-primary"
                   : "text-secondary hover:bg-hover hover:text-primary"
@@ -378,7 +438,7 @@ export default function SettingsPanel({
                 }
               />
               <span className="truncate">Shortcuts</span>
-            </button>
+            </Button>
           </nav>
 
           <div className="border-t border-subtle p-2.5 sm:p-3" aria-live="polite">
@@ -388,31 +448,31 @@ export default function SettingsPanel({
                   Reset all settings to their defaults?
                 </p>
                 <div className="mt-2 flex gap-1.5">
-                  <button
-                    type="button"
+                  <Button
+                    type="button" variant="destructive" size="xs"
                     onClick={handleReset}
-                    className="flex-1 rounded bg-danger px-2 py-1 text-[11px] font-medium text-white transition-opacity hover:opacity-90"
+                    className="flex-1"
                   >
                     Reset
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    type="button" variant="outline" size="xs"
                     onClick={() => setResetState("idle")}
-                    className="rounded border border-subtle-strong bg-surface px-2 py-1 text-[11px] text-secondary transition-colors hover:bg-hover hover:text-primary"
+                    className="text-secondary hover:text-primary"
                   >
                     Cancel
-                  </button>
+                  </Button>
                 </div>
               </div>
             ) : (
-              <button
-                type="button"
+              <Button
+                type="button" variant="outline" size="sm"
                 onClick={() => setResetState("confirm")}
                 title="Restore editor and terminal settings to defaults"
-                className={`flex w-full items-center justify-center gap-2 rounded border px-3 py-1.5 text-[12px] transition-colors ${
+                className={`h-auto w-full justify-center gap-2 px-3 py-1.5 text-[12px] ${
                   resetState === "done"
-                    ? "border-success/25 bg-success/10 text-success"
-                    : "border-subtle-strong bg-surface text-secondary hover:bg-hover hover:text-primary"
+                    ? "border-success/25 bg-success/10 text-success hover:bg-success/10 hover:text-success"
+                    : "text-secondary hover:text-primary"
                 }`}
               >
                 <i
@@ -421,7 +481,7 @@ export default function SettingsPanel({
                   } text-[12px]`}
                 />
                 {resetState === "done" ? "Defaults Restored" : "Reset Defaults"}
-              </button>
+              </Button>
             )}
           </div>
         </aside>
@@ -451,17 +511,17 @@ export default function SettingsPanel({
                   {groups.map((group, idx) => {
                     const active = idx === safeGroupIndex;
                     return (
-                      <button
-                        type="button"
+                      <Button
+                        type="button" variant="ghost" size="sm"
                         key={group.title}
                         onClick={() => setActiveGroupIndex(idx)}
-                        className={`relative shrink-0 whitespace-nowrap px-2.5 pb-2 pt-1 text-[12px] font-medium transition-colors ${
+                        className={`relative h-auto shrink-0 whitespace-nowrap rounded-none px-2.5 pb-2 pt-1 text-[12px] font-medium hover:bg-transparent ${
                           active ? "text-primary" : "text-tertiary hover:text-secondary"
                         }`}
                       >
                         {group.title}
                         {active && <span className="absolute inset-x-2 bottom-0 h-0.5 bg-accent" />}
-                      </button>
+                      </Button>
                     );
                   })}
                 </div>
@@ -496,13 +556,13 @@ export default function SettingsPanel({
                     <p className="text-[12.5px]">
                       No settings match &ldquo;{searchQuery.trim()}&rdquo;
                     </p>
-                    <button
-                      type="button"
+                    <Button
+                      type="button" variant="link" size="xs"
                       onClick={() => setSearchQuery("")}
-                      className="mt-2 text-[12px] text-accent-fg hover:underline"
+                      className="mt-2 h-auto p-0 text-[12px]"
                     >
                       Clear search
-                    </button>
+                    </Button>
                   </div>
                 )
               ) : onShortcuts ? (
@@ -528,6 +588,7 @@ export default function SettingsPanel({
           </div>
         </div>
       </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

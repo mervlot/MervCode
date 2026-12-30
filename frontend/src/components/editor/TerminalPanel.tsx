@@ -2,13 +2,31 @@ import { FitAddon } from "@xterm/addon-fit";
 import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { Terminal } from "@xterm/xterm";
-import { ChevronDown, Plus, RotateCw, Smartphone, SquareTerminal, X } from "lucide-react";
+import {
+  ChevronDown,
+  Maximize2,
+  Minimize2,
+  Plus,
+  RotateCw,
+  Smartphone,
+  SquareTerminal,
+  Trash2,
+  X,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import "@xterm/xterm/css/xterm.css";
 
-import { useTheme } from "../../contexts/ThemeContext";
-
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
 import {
   ListTerminalProfiles,
   ResizeTerminal,
@@ -17,6 +35,7 @@ import {
   TerminalInput,
 } from "../../../wailsjs/go/main/App";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
+import { useTheme } from "../../contexts/ThemeContext";
 
 interface TerminalPanelProps {
   visible: boolean;
@@ -33,6 +52,10 @@ interface TerminalPanelProps {
   minimumContrast: number;
   scrollback: number;
   configuredHeight: number;
+  fillContainer?: boolean;
+  maximized?: boolean;
+  onToggleMaximized?: () => void;
+  onClosePanel?: () => void;
 }
 
 interface Profile {
@@ -52,7 +75,6 @@ function isWindows(): boolean {
 }
 
 function fallbackProfiles(): Profile[] {
-  // Only Windows shells are known without backend detection.
   if (isWindows()) {
     return [
       {
@@ -93,9 +115,6 @@ function fallbackProfiles(): Profile[] {
   return [];
 }
 
-// Resolve the "Default Shell" setting once at tab creation using the detected
-// (available) profiles. Unknown or unavailable selections fall back to the
-// system default.
 function resolveShell(
   setting: string,
   detected: Profile[],
@@ -113,7 +132,6 @@ function resolveShell(
     return { id: match.id, label: match.label, kind: "shell", serial: "" };
   }
 
-  // The requested shell is not available: fall back to the default.
   const def = list.find((p) => p.kind === "shell" && p.isDefault);
   if (def) return { id: def.id, label: def.label, kind: "shell", serial: "" };
   return { id: "shell:", label: "Default Shell", kind: "shell", serial: "" };
@@ -124,7 +142,7 @@ const XTERM_DARK_THEME = {
   foreground: "#e4e4e7",
   cursor: "#f5f5f5",
   cursorAccent: "#000000",
-  selectionBackground: "#264f78",
+  selectionBackground: "#3a3a3a",
   black: "#000000",
   brightBlack: "#71717a",
   red: "#f87171",
@@ -193,6 +211,10 @@ export default function TerminalPanel({
   minimumContrast,
   scrollback,
   configuredHeight,
+  fillContainer = false,
+  maximized = false,
+  onToggleMaximized,
+  onClosePanel,
 }: TerminalPanelProps) {
   const { theme } = useTheme();
   const [tabs, setTabs] = useState<TabInfo[]>([]);
@@ -200,6 +222,7 @@ export default function TerminalPanel({
   const [height, setHeight] = useState(configuredHeight);
   const [profiles, setProfiles] = useState<Profile[]>(fallbackProfiles());
   const [menuOpen, setMenuOpen] = useState(false);
+  const [maxMenuHeight, setMaxMenuHeight] = useState<number>(320);
 
   const themeRef = useRef(theme);
   themeRef.current = theme;
@@ -210,7 +233,7 @@ export default function TerminalPanel({
   const cleanupById = useRef(new Map<string, () => void>());
   const tabsRef = useRef(new Map<string, TabInfo>());
   const profilesRef = useRef<Profile[]>(fallbackProfiles());
-  const menuRef = useRef<HTMLDivElement | null>(null);
+  const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     profilesRef.current = profiles;
@@ -424,9 +447,6 @@ export default function TerminalPanel({
         })();
 
       let id = `term-${++termCounter}`;
-      // Fast Refresh (or a second panel instance) can reset the module-level
-      // counter while existing tabs survive, which produced duplicate React
-      // keys. Skip any id that is still in use.
       while (tabsRef.current.has(id)) {
         id = `term-${++termCounter}`;
       }
@@ -453,7 +473,6 @@ export default function TerminalPanel({
     [defaultShell],
   );
 
-  // Android panel requests (shell action) open a real device shell tab.
   useEffect(() => {
     const handler = (event: Event) => {
       const detail = (event as CustomEvent).detail as
@@ -515,24 +534,6 @@ export default function TerminalPanel({
     [refreshProfiles],
   );
 
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onPointer = (event: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
-        setMenuOpen(false);
-      }
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenuOpen(false);
-    };
-    window.addEventListener("mousedown", onPointer);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("mousedown", onPointer);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [menuOpen]);
-
   const closeTab = useCallback((id: string) => {
     void StopTerminal(id).catch(console.error);
     cleanupById.current.get(id)?.();
@@ -555,8 +556,6 @@ export default function TerminalPanel({
     });
   }, []);
 
-  // First terminal, created once.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: initial tab only
   useEffect(() => {
     addTab();
     return () => {
@@ -571,7 +570,6 @@ export default function TerminalPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Keep the active terminal fitted to its container.
   useEffect(() => {
     if (!activeId) return;
     const el = containers.current.get(activeId);
@@ -591,7 +589,6 @@ export default function TerminalPanel({
     return () => ro.disconnect();
   }, [activeId]);
 
-  // Re-fit once the show/hide animation settles.
   useEffect(() => {
     if (!visible || !activeId) return;
     const t = setTimeout(() => {
@@ -625,172 +622,267 @@ export default function TerminalPanel({
     window.addEventListener("mouseup", onUp);
   };
 
-  return (
-    <div
-      className="w-full bg-canvas border-t border-subtle flex flex-col shrink-0 overflow-hidden"
-      style={{
+  const clearActive = () => {
+    if (!activeId) return;
+    terms.current.get(activeId)?.clear();
+  };
+
+  const onMenuOpenChange = (open: boolean) => {
+    if (open) {
+      void refreshProfiles();
+      const rect = menuTriggerRef.current?.getBoundingClientRect();
+      if (rect) {
+        setMaxMenuHeight(Math.max(96, Math.min(320, window.innerHeight - rect.bottom - 12)));
+      } else {
+        setMaxMenuHeight(320);
+      }
+    }
+    setMenuOpen(open);
+  };
+
+  const shellProfiles = profiles.filter((p) => p.kind === "shell" && p.available);
+  const adbProfiles = profiles.filter((p) => p.kind === "adb" && p.available);
+
+  const rootStyle = fillContainer
+    ? undefined
+    : {
         height: visible ? height : 0,
         transition: isDragging.current ? "none" : "height 150ms ease-in-out",
-      }}
-    >
-      {/* Drag handle */}
-      <div
-        onMouseDown={handleDragStart}
-        className="h-1 w-full shrink-0 cursor-ns-resize transition-colors hover:bg-accent/40"
-      />
+      };
 
-      {/* Tab bar */}
-      <div className="h-8 flex items-center bg-panel border-b border-subtle px-1 gap-0.5 shrink-0">
-        <div className="flex items-center gap-0.5 flex-1 min-w-0 overflow-x-auto">
-          {tabs.map((tab) => (
-            <div
-              key={tab.id}
-              onClick={() => setActiveId(tab.id)}
-              className={`group flex items-center gap-1.5 h-6 pl-2 pr-1 rounded text-xs cursor-pointer shrink-0 select-none ${
-                tab.id === activeId ? "bg-hover text-primary" : "text-tertiary hover:bg-hover/60"
-              }`}
-            >
-              {tab.kind === "adb" ? (
-                <Smartphone size={12} className="shrink-0" />
-              ) : (
-                <SquareTerminal size={12} className="shrink-0" />
-              )}
-              <span className="whitespace-nowrap">
-                {tab.label}
-                {tab.exited ? ` (${tab.exitCode ?? 0})` : ""}
-              </span>
-              {tab.exited && tab.kind === "adb" && (
-                <button
+  return (
+    <div
+      className={cn(
+        "merv-terminal flex min-h-0 min-w-0 flex-col overflow-hidden bg-canvas",
+        fillContainer ? "h-full flex-1" : "w-full shrink-0 border-t border-subtle",
+      )}
+      style={rootStyle}
+    >
+      {!fillContainer && (
+        <div
+          onMouseDown={handleDragStart}
+          className="h-1 w-full shrink-0 cursor-ns-resize transition-colors hover:bg-accent/40"
+        />
+      )}
+
+      <div className="flex h-8 shrink-0 items-center gap-1 border-b border-subtle bg-panel px-1.5">
+        <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
+          {tabs.map((tab) => {
+            const active = tab.id === activeId;
+            return (
+              <div
+                key={tab.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => setActiveId(tab.id)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setActiveId(tab.id);
+                  }
+                }}
+                className={cn(
+                  "group flex h-6 shrink-0 cursor-pointer items-center gap-1.5 rounded px-2 text-[11.5px] select-none",
+                  active ? "bg-active text-primary" : "text-tertiary hover:bg-hover hover:text-secondary",
+                )}
+                title={tab.label}
+              >
+                {tab.kind === "adb" ? (
+                  <Smartphone size={12} className="shrink-0 text-tertiary" />
+                ) : (
+                  <SquareTerminal size={12} className="shrink-0 text-tertiary" />
+                )}
+                <span className="max-w-40 truncate whitespace-nowrap">
+                  {tab.label}
+                  {tab.exited ? ` (${tab.exitCode ?? 0})` : ""}
+                </span>
+                {tab.exited && tab.kind === "adb" && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      reconnectTab(tab);
+                    }}
+                    className="size-5 opacity-0 group-hover:opacity-100"
+                    title="Reconnect ADB shell"
+                  >
+                    <RotateCw size={11} />
+                  </Button>
+                )}
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon-xs"
                   onClick={(e) => {
                     e.stopPropagation();
-                    reconnectTab(tab);
+                    closeTab(tab.id);
                   }}
-                  className="opacity-0 group-hover:opacity-100 hover:bg-hover rounded p-0.5 shrink-0"
-                  title="Reconnect ADB shell"
+                  className="size-5 opacity-0 group-hover:opacity-100"
+                  title="Close terminal"
                 >
-                  <RotateCw size={11} />
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  closeTab(tab.id);
-                }}
-                className="opacity-0 group-hover:opacity-100 hover:bg-hover rounded p-0.5 shrink-0"
-                title="Close terminal"
-              >
-                <X size={11} />
-              </button>
-            </div>
-          ))}
-        </div>
-        <div ref={menuRef} className="relative flex items-center shrink-0">
-          <button
-            type="button"
-            onClick={() => addTab()}
-            className="w-6 h-6 flex items-center justify-center rounded hover:bg-hover text-tertiary hover:text-primary shrink-0"
-            title="New Terminal"
-          >
-            <Plus size={14} />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMenuOpen((open) => !open);
-              void refreshProfiles();
-            }}
-            className={`w-4 h-6 flex items-center justify-center rounded hover:bg-hover shrink-0 ${
-              menuOpen ? "text-primary bg-hover" : "text-tertiary hover:text-primary"
-            }`}
-            title="Terminal profiles"
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-          >
-            <ChevronDown size={12} />
-          </button>
-
-          {menuOpen && (
-            <div
-              role="menu"
-              className="absolute bottom-full right-0 mb-1 w-64 max-h-80 overflow-auto rounded border border-subtle-strong bg-surface shadow-app py-1 z-50"
-            >
-              {(["shell", "adb"] as const).map((kind) => {
-                const items = profiles.filter((p) => p.kind === kind && p.available);
-                if (items.length === 0) return null;
-                return (
-                  <div key={kind}>
-                    <div className="px-2.5 pt-1.5 pb-1 text-[10px] uppercase tracking-wider text-tertiary">
-                      {kind === "adb" ? "Device shells" : "Local shells"}
-                    </div>
-                    {items.map((profile) => (
-                      <button
-                        type="button"
-                        key={profile.id}
-                        role="menuitem"
-                        onClick={() => {
-                          addTab(profile);
-                          setMenuOpen(false);
-                        }}
-                        className="w-full flex items-start gap-2 px-2.5 py-1.5 text-left hover:bg-hover"
-                      >
-                        {profile.kind === "adb" ? (
-                          <Smartphone size={13} className="mt-0.5 shrink-0" />
-                        ) : (
-                          <SquareTerminal size={13} className="mt-0.5 shrink-0" />
-                        )}
-                        <span className="min-w-0">
-                          <span className="block text-xs text-primary truncate">
-                            {profile.label}
-                          </span>
-                          {profile.detail && (
-                            <span className="block text-[11px] text-tertiary truncate">
-                              {profile.detail}
-                            </span>
-                          )}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                );
-              })}
-              {profiles.length === 0 && (
-                <div className="px-3 py-2 text-xs text-tertiary">
-                  No terminal profiles available.
-                </div>
-              )}
-              <div className="mt-1 border-t border-subtle pt-1">
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    void refreshProfiles();
-                  }}
-                  className="w-full flex items-center gap-2 px-2.5 py-1.5 text-left text-xs text-tertiary hover:bg-hover"
-                >
-                  <RotateCw size={12} /> Refresh devices
-                </button>
+                  <X size={11} />
+                </Button>
               </div>
+            );
+          })}
+
+          <DropdownMenu open={menuOpen} onOpenChange={onMenuOpenChange}>
+            <div className="flex shrink-0 items-center">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                onClick={() => addTab()}
+                className="size-6 text-tertiary hover:text-primary"
+                title="New terminal"
+                aria-label="New terminal"
+              >
+                <Plus size={13} />
+              </Button>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  ref={menuTriggerRef}
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  className={cn(
+                    "h-6 w-4 text-tertiary hover:text-primary",
+                    menuOpen && "bg-hover text-primary",
+                  )}
+                  title="Terminal profiles"
+                  aria-label="Terminal profiles"
+                  aria-haspopup="menu"
+                >
+                  <ChevronDown size={12} />
+                </Button>
+              </DropdownMenuTrigger>
             </div>
+            <DropdownMenuContent
+              align="end"
+              side="bottom"
+              sideOffset={4}
+              avoidCollisions={false}
+              collisionPadding={8}
+              className="w-72 overflow-y-auto"
+              style={{ maxHeight: maxMenuHeight }}
+            >
+              {shellProfiles.length > 0 && (
+                <>
+                  <DropdownMenuLabel>Local shells</DropdownMenuLabel>
+                  {shellProfiles.map((profile) => (
+                    <DropdownMenuItem
+                      key={profile.id}
+                      onSelect={() => {
+                        addTab(profile);
+                        setMenuOpen(false);
+                      }}
+                      className="items-start gap-2 py-1.5"
+                    >
+                      <SquareTerminal size={13} className="mt-0.5 shrink-0 text-tertiary" />
+                      <span className="min-w-0">
+                        <span className="block truncate text-[12px] text-primary">{profile.label}</span>
+                        {profile.detail && (
+                          <span className="block truncate text-[11px] text-tertiary">{profile.detail}</span>
+                        )}
+                      </span>
+                    </DropdownMenuItem>
+                  ))}
+                </>
+              )}
+              {adbProfiles.length > 0 && (
+                <>
+                  {shellProfiles.length > 0 && <DropdownMenuSeparator />}
+                  <DropdownMenuLabel>Device shells</DropdownMenuLabel>
+                  {adbProfiles.map((profile) => (
+                    <DropdownMenuItem
+                      key={profile.id}
+                      onSelect={() => {
+                        addTab(profile);
+                        setMenuOpen(false);
+                      }}
+                      className="items-start gap-2 py-1.5"
+                    >
+                      <Smartphone size={13} className="mt-0.5 shrink-0 text-tertiary" />
+                      <span className="min-w-0">
+                        <span className="block truncate text-[12px] text-primary">{profile.label}</span>
+                        {profile.detail && (
+                          <span className="block truncate text-[11px] text-tertiary">{profile.detail}</span>
+                        )}
+                      </span>
+                    </DropdownMenuItem>
+                  ))}
+                </>
+              )}
+              {shellProfiles.length === 0 && adbProfiles.length === 0 && (
+                <div className="px-2.5 py-2 text-[12px] text-tertiary">No terminal profiles available.</div>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+
+        <div className="ml-auto flex shrink-0 items-center gap-0.5">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            onClick={clearActive}
+            className="size-6 text-tertiary hover:text-primary"
+            title="Clear terminal"
+            aria-label="Clear terminal"
+          >
+            <Trash2 size={13} />
+          </Button>
+          {onToggleMaximized && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              onClick={onToggleMaximized}
+              className="size-6 text-tertiary hover:text-primary"
+              title={maximized ? "Restore panel" : "Maximize panel"}
+              aria-label={maximized ? "Restore panel" : "Maximize panel"}
+            >
+              {maximized ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+            </Button>
+          )}
+          {onClosePanel && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              onClick={onClosePanel}
+              className="size-6 text-tertiary hover:text-primary"
+              title="Close panel"
+              aria-label="Close panel"
+            >
+              <X size={13} />
+            </Button>
           )}
         </div>
       </div>
 
-      {/* Terminal viewport(s) */}
-      <div className="flex-1 min-h-0 relative">
-        {tabs.map((tab) => (
-          <div
-            key={tab.id}
-            ref={containerRefFor(tab.id)}
-            className="absolute inset-0 p-1"
-            style={{ display: tab.id === activeId ? "block" : "none" }}
-          />
-        ))}
-        {tabs.length === 0 && (
-          <div className="flex h-full items-center justify-center text-xs text-tertiary">
-            No terminal open
+      <div className="relative min-h-0 flex-1 overflow-hidden bg-canvas">
+        {tabs.length === 0 ? (
+          <div className="flex h-full items-center justify-center px-6 text-center">
+            <div className="space-y-2">
+              <div className="text-[12px] text-secondary">No terminal session</div>
+              <Button type="button" variant="outline" size="sm" onClick={() => addTab()} className="gap-1.5">
+                <Plus size={13} />
+                New Terminal
+              </Button>
+            </div>
           </div>
+        ) : (
+          tabs.map((tab) => (
+            <div
+              key={tab.id}
+              ref={containerRefFor(tab.id)}
+              className={cn("absolute inset-0 px-1.5 py-1", tab.id === activeId ? "block" : "hidden")}
+              style={{ contain: "strict" }}
+            />
+          ))
         )}
       </div>
     </div>

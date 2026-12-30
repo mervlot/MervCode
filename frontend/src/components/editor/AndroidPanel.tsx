@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
 import {
   AdbDevices,
   AndroidEnvironment,
@@ -84,37 +85,41 @@ export default function AndroidPanel({ onBack, rootPath }: AndroidPanelProps) {
   return (
     <div className="flex h-full flex-col overflow-hidden bg-panel text-primary">
       <div className={panelHeaderClass}>
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-xs"
           onClick={onBack}
           title="Back"
           aria-label="Back to Explorer"
-          className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-tertiary transition-colors hover:bg-hover hover:text-primary"
+          className="size-6 shrink-0 text-tertiary hover:text-primary"
         >
           <i className="bi bi-chevron-left text-[14px]" />
-        </button>
+        </Button>
         <div className="flex min-w-0 flex-1 items-baseline gap-2">
           <span className="truncate text-[12.5px] font-medium text-primary">Android</span>
           {environment?.sdkPath && (
             <span className="truncate font-mono text-[10.5px] text-tertiary">SDK</span>
           )}
         </div>
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-xs"
           onClick={() => {
             void loadDevices();
             void loadEnvironment(true);
           }}
           title="Refresh Android environment"
           aria-label="Refresh Android environment"
-          className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-tertiary transition-colors hover:bg-hover hover:text-primary"
+          className="size-6 shrink-0 text-tertiary hover:text-primary"
         >
           <i
             className={`bi bi-arrow-clockwise text-[12px] ${
               loading || environmentLoading ? "animate-spin" : ""
             }`}
           />
-        </button>
+        </Button>
       </div>
 
       <div className="panel-sections min-h-0 flex-1 overflow-y-auto">

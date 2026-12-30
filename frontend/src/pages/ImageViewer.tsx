@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
 
 interface ImageViewerProps {
   path: string;
@@ -36,37 +37,43 @@ export default function ImageViewer({ name, content }: ImageViewerProps) {
         <span className="truncate max-w-62.5 font-mono text-secondary">{name}</span>
 
         <div className="flex items-center gap-3">
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-xs"
             onClick={() => setScale((s) => Math.max(0.1, s - 0.15))}
-            className="hover:text-primary transition-colors flex items-center"
+            className="text-tertiary hover:text-primary"
             title="Zoom Out"
           >
             <i className="bi bi-zoom-out text-[13px]" />
-          </button>
+          </Button>
 
           <span className="font-mono min-w-11.25 text-center text-secondary">
             {Math.round(scale * 100)}%
           </span>
 
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-xs"
             onClick={() => setScale((s) => Math.min(6, s + 0.15))}
-            className="hover:text-primary transition-colors flex items-center"
+            className="text-tertiary hover:text-primary"
             title="Zoom In"
           >
             <i className="bi bi-zoom-in text-[13px]" />
-          </button>
+          </Button>
 
           <div className="w-px h-3 bg-subtle" />
 
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="xs"
             onClick={() => setScale(1)}
-            className="hover:text-primary text-[10px] uppercase tracking-wider font-semibold transition-colors"
+            className="text-[10px] uppercase tracking-wider font-semibold text-tertiary hover:text-primary"
           >
             Reset
-          </button>
+          </Button>
         </div>
       </div>
 

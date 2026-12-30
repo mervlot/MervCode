@@ -1,4 +1,6 @@
 import { useCallback, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   FileDialog,
   FolderDialog,
@@ -10,11 +12,8 @@ import {
 import type { main } from "../../../../wailsjs/go/models";
 import PathValue from "../PathValue";
 import {
-  buttonClass,
   errorText,
-  inputClass,
   monoClass,
-  primaryButtonClass,
   sectionBodyClass,
   sectionHeaderClass,
   sectionLabelClass,
@@ -124,21 +123,21 @@ export default function ToolsSection({
       <div className={sectionHeaderClass}>
         <span className={sectionLabelClass}>SDK &amp; tools</span>
         <div className="flex items-center gap-1">
-          <button
+          <Button
             type="button"
             onClick={() => void refresh()}
             disabled={busy}
-            className={buttonClass}
+            variant="outline" size="xs"
           >
             Re-detect
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             onClick={() => (editing ? setEditing(false) : void openEditor())}
-            className={buttonClass}
+            variant="outline" size="xs"
           >
             {editing ? "Close" : "Configure"}
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -148,14 +147,14 @@ export default function ToolsSection({
             {displayError ? (
               <>
                 <p className="whitespace-pre-wrap text-[11.5px] text-danger">{displayError}</p>
-                <button
+                <Button
                   type="button"
-                  className={buttonClass}
+                  variant="outline" size="xs"
                   disabled={busy || loading}
                   onClick={() => void refresh()}
                 >
                   Retry detection
-                </button>
+                </Button>
               </>
             ) : (
               <p className="text-xs text-tertiary">
@@ -289,22 +288,22 @@ export default function ToolsSection({
                   ANDROID_SDK_ROOT are never modified.
                 </p>
                 <div className="flex items-center gap-2">
-                  <button
+                  <Button
                     type="button"
-                    className={primaryButtonClass}
+                    variant="default" size="xs"
                     disabled={busy}
                     onClick={() => void apply(form)}
                   >
                     Save
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className={buttonClass}
+                    variant="outline" size="xs"
                     disabled={busy}
                     onClick={() => void reset()}
                   >
                     Reset overrides
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
@@ -347,20 +346,21 @@ function Field({
   browseLabel?: string;
 }) {
   return (
-    <label className="block space-y-1">
+    <label htmlFor="merv-toolssection-349" className="block space-y-1">
       <span className="text-[11px] text-tertiary">{label}</span>
       <span className="flex gap-1">
-        <input
-          className={inputClass}
+        <Input
+          id="merv-toolssection-349"
+
           value={value}
           placeholder={placeholder}
           onChange={(e) => onChange(e.target.value)}
           spellCheck={false}
         />
         {onBrowse && (
-          <button type="button" className={buttonClass} onClick={() => void onBrowse()}>
+          <Button type="button" variant="outline" size="xs" onClick={() => void onBrowse()}>
             {browseLabel}
-          </button>
+          </Button>
         )}
       </span>
     </label>

@@ -6,7 +6,7 @@ MervCode is a **native desktop IDE** built with:
 
 - **Wails v2** (`github.com/wailsapp/wails/v2 v2.12.0`) as the desktop shell.
 - A **Go** backend (`module merv-code`, `go 1.23.0`) exposed to the UI through Wails bindings.
-- A **React 18 + TypeScript** frontend built with **Vite 8**.
+- A **React 19 + TypeScript** frontend built with **Vite 8**, shadcn/ui + Radix UI, and `vscode-workbench@0.1.3` layout primitives.
 - **Monaco Editor** for text editing.
 - **xterm.js** for the integrated terminal.
 - **Tailwind CSS 4** plus custom CSS theme tokens for styling.
@@ -118,7 +118,7 @@ mervcode/
 | Recursive file watcher with events | IMPLEMENTED | `func.go` `StartWatcher` |
 | Workspace text search | IMPLEMENTED | `SearchInWorkspace` |
 | Git status panel | IMPLEMENTED | `GitStatus`, `SourceControlPanel.tsx` |
-| Tabs, dirty state, drag reorder, context menu | IMPLEMENTED | `useTabManager.ts`, `TabBar.tsx` |
+| Tabs, dirty state, drag reorder, context menu | IMPLEMENTED | `useTabManager.ts`, `EditorTabs.tsx`, `TabContextMenu.tsx` |
 | Monaco editor with settings mapping | IMPLEMENTED | `Editor.tsx`, `toMonacoOptions.ts` |
 | Image / video / audio / PDF / CSV / text viewers | IMPLEMENTED | `InspectAndReadFile`, `FileViewer.tsx`; `.xlsx`/`.xls` misrouted to Monaco |
 | Go LSP (gopls) hover/completion/definition/references/diagnostics | IMPLEMENTED (requires gopls) | `toolchain.go`, `providers.ts` |

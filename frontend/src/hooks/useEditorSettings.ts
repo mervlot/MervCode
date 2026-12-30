@@ -3,6 +3,23 @@ import type { EditorSettings } from "../types";
 
 const STORAGE_KEY = "mervcode:editorSettings";
 
+export const SYSTEM_TERMINAL_FONT =
+  '"DejaVu Sans Mono", "Liberation Mono", "Noto Sans Mono", Menlo, Consolas, "JetBrainsMono Nerd Font Mono", "JetBrainsMono Nerd Font", "FantasqueSansM Nerd Font Mono", "Symbols Nerd Font Mono", "Symbols Nerd Font", "FontAwesome", monospace';
+
+/** Previous built-in terminal font defaults; migrate them to the system font. */
+const LEGACY_TERMINAL_FONTS = new Set([
+  '"Cascadia Code", "JetBrains Mono", Consolas, monospace',
+  '"Monaspace Argon", "JetBrains Mono", "Cascadia Code", Consolas, monospace',
+  '"Monaspace Argon", "Cascadia Code", Consolas, monospace',
+  '"DejaVu Sans Mono", "Liberation Mono", "Noto Sans Mono", Menlo, Consolas, monospace',
+]);
+
+function isLegacyTerminalFont(value: string): boolean {
+  // `ui-monospace` resolves to the proportional UI font on Linux/WebKitGTK,
+  // which makes xterm measure huge cells and visibly spaces out every glyph.
+  return LEGACY_TERMINAL_FONTS.has(value) || value.includes("ui-monospace");
+}
+
 export const defaultEditorSettings: EditorSettings = {
   showStatusBar: true,
   showToolBar: true,
@@ -133,7 +150,7 @@ export const defaultEditorSettings: EditorSettings = {
 
   defaultShell: "",
   terminalFontSize: 13,
-  terminalFontFamily: '"Cascadia Code", "JetBrains Mono", Consolas, monospace',
+  terminalFontFamily: SYSTEM_TERMINAL_FONT,
   terminalCursorStyle: "bar",
   terminalCursorWidth: 2,
   terminalCursorBlink: true,
@@ -180,7 +197,14 @@ function load(): EditorSettings {
     if (!raw) return { ...defaultEditorSettings };
     // Deep merge so new nested settings (minimap/scrollbar/terminal/etc.) get
     // defaults without clobbering the user's existing saved preferences.
-    return mergeSettings(defaultEditorSettings, JSON.parse(raw));
+    const merged = mergeSettings(defaultEditorSettings, JSON.parse(raw));
+    if (isLegacyTerminalFont(merged.terminalFontFamily)) {
+      merged.terminalFontFamily = SYSTEM_TERMINAL_FONT;
+    }
+    if (merged.terminalLetterSpacing === 4) {
+      merged.terminalLetterSpacing = 0;
+    }
+    return merged;
   } catch {
     return { ...defaultEditorSettings };
   }

@@ -56,6 +56,11 @@ export default function useFileOps({
     const exists = tabsRef.current.find((t) => t.path === file.path);
     if (exists) {
       setActivePath(file.path);
+      // Restored tabs may not have content baselines yet.
+      if (typeof exists.content === "string") {
+        setSavedContent((prev) => (prev[file.path] === undefined ? { ...prev, [file.path]: exists.content as string } : prev));
+        setLiveContent((prev) => (prev[file.path] === undefined ? { ...prev, [file.path]: exists.content as string } : prev));
+      }
       jumpToLine(editorRefs, file.path, revealLine);
       return;
     }
@@ -90,7 +95,8 @@ export default function useFileOps({
   async function saveActiveFile(activeFile: FileTab | undefined) {
     if (!activeFile || !activePath) return;
     const latest = getLiveContent?.() ?? liveContent;
-    const content = latest[activePath] ?? activeFile.content ?? "";
+    const content =
+      latest[activePath] ?? liveContent[activePath] ?? activeFile.content ?? "";
     try {
       await WriteFile(activePath, content);
       setSavedContent((prev) => ({ ...prev, [activePath]: content }));
@@ -103,6 +109,7 @@ export default function useFileOps({
     try {
       await WriteFile(path, content);
       setSavedContent((prev) => ({ ...prev, [path]: content }));
+      setLiveContent((prev) => ({ ...prev, [path]: content }));
     } catch (err) {
       console.error("Failed to save file:", err);
     }

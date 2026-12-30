@@ -1,5 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 
+import { Button } from "@/components/ui/button";
+
 interface ErrorBoundaryProps {
   children: ReactNode;
   label?: string;
@@ -58,13 +60,9 @@ export default class ErrorBoundary extends Component<
             {this.state.error.message || "An unexpected error occurred."} The
             rest of the editor is unaffected.
           </p>
-          <button
-            type="button"
-            onClick={this.reset}
-            className='mt-1 rounded border border-subtle-strong bg-surface px-3 py-1.5 text-[11px] text-secondary hover:text-primary hover:bg-hover transition-colors'
-          >
+          <Button type="button" variant="outline" size="sm" onClick={this.reset} className="mt-1">
             Try again
-          </button>
+          </Button>
         </div>
       );
     }

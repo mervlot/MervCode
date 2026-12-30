@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
 import {
   CheckLanguageTools,
   CppToolchainCatalog,
@@ -351,18 +352,18 @@ export default function ToolchainPrompt({ language, onResolved, onDismiss }: Too
                               </div>
                             )}
                           </div>
-                          <button
-                            type="button"
+                          <Button
+                            type="button" variant="default" size="xs"
                             disabled={busyThis}
                             onClick={() => void installCppPackage(pkg.id, pkg.name)}
-                            className="shrink-0 rounded bg-accent px-2.5 py-1 text-[11px] font-medium text-white transition-colors hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50"
+                            className="shrink-0"
                           >
                             {installingTool === pkg.id
                               ? "Installing..."
                               : installed
                                 ? "Reinstall"
                                 : "Install"}
-                          </button>
+                          </Button>
                         </li>
                       );
                     })}
@@ -430,18 +431,18 @@ export default function ToolchainPrompt({ language, onResolved, onDismiss }: Too
                           )}
                         </div>
                         {!present && pkg && (
-                          <button
-                            type="button"
+                          <Button
+                            type="button" variant="default" size="xs"
                             disabled={busyThis}
                             onClick={() => void installCppPackage(pkg.id, pkg.name)}
-                            className="shrink-0 rounded bg-accent px-2.5 py-1 text-[11px] font-medium text-white transition-colors hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50"
+                            className="shrink-0"
                           >
                             {installingTool === pkg.id
                               ? "Installing..."
                               : installed
                                 ? "Reinstall"
                                 : "Install"}
-                          </button>
+                          </Button>
                         )}
                       </li>
                     );
@@ -561,11 +562,11 @@ export default function ToolchainPrompt({ language, onResolved, onDismiss }: Too
 
         <div className="flex shrink-0 gap-2 border-t border-subtle bg-panel px-4 py-3">
           {canAutoInstall && (
-            <button
-              type="button"
+            <Button
+              type="button" variant="default"
               onClick={handleInstall}
               disabled={installing || Boolean(installingTool)}
-              className="flex-1 rounded bg-accent px-3.5 py-1.5 text-[12px] font-medium text-white transition-colors hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex-1"
             >
               {installing
                 ? "Installing..."
@@ -574,16 +575,16 @@ export default function ToolchainPrompt({ language, onResolved, onDismiss }: Too
                     ? "Install Required Toolchain"
                     : "Install Required Tools"
                   : "Install Tools"}
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
+          <Button
+            type="button" variant="outline"
             onClick={onDismiss}
             disabled={installing || Boolean(installingTool)}
-            className={`${canAutoInstall ? "" : "flex-1"} rounded border border-subtle-strong bg-surface px-3.5 py-1.5 text-[12px] font-medium text-secondary transition-colors hover:bg-hover hover:text-primary disabled:cursor-not-allowed disabled:opacity-50`}
+            className={`${canAutoInstall ? "" : "flex-1"} text-secondary hover:text-primary`}
           >
             {isCpp ? "Close" : isLanguageMissing || !canAutoInstall ? "Close" : "Skip"}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

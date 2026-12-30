@@ -116,6 +116,41 @@ func TestReadWorkspaceRegistryBacksUpUnreadableFile(t *testing.T) {
 	}
 }
 
+func TestProjectWorkspaceStatePreservesOpenDirOrder(t *testing.T) {
+	root := t.TempDir()
+	chdirForTest(t, root)
+
+	projectDir := filepath.Join(root, "project")
+	if err := os.MkdirAll(projectDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	zeta := filepath.Join(projectDir, "zeta")
+	alpha := filepath.Join(projectDir, "alpha")
+
+	app := NewApp()
+	if err := app.SaveProjectWorkspaceState(ProjectWorkspaceState{
+		RootPath: projectDir,
+		Name:     "project",
+		OpenDirs: []string{zeta, alpha, zeta},
+	}); err != nil {
+		t.Fatalf("SaveProjectWorkspaceState: %v", err)
+	}
+
+	state, err := app.LoadProjectWorkspaceState(projectDir)
+	if err != nil {
+		t.Fatalf("LoadProjectWorkspaceState: %v", err)
+	}
+	want := []string{zeta, alpha}
+	if len(state.OpenDirs) != len(want) {
+		t.Fatalf("OpenDirs = %v, want %v", state.OpenDirs, want)
+	}
+	for i := range want {
+		if state.OpenDirs[i] != want[i] {
+			t.Fatalf("OpenDirs = %v, want %v", state.OpenDirs, want)
+		}
+	}
+}
+
 func TestSaveProjectWorkspaceStateSerializesConcurrentWrites(t *testing.T) {
 	root := t.TempDir()
 	chdirForTest(t, root)

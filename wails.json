@@ -4,7 +4,7 @@
   "outputfilename": "merv-code",
   "frontend:install": "pnpm install",
   "frontend:build": "pnpm run build",
-  "frontend:dev:watcher": "pnpm run dev --force",
+  "frontend:dev:watcher": "pnpm run dev --force --host",
   "frontend:dev:serverUrl": "auto",
   "author": {
     "name": "Ogunmuyiwa Muhammad",
