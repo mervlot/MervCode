@@ -28,7 +28,7 @@ export default function ActivityBar({ activeTab, onTabChange, onOpenSettings }: 
   return (
     <TooltipProvider delayDuration={400}>
       <div className="flex h-full w-[var(--app-activitybar-width)] shrink-0 flex-col border-r border-subtle bg-panel">
-        <div className="flex min-h-0 flex-1 flex-col items-center gap-0.5 py-1">
+        <div className="flex min-h-0 flex-1 flex-col items-center gap-1 py-1.5">
           {sideBarTabs.map((tab) => {
             const Icon = ICONS[tab.id] ?? Files;
             const active = activeTab === tab.id;
@@ -41,14 +41,14 @@ export default function ActivityBar({ activeTab, onTabChange, onOpenSettings }: 
                     size="icon-sm"
                     onClick={() => onTabChange(tab.id)}
                     className={cn(
-                      "relative size-10 rounded-none text-tertiary hover:bg-transparent hover:text-primary",
-                      active && "text-primary",
+                      "relative size-10 rounded-xl text-tertiary transition-colors hover:bg-hover hover:text-primary",
+                      active && "bg-active text-primary",
                     )}
                     aria-label={tab.label}
                     aria-pressed={active}
                   >
                     {active && (
-                      <span className="absolute inset-y-1 left-0 w-0.5 rounded-r bg-accent" />
+                      <span className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-accent" />
                     )}
                     <Icon size={18} />
                   </Button>
@@ -61,7 +61,7 @@ export default function ActivityBar({ activeTab, onTabChange, onOpenSettings }: 
           })}
         </div>
 
-        <div className="flex flex-col items-center gap-0.5 border-t border-subtle py-1">
+        <div className="flex flex-col items-center gap-1 border-t border-subtle py-1.5">
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -69,7 +69,7 @@ export default function ActivityBar({ activeTab, onTabChange, onOpenSettings }: 
                 variant="ghost"
                 size="icon-sm"
                 onClick={onOpenSettings}
-                className="size-10 rounded-none text-tertiary hover:bg-transparent hover:text-primary"
+                className="size-10 rounded-xl text-tertiary transition-colors hover:bg-hover hover:text-primary"
                 aria-label="Settings"
               >
                 <Settings size={18} />

@@ -1,12 +1,14 @@
 :root {
-  --app-titlebar-height: 36px;
-  --app-statusbar-height: 24px;
-  --app-tabs-height: 35px;
-  --app-activitybar-width: 48px;
+  --app-titlebar-height: 38px;
+  --app-statusbar-height: 26px;
+  --app-tabs-height: 38px;
+  --app-activitybar-width: 50px;
+  /* UI chrome uses the system font like VS Code; Monaspace stays for code. */
   --app-font-ui:
-    "Monaspace Argon", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --app-font-mono: "Monaspace Argon", ui-monospace, monospace;
-  --app-radius: 4px;
+    system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans",
+    sans-serif;
+  --app-font-mono: "Monaspace Argon", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --app-radius: 10px;
 }
 
 :root[data-theme="dark"],
@@ -16,41 +18,121 @@
   --vscode-foreground: var(--text-primary);
   --vscode-descriptionForeground: var(--text-tertiary);
   --vscode-focusBorder: var(--border-focus);
+  --vscode-textLink-foreground: var(--accent-fg);
+  --vscode-icon-foreground: var(--text-secondary);
   --vscode-toolbar-hoverBackground: var(--bg-hover);
+  --vscode-toolbar-activeBackground: var(--bg-active);
+  --vscode-widget-shadow: var(--shadow-app);
+  --vscode-widget-border: var(--border-strong);
+  --vscode-shadow: var(--shadow-app);
+
   --vscode-titleBar-activeBackground: var(--bg-panel);
-  --vscode-titleBar-activeForeground: var(--text-primary);
+  --vscode-titleBar-activeForeground: var(--text-secondary);
   --vscode-titleBar-inactiveBackground: var(--bg-panel);
   --vscode-titleBar-border: var(--border);
+  --vscode-menubar-selectionBackground: var(--bg-hover);
+  --vscode-menubar-selectionForeground: var(--text-primary);
+
   --vscode-activityBar-background: var(--bg-panel);
   --vscode-activityBar-border: var(--border);
-  --vscode-activityBar-foreground: var(--text-primary);
+  --vscode-activityBar-foreground: var(--text-secondary);
+  --vscode-activityBar-inactiveForeground: var(--text-faint);
+  --vscode-activityBarBadge-background: var(--accent);
+  --vscode-activityBarBadge-foreground: #ffffff;
+
   --vscode-sideBar-background: var(--bg-panel);
   --vscode-sideBar-border: var(--border);
+  --vscode-sideBarTitle-foreground: var(--text-tertiary);
   --vscode-sideBarSectionHeader-background: var(--bg-panel);
+  --vscode-sideBarSectionHeader-foreground: var(--text-tertiary);
+
   --vscode-editorGroupHeader-tabsBackground: var(--bg-tab);
+  --vscode-editorGroup-border: var(--border);
   --vscode-tab-activeBackground: var(--bg-tab-active);
   --vscode-tab-inactiveBackground: var(--bg-tab);
   --vscode-tab-border: var(--border);
+  --vscode-tab-activeForeground: var(--text-primary);
+  --vscode-tab-inactiveForeground: var(--text-tertiary);
+  --vscode-tab-activeBorderTop: transparent;
+
   --vscode-panel-background: var(--bg-panel);
+  --vscode-panel-border: var(--border);
+  --vscode-panelTitle-activeBorder: transparent;
+  --vscode-panelTitle-activeForeground: var(--text-primary);
+  --vscode-panelTitle-inactiveForeground: var(--text-tertiary);
+
   --vscode-statusBar-background: var(--bg-panel);
   --vscode-statusBar-border: var(--border);
+  --vscode-statusBar-foreground: var(--text-tertiary);
+  --vscode-statusBarItem-hoverBackground: var(--bg-hover);
+  --vscode-statusBarItem-remoteBackground: var(--accent-soft);
+  --vscode-statusBarItem-remoteForeground: var(--text-primary);
+
   --vscode-menu-background: var(--bg-surface);
+  --vscode-menu-foreground: var(--text-primary);
   --vscode-menu-border: var(--border-strong);
+  --vscode-menu-selectionBackground: var(--bg-active);
+  --vscode-menu-selectionForeground: var(--text-primary);
+  --vscode-menu-separatorBackground: var(--border);
+
   --vscode-terminal-background: var(--terminal-bg);
+
   --vscode-input-background: var(--bg-surface);
   --vscode-input-foreground: var(--text-primary);
   --vscode-input-border: var(--border-strong);
+  --vscode-input-placeholderForeground: var(--text-faint);
+  --vscode-dropdown-background: var(--bg-surface);
+  --vscode-dropdown-border: var(--border-strong);
+  --vscode-dropdown-foreground: var(--text-primary);
+
+  --vscode-button-background: var(--accent);
+  --vscode-button-foreground: #ffffff;
+  --vscode-button-hoverBackground: var(--accent-strong);
+  --vscode-button-border: transparent;
+
+  --vscode-list-hoverBackground: var(--bg-hover);
+  --vscode-list-activeSelectionBackground: var(--bg-active);
+  --vscode-list-activeSelectionForeground: var(--text-primary);
+  --vscode-list-inactiveSelectionBackground: var(--bg-hover);
+  --vscode-list-focusOutline: var(--border-focus);
+
+  --vscode-scrollbarSlider-background: var(--scrollbar-thumb);
+  --vscode-scrollbarSlider-hoverBackground: var(--scrollbar-thumb-hover);
+  --vscode-scrollbarSlider-activeBackground: var(--scrollbar-thumb-hover);
+
   --vscode-editor-background: var(--bg-canvas);
   --vscode-editor-foreground: var(--text-primary);
+  --vscode-editor-selectionBackground: var(--selection);
+  --vscode-editorWidget-background: var(--bg-surface);
+  --vscode-editorWidget-border: var(--border-strong);
+  --vscode-editorSuggestWidget-background: var(--bg-surface);
+  --vscode-editorSuggestWidget-border: var(--border-strong);
+  --vscode-editorSuggestWidget-selectedBackground: var(--bg-active);
+  --vscode-editorHoverWidget-background: var(--bg-surface);
+  --vscode-editorHoverWidget-border: var(--border-strong);
+  --vscode-editorGroupHeader-border: var(--border);
+  --vscode-quickInput-background: var(--bg-surface);
+  --vscode-quickInputList-focusBackground: var(--bg-active);
+  --vscode-peekView-border: var(--accent-border);
+  --vscode-peekViewEditor-background: var(--bg-surface);
+  --vscode-peekViewResult-background: var(--bg-surface);
+
+  --vscode-errorForeground: var(--danger);
+  --vscode-warningForeground: var(--warning);
+  --vscode-infoForeground: var(--accent-fg);
+  --vscode-gitDecoration-addedResourceForeground: var(--success);
+  --vscode-gitDecoration-modifiedResourceForeground: var(--warning);
+  --vscode-gitDecoration-deletedResourceForeground: var(--danger);
+  --vscode-gitDecoration-untrackedResourceForeground: var(--accent-fg);
+
   --vscode-sash-hoverBorder: var(--accent);
-  --vscode-panel-border: var(--border);
-  --vscode-editorGroup-border: var(--border);
+
   --app-card-background: var(--bg-surface);
   --app-card-background-hover: var(--bg-hover);
   --app-card-border: var(--border);
   --app-border: var(--border);
   --app-panel-border: var(--border);
-  --app-shadow: 0 4px 12px var(--shadow-color);
+  --app-shadow: var(--shadow-app);
 }
 
 .merv-workbench-root {
@@ -59,6 +141,7 @@
   overflow: hidden;
   background: var(--bg-canvas);
   color: var(--text-primary);
+  font-family: var(--app-font-ui);
 }
 
 .merv-editor-column {
@@ -79,24 +162,7 @@
   display: none;
 }
 
-.merv-sidebar-panel {
-  height: 100%;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.resizable-pane--bottom {
-  display: flex;
-  flex-direction: column;
-}
-
-.resizable-pane--bottom > .merv-terminal {
-  flex: 1 1 auto;
-  min-height: 0;
-  width: 100%;
-}
-
-.is-resizing .monaco-editor,
-.is-resizing .xterm {
-  pointer-events: none;
+/* Gentle sash: invisible until hovered, then a soft accent line. */
+.resize-handle {
+  border-radius: 999px;
 }

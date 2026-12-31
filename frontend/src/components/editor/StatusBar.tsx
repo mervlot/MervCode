@@ -53,7 +53,7 @@ export default function StatusBar({
   }, [rootPath]);
 
   return (
-    <footer className="flex h-[var(--app-statusbar-height)] shrink-0 select-none items-center justify-between border-t border-subtle bg-panel px-2.5 text-[10.5px] text-tertiary">
+    <footer className="flex h-[var(--app-statusbar-height)] shrink-0 select-none items-center justify-between border-t border-subtle bg-panel px-3 text-[11px] text-tertiary">
       <div className="flex min-w-0 items-center gap-3">
         {branch && (
           <Button

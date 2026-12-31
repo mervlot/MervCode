@@ -61,7 +61,7 @@ function MenubarContent({
         alignOffset={alignOffset}
         sideOffset={sideOffset}
         className={cn(
-          "z-50 min-w-[11rem] origin-(--radix-menubar-content-transform-origin) overflow-hidden rounded border border-subtle-strong bg-surface p-1 text-primary shadow-app outline-none",
+          "z-50 min-w-[11rem] origin-(--radix-menubar-content-transform-origin) overflow-hidden rounded border border-subtle-strong bg-surface p-1 text-primary shadow-pop outline-none",
           className,
         )}
         {...props}
@@ -219,7 +219,7 @@ function MenubarSubContent({
     <MenubarPrimitive.SubContent
       data-slot="menubar-sub-content"
       className={cn(
-        "z-50 min-w-[8rem] origin-(--radix-menubar-content-transform-origin) overflow-hidden rounded border border-subtle-strong bg-surface p-1 text-primary shadow-app outline-none",
+        "z-50 min-w-[8rem] origin-(--radix-menubar-content-transform-origin) overflow-hidden rounded border border-subtle-strong bg-surface p-1 text-primary shadow-pop outline-none",
         className,
       )}
       {...props}
