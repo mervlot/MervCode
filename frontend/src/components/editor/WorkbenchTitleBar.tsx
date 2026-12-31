@@ -85,7 +85,7 @@ export default function WorkbenchTitleBar({
             type="button"
             variant="ghost"
             onClick={onOpenCommandPalette}
-            className="pointer-events-auto no-drag h-7 min-w-0 w-[min(44vw,560px)] justify-start gap-2 border border-subtle bg-surface px-2.5 text-[11.5px] font-normal text-tertiary hover:border-subtle-strong hover:bg-hover hover:text-secondary"
+            className="pointer-events-auto no-drag h-7 min-w-0 w-[min(44vw,560px)] justify-start gap-2 rounded-lg border border-subtle bg-surface px-2.5 text-[11.5px] font-normal text-tertiary transition-colors hover:border-subtle-strong hover:bg-hover hover:text-secondary"
             title="Command Palette (Ctrl+Shift+P)"
           >
             <Search size={13} className="shrink-0" />

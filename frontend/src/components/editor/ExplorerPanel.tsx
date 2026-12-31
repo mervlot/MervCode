@@ -230,7 +230,7 @@ function ExplorerNodeBase({
           }
         }}
         style={{ paddingLeft: depth * 12 + 6 }}
-        className={`group flex h-[22px] cursor-pointer select-none items-center gap-1.5 rounded-[3px] pr-2 text-[12.5px] outline-none transition-colors duration-75 focus-visible:bg-hover ${
+        className={`group flex h-6 cursor-pointer select-none items-center gap-1.5 rounded-sm pr-2 text-[12.5px] outline-none transition-colors duration-100 focus-visible:bg-hover ${
           dragOverItem === item.path
             ? "bg-accent-soft ring-1 ring-inset ring-(--accent-border)"
             : ""
@@ -1045,7 +1045,7 @@ function ExplorerPanel({
                       variant="ghost"
                       size="sm"
                       key={project.rootPath}
-                      className="h-auto w-full justify-start gap-2 rounded-[3px] px-2 py-1.5 text-left text-[12px] font-normal text-secondary hover:text-primary"
+                      className="h-auto w-full justify-start gap-2 rounded-sm px-2 py-1.5 text-left text-[12px] font-normal text-secondary hover:text-primary"
                       onClick={() => void loadRoot(project.rootPath)}
                       title={project.rootPath}
                     >
@@ -1090,7 +1090,7 @@ function ExplorerPanel({
                       variant="ghost"
                       size="sm"
                       key={project.rootPath}
-                      className="h-auto w-full justify-start gap-2 rounded-[3px] px-2 py-1.5 text-left text-[12px] font-normal text-secondary hover:text-primary"
+                      className="h-auto w-full justify-start gap-2 rounded-sm px-2 py-1.5 text-left text-[12px] font-normal text-secondary hover:text-primary"
                       onClick={() => void loadRoot(project.rootPath)}
                       title={project.rootPath}
                     >

@@ -64,7 +64,7 @@ function ContextMenuSubContent({
     <ContextMenuPrimitive.SubContent
       data-slot="context-menu-sub-content"
       className={cn(
-        "z-50 min-w-[8rem] origin-(--radix-context-menu-content-transform-origin) overflow-hidden rounded border border-subtle-strong bg-surface p-1 text-primary shadow-app outline-none",
+        "z-50 min-w-[8rem] origin-(--radix-context-menu-content-transform-origin) overflow-hidden rounded border border-subtle-strong bg-surface p-1 text-primary shadow-pop outline-none",
         className,
       )}
       {...props}
@@ -81,7 +81,7 @@ function ContextMenuContent({
       <ContextMenuPrimitive.Content
         data-slot="context-menu-content"
         className={cn(
-          "z-50 max-h-(--radix-context-menu-content-available-height) min-w-[9rem] origin-(--radix-context-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded border border-subtle-strong bg-surface p-1 text-primary shadow-app outline-none",
+          "z-50 max-h-(--radix-context-menu-content-available-height) min-w-[9rem] origin-(--radix-context-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded border border-subtle-strong bg-surface p-1 text-primary shadow-pop outline-none",
           className,
         )}
         {...props}

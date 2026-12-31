@@ -138,13 +138,13 @@ function resolveShell(
 }
 
 const XTERM_DARK_THEME = {
-  background: "#000000",
-  foreground: "#e4e4e7",
-  cursor: "#f5f5f5",
-  cursorAccent: "#000000",
-  selectionBackground: "#3a3a3a",
-  black: "#000000",
-  brightBlack: "#71717a",
+  background: "#16191d",
+  foreground: "#e3e6eb",
+  cursor: "#e3e6eb",
+  cursorAccent: "#16191d",
+  selectionBackground: "#4c8fe84d",
+  black: "#1b1e23",
+  brightBlack: "#6b7382",
   red: "#f87171",
   brightRed: "#fca5a5",
   green: "#4ade80",
@@ -162,13 +162,13 @@ const XTERM_DARK_THEME = {
 };
 
 const XTERM_LIGHT_THEME = {
-  background: "#ffffff",
-  foreground: "#1f1f1f",
-  cursor: "#1f1f1f",
-  cursorAccent: "#ffffff",
-  selectionBackground: "#add6ff",
-  black: "#1f1f1f",
-  brightBlack: "#666666",
+  background: "#f7f8fa",
+  foreground: "#1f2430",
+  cursor: "#1f2430",
+  cursorAccent: "#f7f8fa",
+  selectionBackground: "#3b7bd433",
+  black: "#1f2430",
+  brightBlack: "#6b7486",
   red: "#c42b1c",
   brightRed: "#d13438",
   green: "#107c10",

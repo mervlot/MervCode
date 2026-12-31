@@ -269,7 +269,7 @@ export default function ToolchainPrompt({ language, onResolved, onDismiss }: Too
   const cppCompilerPackages = cppCatalog.filter((pkg) => !pkg.tool);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4">
       <div
         role="dialog"
         aria-modal="true"
@@ -353,7 +353,9 @@ export default function ToolchainPrompt({ language, onResolved, onDismiss }: Too
                             )}
                           </div>
                           <Button
-                            type="button" variant="default" size="xs"
+                            type="button"
+                            variant="default"
+                            size="xs"
                             disabled={busyThis}
                             onClick={() => void installCppPackage(pkg.id, pkg.name)}
                             className="shrink-0"
@@ -432,7 +434,9 @@ export default function ToolchainPrompt({ language, onResolved, onDismiss }: Too
                         </div>
                         {!present && pkg && (
                           <Button
-                            type="button" variant="default" size="xs"
+                            type="button"
+                            variant="default"
+                            size="xs"
                             disabled={busyThis}
                             onClick={() => void installCppPackage(pkg.id, pkg.name)}
                             className="shrink-0"
@@ -563,7 +567,8 @@ export default function ToolchainPrompt({ language, onResolved, onDismiss }: Too
         <div className="flex shrink-0 gap-2 border-t border-subtle bg-panel px-4 py-3">
           {canAutoInstall && (
             <Button
-              type="button" variant="default"
+              type="button"
+              variant="default"
               onClick={handleInstall}
               disabled={installing || Boolean(installingTool)}
               className="flex-1"
@@ -578,7 +583,8 @@ export default function ToolchainPrompt({ language, onResolved, onDismiss }: Too
             </Button>
           )}
           <Button
-            type="button" variant="outline"
+            type="button"
+            variant="outline"
             onClick={onDismiss}
             disabled={installing || Boolean(installingTool)}
             className={`${canAutoInstall ? "" : "flex-1"} text-secondary hover:text-primary`}

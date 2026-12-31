@@ -40,7 +40,7 @@ function HighlightedPreview({ text, query }: { text: string; query: string }) {
   while (match !== -1) {
     if (match > cursor) parts.push(text.slice(cursor, match));
     parts.push(
-      <mark key={`${match}-${cursor}`} className="rounded-[2px] bg-accent-soft px-0.5 text-primary">
+      <mark key={`${match}-${cursor}`} className="rounded-xs bg-accent-soft px-0.5 text-primary">
         {text.slice(match, match + needle.length)}
       </mark>,
     );
@@ -199,7 +199,9 @@ export default function SearchPanel({ rootPath, onResultOpen }: SearchPanelProps
                 </div>
                 {matches.map((m) => (
                   <Button
-                    type="button" variant="ghost" size="sm"
+                    type="button"
+                    variant="ghost"
+                    size="sm"
                     key={`${path}-${m.line}-${m.preview}`}
                     onClick={() => onResultOpen(path, m.line)}
                     title={`${path}:${m.line}`}

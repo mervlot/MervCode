@@ -2,10 +2,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { KillLSPServer, ListLSPServers } from "../../../wailsjs/go/main/App";
 import type { ConnectionSnapshot } from "../../editor/lsp/connection";
-import {
-  getConnectionByKey,
-  listConnectionSnapshots,
-} from "../../editor/lsp/connectionRegistry";
+import { getConnectionByKey, listConnectionSnapshots } from "../../editor/lsp/connectionRegistry";
 import {
   computeMethodStats,
   type LogEntry,
@@ -54,13 +51,7 @@ const SECTIONS: { id: Section; label: string; icon: string }[] = [
   { id: "logs", label: "Logs", icon: "terminal" },
 ];
 
-export default function LspInspector({
-  open,
-  onClose,
-}: {
-  open: boolean;
-  onClose: () => void;
-}) {
+export default function LspInspector({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [section, setSection] = useState<Section>("servers");
   const [servers, setServers] = useState<GoLSPServerInfo[]>([]);
   const [connections, setConnections] = useState<ConnectionSnapshot[]>([]);
@@ -79,11 +70,7 @@ export default function LspInspector({
     let cancelled = false;
     const refresh = () => {
       ListLSPServers()
-        .then(
-          (list) =>
-            !cancelled &&
-            setServers((list ?? []) as unknown as GoLSPServerInfo[]),
-        )
+        .then((list) => !cancelled && setServers((list ?? []) as unknown as GoLSPServerInfo[]))
         .catch(() => undefined);
       setConnections(listConnectionSnapshots());
     };
@@ -100,7 +87,7 @@ export default function LspInspector({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/35"
       onClick={onClose}
     >
       <div
@@ -128,8 +115,8 @@ export default function LspInspector({
             </Button>
           ))}
           <div className="mt-auto px-3 pt-2 text-[10.5px] text-faint">
-            {connections.length} connection{connections.length === 1 ? "" : "s"}{" "}
-            · {servers.filter((s) => s.status === "running").length} running
+            {connections.length} connection{connections.length === 1 ? "" : "s"} ·{" "}
+            {servers.filter((s) => s.status === "running").length} running
           </div>
         </nav>
 
@@ -152,25 +139,18 @@ export default function LspInspector({
             {section === "servers" && (
               <ServersSection servers={servers} connections={connections} />
             )}
-            {section === "documents" && (
-              <DocumentsSection connections={connections} />
-            )}
-            {section === "capabilities" && (
-              <CapabilitiesSection connections={connections} />
-            )}
+            {section === "documents" && <DocumentsSection connections={connections} />}
+            {section === "capabilities" && <CapabilitiesSection connections={connections} />}
             {section === "requests" && (
               <RequestListSection
-                entries={entries.filter(
-                  (e): e is RequestLogEntry => e.kind === "request",
-                )}
+                entries={entries.filter((e): e is RequestLogEntry => e.kind === "request")}
               />
             )}
             {section === "notifications" && (
               <NotificationListSection
                 entries={entries.filter(
                   (e): e is NotificationLogEntry =>
-                    e.kind === "notification" &&
-                    e.method !== "textDocument/publishDiagnostics",
+                    e.kind === "notification" && e.method !== "textDocument/publishDiagnostics",
                 )}
               />
             )}
@@ -178,14 +158,11 @@ export default function LspInspector({
               <NotificationListSection
                 entries={entries.filter(
                   (e): e is NotificationLogEntry =>
-                    e.kind === "notification" &&
-                    e.method === "textDocument/publishDiagnostics",
+                    e.kind === "notification" && e.method === "textDocument/publishDiagnostics",
                 )}
               />
             )}
-            {section === "performance" && (
-              <PerformanceSection entries={entries} />
-            )}
+            {section === "performance" && <PerformanceSection entries={entries} />}
             {section === "logs" && <LogsSection entries={entries} />}
           </div>
         </div>
@@ -220,12 +197,7 @@ function ServersSection({
   connections: ConnectionSnapshot[];
 }) {
   if (servers.length === 0 && connections.length === 0) {
-    return (
-      <EmptyState
-        icon="hdd-network"
-        text="No language servers have been started yet."
-      />
-    );
+    return <EmptyState icon="hdd-network" text="No language servers have been started yet." />;
   }
 
   // Join Go's process-level view with the frontend connection's protocol
@@ -259,15 +231,10 @@ function ServersSection({
                 </div>
               </td>
               <td className="py-1.5 pr-3 text-primary">{conn.lang}</td>
-              <td
-                className="max-w-72 truncate py-1.5 pr-3 text-tertiary"
-                title={conn.root}
-              >
+              <td className="max-w-72 truncate py-1.5 pr-3 text-tertiary" title={conn.root}>
                 {conn.root || "(no workspace)"}
               </td>
-              <td className="py-1.5 pr-3 text-tertiary">
-                {server?.pid ?? "-"}
-              </td>
+              <td className="py-1.5 pr-3 text-tertiary">{server?.pid ?? "-"}</td>
               <td className="py-1.5 pr-3 text-tertiary">{conn.restartCount}</td>
               <td className="py-1.5 pr-3 text-tertiary">
                 {server ? new Date(server.startedAt).toLocaleTimeString() : "-"}
@@ -277,14 +244,18 @@ function ServersSection({
                   {conn.status === "disabled" ? (
                     <Button
                       onClick={() => getConnectionByKey(conn.key)?.reconnect()}
-                      variant="outline" size="xs" className="h-auto px-2 py-0.5 text-[11px]"
+                      variant="outline"
+                      size="xs"
+                      className="h-auto px-2 py-0.5 text-[11px]"
                     >
                       Restart
                     </Button>
                   ) : server ? (
                     <Button
                       onClick={() => void KillLSPServer(server.id)}
-                      variant="outline" size="xs" className="h-auto px-2 py-0.5 text-[11px]"
+                      variant="outline"
+                      size="xs"
+                      className="h-auto px-2 py-0.5 text-[11px]"
                     >
                       Kill
                     </Button>
@@ -299,20 +270,11 @@ function ServersSection({
   );
 }
 
-function DocumentsSection({
-  connections,
-}: {
-  connections: ConnectionSnapshot[];
-}) {
-  const docs = connections.flatMap((conn) =>
-    conn.openDocuments.map((uri) => ({ uri, conn })),
-  );
+function DocumentsSection({ connections }: { connections: ConnectionSnapshot[] }) {
+  const docs = connections.flatMap((conn) => conn.openDocuments.map((uri) => ({ uri, conn })));
   if (docs.length === 0) {
     return (
-      <EmptyState
-        icon="file-earmark-text"
-        text="No documents are open on any LSP connection."
-      />
+      <EmptyState icon="file-earmark-text" text="No documents are open on any LSP connection." />
     );
   }
   return (
@@ -334,18 +296,9 @@ function DocumentsSection({
   );
 }
 
-function CapabilitiesSection({
-  connections,
-}: {
-  connections: ConnectionSnapshot[];
-}) {
+function CapabilitiesSection({ connections }: { connections: ConnectionSnapshot[] }) {
   if (connections.length === 0) {
-    return (
-      <EmptyState
-        icon="list-check"
-        text="No connections have negotiated capabilities yet."
-      />
-    );
+    return <EmptyState icon="list-check" text="No connections have negotiated capabilities yet." />;
   }
   return (
     <div className="h-full space-y-3 overflow-auto p-3">
@@ -354,9 +307,7 @@ function CapabilitiesSection({
           <div className="mb-1.5 flex items-center gap-2 text-[12px] font-medium text-primary">
             <StatusDot status={conn.status} />
             {conn.lang} <span className="text-faint">·</span>{" "}
-            <span className="text-tertiary">
-              {conn.root || "(no workspace)"}
-            </span>
+            <span className="text-tertiary">{conn.root || "(no workspace)"}</span>
           </div>
           <div className="flex flex-wrap gap-1.5 text-[11px]">
             {(
@@ -371,18 +322,14 @@ function CapabilitiesSection({
               <span
                 key={label}
                 className={`rounded px-1.5 py-0.5 ${
-                  supported
-                    ? "bg-accent-soft text-accent-fg"
-                    : "bg-hover text-faint line-through"
+                  supported ? "bg-accent-soft text-accent-fg" : "bg-hover text-faint line-through"
                 }`}
               >
                 {label}
               </span>
             ))}
             <span className="rounded bg-hover px-1.5 py-0.5 text-tertiary">
-              sync:{" "}
-              {["none", "full", "incremental"][conn.capabilities.syncKind] ??
-                "unknown"}
+              sync: {["none", "full", "incremental"][conn.capabilities.syncKind] ?? "unknown"}
             </span>
           </div>
         </div>
@@ -394,18 +341,10 @@ function CapabilitiesSection({
 function RequestListSection({ entries }: { entries: RequestLogEntry[] }) {
   const [selected, setSelected] = useState<RequestLogEntry | null>(null);
   const ordered = useMemo(() => [...entries].reverse(), [entries]);
-  const active =
-    (selected && ordered.find((e) => e.seq === selected.seq)) ??
-    ordered[0] ??
-    null;
+  const active = (selected && ordered.find((e) => e.seq === selected.seq)) ?? ordered[0] ?? null;
 
   if (ordered.length === 0) {
-    return (
-      <EmptyState
-        icon="arrow-left-right"
-        text="No LSP requests have been sent yet."
-      />
-    );
+    return <EmptyState icon="arrow-left-right" text="No LSP requests have been sent yet." />;
   }
 
   return (
@@ -443,41 +382,25 @@ function RequestListSection({ entries }: { entries: RequestLogEntry[] }) {
         {active ? (
           <div className="space-y-3">
             <div className="flex items-center gap-2">
-              <h3 className="text-[13px] font-medium text-primary">
-                {active.method}
-              </h3>
+              <h3 className="text-[13px] font-medium text-primary">{active.method}</h3>
               <StatusBadge status={active.status} />
             </div>
             <JsonBlock label="Request" value={active.params} />
-            {active.status === "resolved" && (
-              <JsonBlock label="Response" value={active.result} />
-            )}
-            {active.errorMessage && (
-              <JsonBlock label="Error" value={active.errorMessage} />
-            )}
+            {active.status === "resolved" && <JsonBlock label="Response" value={active.result} />}
+            {active.errorMessage && <JsonBlock label="Error" value={active.errorMessage} />}
           </div>
         ) : (
-          <EmptyState
-            icon="arrow-left-right"
-            text="Select a request to inspect it."
-          />
+          <EmptyState icon="arrow-left-right" text="Select a request to inspect it." />
         )}
       </div>
     </div>
   );
 }
 
-function NotificationListSection({
-  entries,
-}: {
-  entries: NotificationLogEntry[];
-}) {
+function NotificationListSection({ entries }: { entries: NotificationLogEntry[] }) {
   const [selected, setSelected] = useState<NotificationLogEntry | null>(null);
   const ordered = useMemo(() => [...entries].reverse(), [entries]);
-  const active =
-    (selected && ordered.find((e) => e.seq === selected.seq)) ??
-    ordered[0] ??
-    null;
+  const active = (selected && ordered.find((e) => e.seq === selected.seq)) ?? ordered[0] ?? null;
 
   if (ordered.length === 0) {
     return <EmptyState icon="bell" text="No notifications recorded yet." />;
@@ -552,9 +475,7 @@ function PerformanceSection({ entries }: { entries: readonly LogEntry[] }) {
               <td className="py-1.5 pr-3 text-tertiary">{s.count}</td>
               <td className="py-1.5 pr-3 text-tertiary">{s.avgMs}ms</td>
               <td className="py-1.5 pr-3 text-tertiary">{s.maxMs}ms</td>
-              <td
-                className={`py-1.5 pr-3 ${s.errors ? "text-(--danger)" : "text-tertiary"}`}
-              >
+              <td className={`py-1.5 pr-3 ${s.errors ? "text-(--danger)" : "text-tertiary"}`}>
                 {s.errors}
               </td>
               <td className="py-1.5 text-tertiary">{s.cancelled}</td>
@@ -598,11 +519,7 @@ function LogsSection({ entries }: { entries: readonly LogEntry[] }) {
             ? new Date(entry.time).toLocaleTimeString()
             : new Date(entry.time).toLocaleTimeString();
         return (
-          <div
-            key={entry.seq}
-            className="border-l-2 py-0.5 pl-2"
-            style={{ borderColor: color }}
-          >
+          <div key={entry.seq} className="border-l-2 py-0.5 pl-2" style={{ borderColor: color }}>
             <span className="text-faint">{time}</span>{" "}
             <span className="text-accent-fg">[{entry.lang}]</span>{" "}
             {entry.kind === "lifecycle" ? (

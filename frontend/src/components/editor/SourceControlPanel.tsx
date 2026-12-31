@@ -159,7 +159,7 @@ export default function SourceControlPanel({ rootPath, onFileOpen }: SourceContr
                       key={file.path}
                       onClick={() => onFileOpen(file.path)}
                       title={file.rel}
-                      className="h-[22px] w-full justify-start gap-1.5 rounded-none px-2.5 text-left text-[12px] font-normal hover:bg-hover"
+                      className="h-6 w-full justify-start gap-1.5 rounded-sm px-2.5 text-left text-[12px] font-normal hover:bg-hover"
                     >
                       <span
                         className={`w-3.5 shrink-0 text-center text-[10.5px] font-semibold ${meta.color}`}

@@ -106,8 +106,8 @@ export default function EditorTabs({
 
   return (
     <>
-      <div className="flex min-w-0 shrink-0 items-center border-b border-subtle bg-panel">
-        <div className="flex min-w-0 flex-1 items-center overflow-x-auto">
+      <div className="flex min-w-0 shrink-0 items-end gap-1 border-b border-subtle bg-tab px-1.5 pt-1">
+        <div className="flex min-w-0 flex-1 items-end gap-0.5 overflow-x-auto">
           {tabs.map((t) => {
             const isActive = t.path === activePath;
             const isDragging = draggedTabPath === t.path;
@@ -141,16 +141,18 @@ export default function EditorTabs({
                 onDropCapture={(e) => handleDrop(e, t.path)}
                 onDragEndCapture={handleDragEnd}
                 className={cn(
-                  "group relative flex h-9 min-w-28 max-w-52 shrink-0 cursor-pointer items-center gap-2 border-r border-subtle text-[12px] transition-colors duration-100",
+                  "group relative flex h-8 min-w-28 max-w-52 shrink-0 cursor-pointer items-center gap-2 rounded-t-[9px] text-[12px] transition-colors duration-100",
                   isActive
-                    ? "bg-canvas text-primary"
-                    : "bg-tab text-tertiary hover:bg-hover hover:text-secondary",
+                    ? "bg-canvas text-primary shadow-[inset_0_1px_0_0_var(--border)]"
+                    : "bg-transparent text-tertiary hover:bg-hover hover:text-secondary",
                   isDragging && "opacity-70",
                   isDropTarget && "bg-accent-soft",
                 )}
               >
-                {isActive && <span className="absolute inset-x-0 top-0 h-[2px] bg-accent" />}
-                <div className="flex h-9 min-w-0 flex-1 items-center gap-2 overflow-hidden px-3">
+                {isActive && (
+                  <span className="absolute inset-x-3 top-0 h-[2px] rounded-full bg-accent" />
+                )}
+                <div className="flex h-8 min-w-0 flex-1 items-center gap-2 overflow-hidden px-3">
                   {showIcons && (
                     <span className="shrink-0">
                       <FileTabIcon name={t.name} />
@@ -176,7 +178,7 @@ export default function EditorTabs({
                     }}
                     aria-label={`Close ${t.name}`}
                     className={cn(
-                      "size-5 rounded text-tertiary hover:bg-active hover:text-primary",
+                      "size-5 rounded-md text-tertiary hover:bg-active hover:text-primary",
                       dirty ? "opacity-0 group-hover:opacity-100" : "opacity-100",
                     )}
                     title="Close tab"
@@ -197,7 +199,7 @@ export default function EditorTabs({
             onClick={onCloseAll}
             title="Close all tabs"
             aria-label="Close all tabs"
-            className="size-9 shrink-0 rounded-none border-l border-subtle text-tertiary hover:bg-hover hover:text-primary"
+            className="mb-0.5 size-8 shrink-0 rounded-md text-tertiary hover:bg-hover hover:text-primary"
           >
             <X className="size-3.5" />
           </Button>
