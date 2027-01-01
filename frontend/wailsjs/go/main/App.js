@@ -5,6 +5,7 @@
 export function AcknowledgeCloseRequest(arg1) {
   return window['go']['main']['App']['AcknowledgeCloseRequest'](arg1);
 }
+
 export function AdbBugreport(arg1) {
   return window['go']['main']['App']['AdbBugreport'](arg1);
 }
@@ -208,9 +209,11 @@ export function DetectJDKs() {
 export function DiscardAndClose() {
   return window['go']['main']['App']['DiscardAndClose']();
 }
+
 export function ExportSettings(arg1) {
   return window['go']['main']['App']['ExportSettings'](arg1);
 }
+
 export function FileDialog(arg1, arg2) {
   return window['go']['main']['App']['FileDialog'](arg1, arg2);
 }
@@ -238,9 +241,11 @@ export function GetRustConfig() {
 export function GetSettings() {
   return window['go']['main']['App']['GetSettings']();
 }
+
 export function GetWorkspaceSettings(arg1) {
   return window['go']['main']['App']['GetWorkspaceSettings'](arg1);
 }
+
 export function GitStatus(arg1) {
   return window['go']['main']['App']['GitStatus'](arg1);
 }
@@ -348,6 +353,7 @@ export function Greet(arg1) {
 export function ImportSettings(arg1) {
   return window['go']['main']['App']['ImportSettings'](arg1);
 }
+
 export function InspectAndReadFile(arg1) {
   return window['go']['main']['App']['InspectAndReadFile'](arg1);
 }
@@ -459,6 +465,7 @@ export function LogFrontend(arg1, arg2, arg3, arg4) {
 export function MergeSettings(arg1, arg2) {
   return window['go']['main']['App']['MergeSettings'](arg1, arg2);
 }
+
 export function OpenSettingsWindow() {
   return window['go']['main']['App']['OpenSettingsWindow']();
 }
@@ -578,9 +585,11 @@ export function SaveProjectWorkspaceState(arg1) {
 export function SaveSettings(arg1) {
   return window['go']['main']['App']['SaveSettings'](arg1);
 }
+
 export function SaveWorkspaceSettings(arg1, arg2) {
   return window['go']['main']['App']['SaveWorkspaceSettings'](arg1, arg2);
 }
+
 export function ScrcpyAvailable() {
   return window['go']['main']['App']['ScrcpyAvailable']();
 }
@@ -608,6 +617,7 @@ export function SetRustConfig(arg1) {
 export function SetUnsavedCount(arg1) {
   return window['go']['main']['App']['SetUnsavedCount'](arg1);
 }
+
 export function StartAndroidMonitor() {
   return window['go']['main']['App']['StartAndroidMonitor']();
 }
@@ -644,8 +654,20 @@ export function StopAllTerminals() {
   return window['go']['main']['App']['StopAllTerminals']();
 }
 
+export function StopAndroidBuild() {
+  return window['go']['main']['App']['StopAndroidBuild']();
+}
+
 export function StopAndroidMonitor() {
   return window['go']['main']['App']['StopAndroidMonitor']();
+}
+
+export function StopGradle() {
+  return window['go']['main']['App']['StopGradle']();
+}
+
+export function StopKPM() {
+  return window['go']['main']['App']['StopKPM']();
 }
 
 export function StopLSPBridge() {

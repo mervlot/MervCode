@@ -138,12 +138,12 @@ function resolveShell(
 }
 
 const XTERM_DARK_THEME = {
-  background: "#16191d",
+  background: "#080808",
   foreground: "#e3e6eb",
   cursor: "#e3e6eb",
-  cursorAccent: "#16191d",
+  cursorAccent: "#080808",
   selectionBackground: "#4c8fe84d",
-  black: "#1b1e23",
+  black: "#161616",
   brightBlack: "#6b7382",
   red: "#f87171",
   brightRed: "#fca5a5",
