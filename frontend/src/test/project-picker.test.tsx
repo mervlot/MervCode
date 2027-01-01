@@ -128,6 +128,19 @@ describe("the project picker", () => {
     expect(screen.getByRole("button", { name: "New project" })).toBeTruthy();
   });
 
+  it("lets a long scaffold list wrap instead of running off the panel", () => {
+    picker({ initialMode: "create" });
+    fireEvent.click(screen.getByRole("button", { name: /Android/ }));
+
+    const creates = screen.getByText(/Creates settings\.gradle\.kts/);
+    // A grid child that cannot shrink is what let one long package path push
+    // the whole panel past the window edge: the column opts out of min-content
+    // sizing and the line wraps instead of being clipped.
+    expect(creates.className).toContain("break-words");
+    expect(creates.className).not.toContain("truncate");
+    expect(creates.parentElement?.className).toContain("min-w-0");
+  });
+
   it("can start in the create flow when the sidebar asks for it", () => {
     picker({ initialMode: "create" });
     expect(screen.getByPlaceholderText("my-project")).toBeTruthy();
