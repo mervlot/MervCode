@@ -24,7 +24,7 @@ and does not depend on a disabled registration.
 | Workspace restore | IMPLEMENTED | Tabs, open dirs, active path, per-file cursor/selection/scroll (`editorState`) and `projectType`. |
 | Multi-root workspace UI | PLANNED | Per-file root resolution exists; no UI. |
 | Project types (Go/Java/Kotlin/Android/folder) | IMPLEMENTED | `project_types.go`: `CreateProject` scaffolds the folder, `DetectProjectType` guesses from marker files, `SetProjectType`, `ListProjects`. |
-| Project window (no project open) | IMPLEMENTED | `ProjectPicker`: recent list, generator list + Name/Location form with the folder name previewed, Open folder with detection. Held back while a saved workspace is still loading. |
+| Project window (no project open) | IMPLEMENTED | `ProjectPicker`: recent list, generator list + Name/Location form with the folder name previewed, Open folder with detection. Held back while a saved workspace is still loading; dismissible with Escape, an outside click or × when a project is open behind it. |
 | Projects sidebar tab | IMPLEMENTED | Current project, new/open/switch/exit, type chips, recent list. Exit closes the folder like Close Folder. |
 | Activity bar per project type | IMPLEMENTED | Four fixed tabs plus the panels the type needs (Go; Java & Kotlin; Java & Kotlin + Android); a plain folder shows none. |
 | Quiet loading placeholders | IMPLEMENTED | Static rows while a file, workspace root or folder listing is read; content fades in over 140 ms. |
@@ -113,7 +113,7 @@ and does not depend on a disabled registration.
 | Windows build/run | UNVERIFIED | Requires Windows + Wails/WebView2. |
 | Linux/macOS build | PARTIAL | Needs WebKitGTK 4.1 dev packages + `-tags webkit2_41`. |
 | CI | IMPLEMENTED | `.github/workflows/ci.yml`: frontend typecheck/test/build, Go vet/test, and `wails build` on Linux, macOS and Windows. |
-| Automated tests | IMPLEMENTED | 107 frontend tests in 16 files (Vitest + Testing Library) plus Go unit tests; see `DEVELOPMENT/TESTING.md`. |
+| Automated tests | IMPLEMENTED | 109 frontend tests in 16 files (Vitest + Testing Library) plus Go unit tests; see `DEVELOPMENT/TESTING.md`. |
 | Packaging/installer | UNVERIFIED | `wails build` only; no installer config. |
 | Auto-update | PLANNED | No code. |
 | Crash reporting/telemetry | PLANNED | No code. |
