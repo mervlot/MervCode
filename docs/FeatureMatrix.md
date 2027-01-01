@@ -11,7 +11,7 @@ Roadmap and current feature parity for the main IDE systems. Update this wheneve
 | Monaco editor host | Done | Per-file models and active-tab feature lifecycle. |
 | Syntax highlighting | Done | Monaco language detection/registry. |
 | Settings page | Done | Full-window schema-driven page, search, workbench + terminal controls, confirmed reset. |
-| Persistent settings | Done | `mervcode:editorSettings`, deep-merged defaults. |
+| Persistent settings | Done | Go-owned `settings.json` (`GetSettings`/`SaveSettings`, atomic write), localStorage kept as an offline mirror; deep-merged defaults. |
 | Workspace restore | Partial | Restores root/tabs/active path; not cursor/scroll/splits/terminal layout history. |
 | Theme persistence | Done | `mervcode:theme`. |
 | Command palette | Done | IDE commands and shortcuts. |
@@ -136,7 +136,9 @@ JVM project support (Gradle, JDK selection, KPM bridge) is documented in
 | Auto-save modes | Done | Off, afterDelay, focus change, window change. |
 | Isolated terminal settings | Done | Terminal settings do not alter Monaco. |
 | Per-language settings | Todo | No language-specific settings layer yet. |
-| Settings export/import | Todo | Not implemented. |
+| Settings export/import | Done | Export/Import in the Settings panel footer (`ExportSettings`/`ImportSettings`). |
+| Workspace settings layer | Done | `<root>/.mervcode/settings.json` merged over the user layer (objects merge, scalars replace; `defaultShell`/`terminal.*` are user-only). |
+| Per-language settings | Todo | No language-specific settings layer yet. |
 
 ## Developer tooling
 
@@ -147,7 +149,8 @@ JVM project support (Gradle, JDK selection, KPM bridge) is documented in
 | Protocol traffic logs | Done | Request/response/notification JSON summarized. |
 | Tool availability prompts | Done | `CheckLanguageTools`, `ToolchainPrompt`; re-checks tools after install. |
 | Automatic tool install | Partial | Offered only when `autoInstallable` is true (viable installer per missing required tool); verified after install; manual hints otherwise. |
-| Mock LSP tests | Todo | Not implemented. |
+| Mock LSP tests | Done | Vitest + Testing Library (`pnpm run test`); the LSP lifecycle tests drive a fake WebSocket and mocked Wails bindings. |
+| CI | Done | `.github/workflows/ci.yml`: frontend (typecheck/test/build), Go (`vet`/`test`), 3-OS `wails build` matrix with artifacts. |
 | E2E desktop tests | Todo | Not implemented. |
 | Rust backend/workflow tests | Done | `rust_toolchain_test.go`: fake installs/validation/parsers/templates plus real host Cargo workflow and cancellation (`go test ./...`). rust-analyzer live LSP untested on host lacking the component. |
 

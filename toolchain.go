@@ -586,7 +586,12 @@ func (a *App) FormatDocument(lang, filePath, content string) (string, error) {
 		}
 	}
 	log.Printf("[backend] FormatDocument(%q toolchain=%q) invoking: %q %v", lang, toolchainLang, resolvedCmd, args)
-	cmd := exec.Command(resolvedCmd, args...)
+	// Bounded: a formatter that hangs (npx downloading a missing prettier,
+	// a prompt waiting on stdin) must not hang the save forever.
+	formatCtx, cancelFormat := context.WithTimeout(context.Background(), formatTimeout)
+	defer cancelFormat()
+	cmd := exec.CommandContext(formatCtx, resolvedCmd, args...)
+	cmd.WaitDelay = waitDelayOnTimeout
 	// Run from the document's directory so Prettier/formatters resolve the same
 	// package-local config the language server and linter see. This is important
 	// for TS-family files in monorepos where .jsx/.tsx parser/options may come
@@ -658,7 +663,12 @@ func (a *App) LintDocument(lang, filePath, content string) ([]LintDiagnostic, er
 		}
 	}
 	log.Printf("[backend] LintDocument(%q toolchain=%q) invoking: %q %v", lang, toolchainLang, resolvedCmd, args)
-	cmd := exec.Command(resolvedCmd, args...)
+	// Linters are allowed longer than formatters (golangci-lint and friends
+	// load whole packages), but still bounded.
+	lintCtx, cancelLint := context.WithTimeout(context.Background(), lintTimeout)
+	defer cancelLint()
+	cmd := exec.CommandContext(lintCtx, resolvedCmd, args...)
+	cmd.WaitDelay = waitDelayOnTimeout
 	// Run from filePath's own directory rather than MervCode's own process
 	// directory - needed for linters that operate on real files/packages
 	// instead of stdin content (golangci-lint's "." target below only makes

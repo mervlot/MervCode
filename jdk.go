@@ -430,7 +430,9 @@ var javaVersionRe = regexp.MustCompile(`version "([^"]+)"`)
 // probeJavaVersion is the slow fallback used only when `release` is missing
 // (very old or repackaged JDKs). It spawns `java -version` once.
 func probeJavaVersion(javaExe string) (version, vendor string) {
-	out, err := exec.Command(javaExe, "-version").CombinedOutput()
+	// A cold JVM can take a few seconds to print its version; 20s is far
+	// beyond any real startup and still bounded.
+	out, err := runWithTimeout(nil, slowProbeTimeout, javaExe, "-version")
 	if err != nil && len(out) == 0 {
 		return "", ""
 	}

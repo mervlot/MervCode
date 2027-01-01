@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func lspFrame(body string) string {
@@ -155,4 +156,36 @@ func TestStopDuplicateLSPServersLockedCancelsPrevious(t *testing.T) {
 		t.Fatal("expected previous duplicate for same (lang, root) to be cancelled")
 	}
 	delete(bridge.running, "old")
+}
+
+func TestSweepExpiredSessionsDropsStaleTokens(t *testing.T) {
+	bridge.mu.Lock()
+	saved := bridge.sessions
+	bridge.sessions = map[string]*lspSession{}
+	bridge.mu.Unlock()
+	t.Cleanup(func() {
+		bridge.mu.Lock()
+		bridge.sessions = saved
+		bridge.mu.Unlock()
+	})
+
+	now := time.Now()
+	bridge.mu.Lock()
+	bridge.sessions["fresh"] = &lspSession{lang: "go", root: "/tmp", createdAt: now}
+	bridge.sessions["stale"] = &lspSession{lang: "go", root: "/tmp", createdAt: now.Add(-2 * lspSessionTTL)}
+	bridge.sessions["nil"] = nil
+	sweepExpiredSessionsLocked(now)
+	bridge.mu.Unlock()
+
+	bridge.mu.Lock()
+	defer bridge.mu.Unlock()
+	if _, ok := bridge.sessions["fresh"]; !ok {
+		t.Fatal("a token minted now was swept")
+	}
+	if _, ok := bridge.sessions["stale"]; ok {
+		t.Fatal("an expired token survived the sweep")
+	}
+	if _, ok := bridge.sessions["nil"]; ok {
+		t.Fatal("a nil session survived the sweep")
+	}
 }

@@ -2,6 +2,7 @@ package main
 
 import (
 	"archive/zip"
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -27,7 +28,9 @@ func TestDownloadWithProgressRejectsNonHTTPS(t *testing.T) {
 	defer server.Close()
 
 	dest := filepath.Join(t.TempDir(), "download.bin")
-	if err := downloadWithProgress(t.Context(), server.URL, dest, nil); err == nil {
+	// t.Context() needs Go 1.24 while go.mod declares 1.23, and this test only
+	// needs a context that is never cancelled.
+	if err := downloadWithProgress(context.Background(), server.URL, dest, nil); err == nil {
 		t.Fatal("downloadWithProgress accepted a plain HTTP URL")
 	}
 	if _, err := os.Stat(dest); err == nil {

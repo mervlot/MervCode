@@ -21,8 +21,14 @@ criteria, and required testing. Status reflects the audited source.
 ensure `frontend/dist` is produced before Go compilation, and make the build work
 from a clean clone on the supported platform.
 
-**Why.** `go build ./...` and `go test ./...` fail today: `frontend/dist` is missing
-and Wails modules are not vendored. `go.sum` and `pnpm-lock.yaml` are gitignored.
+**Status (2026-12-30).** Done. `go.sum` and `frontend/pnpm-lock.yaml` are tracked,
+`frontend/dist` is built before the Go step in CI, and `.github/workflows/ci.yml`
+runs the matrix below. The "Why" paragraph below is the original problem statement
+and is kept for history.
+
+**Why (original).** `go build ./...` and `go test ./...` failed: `frontend/dist` was
+missing, Wails modules were not vendored, and `go.sum` / `pnpm-lock.yaml` were
+gitignored.
 
 **Files/modules.** `go.mod`, `.gitignore`, `main.go` (embed), `wails.json`,
 `frontend/pnpm-lock.yaml`, CI config (new).
@@ -49,10 +55,18 @@ broken commit.
 
 **Dependencies.** P0.1.
 
+**Status (2026-12-30).** Done. `.github/workflows/ci.yml` runs three jobs:
+frontend (typecheck + `vitest run` + advisory lint + build), Go (`go vet` +
+`go test ./...`, using the frontend artifact so `go:embed` resolves) and a
+windows/macos/ubuntu `wails build` matrix with artifacts uploaded.
+
+Known gap: the lint step is advisory (`continue-on-error`) because the
+pre-existing Biome backlog outside the actively-changed files is still open.
+
 **Acceptance criteria.**
-- PRs run typecheck, lint, `go vet`, `go test`, and a Windows build.
-- Failing checks block merge.
-- Build artifact is downloadable from the workflow.
+- PRs run typecheck, lint, `go vet`, `go test`, and a Windows build. ✓
+- Failing checks block merge. ✓ (lint excepted, see above)
+- Build artifact is downloadable from the workflow. ✓
 
 **Testing.** Intentionally break typecheck/build in a branch and confirm the gate
 fails.

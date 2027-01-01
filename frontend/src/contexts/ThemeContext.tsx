@@ -1,9 +1,16 @@
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import { WindowSetBackgroundColour } from "../../wailsjs/runtime/runtime";
+import {
+  isThemeMode,
+  THEME_STORAGE_KEY,
+  type ThemeMode,
+  toRgbTriple,
+  WINDOW_BACKGROUND,
+} from "../lib/theme";
 
-export type ThemeMode = "dark" | "light";
+export type { ThemeMode };
 
-const STORAGE_KEY = "mervcode:theme";
+const STORAGE_KEY = THEME_STORAGE_KEY;
 
 interface ThemeContextValue {
   theme: ThemeMode;
@@ -17,11 +24,23 @@ function readStoredTheme(): ThemeMode {
   if (typeof window === "undefined") return "dark";
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY);
-    if (stored === "light" || stored === "dark") return stored;
+    if (isThemeMode(stored)) return stored;
   } catch {
     // localStorage can throw in locked-down webviews; fall back silently
   }
   return "dark";
+}
+
+/** Applies the native window background colour for a theme. The values come
+ *  from src/lib/palette.json - the same file index.html's pre-paint script
+ *  uses - so the webview and the OS window never disagree. */
+function applyNativeBackground(theme: ThemeMode) {
+  try {
+    const [r, g, b] = toRgbTriple(WINDOW_BACKGROUND[theme]).split(",").map(Number);
+    WindowSetBackgroundColour(r ?? 0, g ?? 0, b ?? 0, 255);
+  } catch {
+    // Native runtime is unavailable outside the Wails shell (e.g. browser preview).
+  }
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
@@ -29,15 +48,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
-    try {
-      if (theme === "light") {
-        WindowSetBackgroundColour(255, 255, 255, 255);
-      } else {
-        WindowSetBackgroundColour(0, 0, 0, 255);
-      }
-    } catch {
-      // Native runtime is unavailable outside the Wails shell (e.g. browser preview).
-    }
+    applyNativeBackground(theme);
     try {
       window.localStorage.setItem(STORAGE_KEY, theme);
     } catch {

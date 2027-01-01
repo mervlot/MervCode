@@ -108,6 +108,13 @@ export class LSPConnection {
   private progressListeners = new Set<(event: LSPProgressEvent) => void>();
   private restartCount = 0;
   private disposed = false;
+  // Backoff retry handle. Stored so dispose()/reconnect() can cancel a retry
+  // that has not fired yet - otherwise the timer outlives the connection and
+  // still spawns a language server after teardown (docs/AUDIT_SUGGESTIONS.md B1).
+  private reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+  // The connect() currently in flight, if any. Two concurrent connects would
+  // mint two sessions and leave the older transport orphaned (B2).
+  private connectInFlight: Promise<void> | undefined;
   private _status: ConnectionStatus = "connecting";
   private _capabilities: ServerCapabilities = EMPTY_CAPABILITIES;
   private readyPromise: Promise<void>;
@@ -166,13 +173,18 @@ export class LSPConnection {
    * in the LSP Inspector once a connection has auto-disabled itself. */
   reconnect(): void {
     if (this.disposed) return;
+    this.clearReconnectTimer();
     this.restartCount = 0;
     this._status = "connecting";
     this.readyPromise = this.connect();
+    // waitUntilReady() observes the real rejection; this only stops a failed
+    // restart from surfacing as an unhandled rejection.
+    void this.readyPromise.catch(() => undefined);
   }
 
   dispose(): void {
     this.disposed = true;
+    this.clearReconnectTimer();
     this._status = "closed";
     this.transport?.close();
     this.pending.forEach((entry) => {
@@ -194,7 +206,28 @@ export class LSPConnection {
 
   // ── connection lifecycle ────────────────────────────────────────────
 
+  /** Cancels a pending backoff retry, if any. Safe to call unconditionally. */
+  private clearReconnectTimer(): void {
+    if (this.reconnectTimer !== undefined) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = undefined;
+    }
+  }
+
   private async connect(): Promise<void> {
+    if (this.disposed) return;
+    // A connect already running owns the session for this generation; a second
+    // one would mint a second language server and orphan the first transport.
+    if (this.connectInFlight) return this.connectInFlight;
+    this.connectInFlight = this.connectOnce();
+    try {
+      await this.connectInFlight;
+    } finally {
+      this.connectInFlight = undefined;
+    }
+  }
+
+  private async connectOnce(): Promise<void> {
     this._status = this.restartCount === 0 ? "connecting" : "reconnecting";
     lspLogger.lifecycle(this.connectionId, this.lang, this.root, this._status);
     debugLog(`[lsp] (${this.lang}) ${this._status} root=${this.root}`);
@@ -290,7 +323,15 @@ export class LSPConnection {
     );
 
     this.readyPromise = new Promise<void>((resolve, reject) => {
-      setTimeout(() => {
+      this.reconnectTimer = setTimeout(() => {
+        this.reconnectTimer = undefined;
+        // The connection may have been disposed (or manually restarted) while
+        // the backoff timer was pending. Connecting anyway would mint a fresh
+        // language-server session for a connection nobody owns any more.
+        if (this.disposed) {
+          resolve();
+          return;
+        }
         this.connect().then(resolve).catch(reject);
       }, backoffMs);
     });

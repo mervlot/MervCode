@@ -102,7 +102,14 @@ export class WebSocketTransport implements Transport {
         debugLog(`[lsp] (${lang}) WebSocket open, session=${this.sessionId}`);
         resolve();
       };
-      ws.onerror = () => reject(new Error(`LSP WebSocket error (${lang})`));
+      // An error always precedes close on a failed handshake, but closing
+      // explicitly here guarantees the socket and its reference are released
+      // even if the runtime never delivers `close` (docs/AUDIT_SUGGESTIONS.md B11).
+      ws.onerror = () => {
+        if (this.ws === ws) this.ws = null;
+        ws.close();
+        reject(new Error(`LSP WebSocket error (${lang})`));
+      };
       ws.onclose = (ev) => {
         if (this.closedManually) return;
         const reason = ev.reason || `socket closed (code ${ev.code})`;

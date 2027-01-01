@@ -5,6 +5,56 @@ records what the audit established and what was added to `docs/`. It is **not** 
 product release history — the application has no embedded versioning, and no
 git tags were used to produce this document.
 
+## Update: 2026-12-30 IDE-completeness pass (audit follow-up)
+
+Acted on `docs/AUDIT_SUGGESTIONS.md` per `guide.md`. All of it is covered by
+tests; see the branch report for the full item-by-item list.
+
+- **CI and tests (P0).** Added `.github/workflows/ci.yml` (frontend
+  typecheck/test/build, Go `vet`/`test`, windows/macos/ubuntu `wails build`
+  matrix with artifacts) and a Vitest + Testing Library harness
+  (`pnpm run test`, 47 tests) covering the settings schema, semantic-token
+  decoder, capability negotiation, settings merge/debounce, workspace
+  persistence, the LSP connection lifecycle and the window palette.
+- **`go test ./...` now compiles.** `gradle_security_test.go` used `t.Context()`
+  (Go 1.24) while `go.mod` declares 1.23, so the suite did not build with the
+  repository's own toolchain. Switched to `context.Background()`.
+- **LSP reconnect leak.** The backoff timer in `editor/lsp/connection.ts` was
+  never stored, so `dispose()` left it armed: it fired `connect()` ->
+  `CreateLSPSession()` and spawned a real language-server process for a
+  connection nobody owned. `reconnect()` had the same hole in the other
+  direction and could run two connects at once. Timer handle is now stored and
+  cleared, `connect()` is single-flight, and `reconnect()`'s promise rejection
+  is observed instead of surfacing as an unhandled rejection.
+- **Socket cleanup.** `WebSocketTransport` closed the socket on error instead
+  of only rejecting.
+- **Settings persistence.** Settings moved from webview `localStorage` to a
+  Go-owned `settings.json` (`GetSettings`/`SaveSettings`, atomic write,
+  unknown keys preserved) with an optional `<root>/.mervcode/settings.json`
+  workspace layer merged over it (objects merge, scalars replace, machine-local
+  keys such as `defaultShell`/`terminal.*` rejected in the workspace layer).
+  Added Export/Import and a workspace-override notice in the Settings panel.
+  The old localStorage value is migrated on first run, and writes are debounced
+  250 ms with a `pagehide`/unmount flush.
+- **Backend robustness.** Added `proc.go` (`runWithTimeout`, `WaitDelay`) and
+  converted every toolchain probe, formatter and linter to bounded execution;
+  added `configureProcessTree` (process-group kill on Unix, `taskkill /T` on
+  Windows) to Gradle, KPM, Android builds, managed Go installs and the C
+  single-file build, plus explicit `StopGradle`/`StopKPM`/`StopAndroidBuild` in
+  `OnShutdown`; LSP session tokens now expire after 60 s; `StopLSPBridge` joins
+  the per-session goroutines with a 5 s bound.
+- **Unsaved-changes close guard.** `OnBeforeClose` now holds a close while
+  files are dirty, emits `mervcode:close-requested`, and the frontend answers
+  with the existing discard flow; a 5 s fallback quits if the webview never
+  acknowledges.
+- **Window colour.** `frontend/src/lib/palette.json` is now the single source
+  for the native window background (pre-paint script injected by a Vite plugin,
+  `ThemeContext`, and the `main.go` initial colour).
+- **Hygiene.** Untracked `skills/` (1,352 files, 36 MB), removed the unused
+  `@monaco-editor/react`, `motion`, `material-symbols` and `react-router-dom`
+  dependencies (the app has a single route), and corrected the stale P0.1 claim
+  in `docs/ROADMAP/README.md`.
+
 ## Update: 2026-12-20 Rust language integration
 
 - Added a first-class `rust` toolchain (host rustup/Cargo, no bundled Rust):
