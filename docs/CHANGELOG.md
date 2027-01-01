@@ -5,6 +5,25 @@ records what the audit established and what was added to `docs/`. It is **not** 
 product release history — the application has no embedded versioning, and no
 git tags were used to produce this document.
 
+## Update: 2026-12-30 the new-project dialog stops overflowing on long paths
+
+A screenshot of the New project dialog with Android selected showed the
+"Creates ..." line running straight past the panel's right edge and over the
+window: `settings.gradle.kts · build.gradle.kts · app/build.gradle.kts ·
+app/src/main/AndroidManifest.xml · app/src/main/java/com/example/<name>/MainActivity.kt`
+is one unbreakable mono string.
+
+Cause: the form column is a grid item, and grid items default to
+`min-width: auto`, so the line's min-content width widened the whole `1fr`
+track - and with it the panel - past the window. `truncate` on the line could
+not help, because the box it was supposed to clip had already grown.
+
+Fix: the column is `min-w-0` (it may shrink below its content), and the
+scaffold list wraps (`break-words`, relaxed leading) instead of being clipped,
+so a long package path breaks across lines inside the panel. Pinned by a case
+in `src/test/project-picker.test.tsx` that asserts the line wraps and its
+column can shrink. 107 frontend tests, typecheck and build green.
+
 ## Update: 2026-12-30 Android gets the JVM panel; the project dialog loses its logo
 
 Two pieces of feedback: *"i think android should also have the java and kotlin

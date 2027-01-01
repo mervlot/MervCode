@@ -152,7 +152,7 @@ export default function ProjectPicker({
               })}
             </ul>
 
-            <div className="flex flex-col gap-3 p-4">
+            <div className="flex min-w-0 flex-col gap-3 p-4">
               <div className="flex flex-col gap-1">
                 <label htmlFor="new-project-name" className="text-[11px] text-tertiary">
                   Name
@@ -192,10 +192,7 @@ export default function ProjectPicker({
                 </div>
               </div>
 
-              <p
-                className="truncate font-mono text-[10px] text-faint"
-                title={selectedType.files.join(" · ")}
-              >
+              <p className="font-mono text-[10px] leading-relaxed break-words text-faint">
                 Creates {selectedType.files.join(" · ")}
               </p>
 
