@@ -98,7 +98,7 @@ describe("ActivityBar", () => {
     expect(button("Go").getAttribute("aria-pressed")).toBe("false");
   });
 
-  it("shows only the panel that belongs to the open project", () => {
+  it("shows only the panels the open project needs", () => {
     const { unmount } = render(
       <ActivityBar
         activeTab="explorer"
@@ -107,17 +107,32 @@ describe("ActivityBar", () => {
         projectType="android"
       />,
     );
-    // The four fixed tabs plus Android - no Go, Java or Rust icon.
+    // An Android app is a JVM project: Java & Kotlin and Android, and no Go.
     expect(button("Explorer")).toBeTruthy();
     expect(button("Projects")).toBeTruthy();
+    expect(button("Java & Kotlin")).toBeTruthy();
     expect(button("Android")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Go" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Java & Kotlin" })).toBeNull();
     unmount();
+
+    // A Go project shows Go and neither JVM panel.
+    const go = render(
+      <ActivityBar
+        activeTab="explorer"
+        onTabChange={() => {}}
+        onOpenSettings={() => {}}
+        projectType="go"
+      />,
+    );
+    expect(button("Go")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Java & Kotlin" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Android" })).toBeNull();
+    go.unmount();
 
     // A project without a type shows no toolchain icon at all.
     render(<ActivityBar activeTab="explorer" onTabChange={() => {}} onOpenSettings={() => {}} />);
     expect(screen.queryByRole("button", { name: "Android" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Java & Kotlin" })).toBeNull();
     expect(button("Projects")).toBeTruthy();
   });
 });

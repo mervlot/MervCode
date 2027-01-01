@@ -34,10 +34,11 @@ function message(error: unknown): string {
  * The window you get when no project is open - first launch, or after
  * "Exit project".
  *
- * Same shape as the welcome screens of the IDEs it borrows from (Android
- * Studio's Welcome, IntelliJ's welcome + New Project wizard): a recent list
- * you can click straight into, "New project" with a type to pick, and "Open
- * folder" for something that already exists on disk.
+ * One flat dialog, the way an IDE's new-project window is built: a plain title,
+ * a generator list down the left, the form on the right, and one primary
+ * action. No logo, no subtitle repeating the title, no card per option - rows
+ * are separated by hairlines, radii differ by role (panel 10px, rows and
+ * inputs 6px, chips 3px) and the panel is the only thing that casts a shadow.
  */
 export default function ProjectPicker({
   projects,
@@ -55,6 +56,7 @@ export default function ProjectPicker({
 
   const folderName = useMemo(() => sanitizeProjectName(name), [name]);
   const shownError = localError ?? error ?? null;
+  const selectedType = projectTypeMeta(type);
 
   async function openFolder() {
     setLocalError(null);
@@ -85,74 +87,74 @@ export default function ProjectPicker({
   }
 
   return (
-    <div className="merv-fade-in flex h-full w-full justify-center overflow-auto bg-app px-6 py-10">
-      <div className="w-full max-w-3xl">
-        <header className="flex items-center gap-3">
-          <div className="text-[22px] font-semibold tracking-tight text-primary">
-            M<span className="text-accent-fg">.</span>
-          </div>
-          <div>
-            <h1 className="text-[15px] font-medium text-primary">Projects</h1>
-            <p className="text-[11.5px] text-tertiary">
-              {mode === "create"
-                ? "Pick a type, give it a name, and MervCode scaffolds the folder."
-                : "Pick up where you left off, or start something new."}
-            </p>
-          </div>
+    <div className="merv-fade-in flex h-full w-full items-start justify-center overflow-auto bg-app px-6 py-10">
+      <div className="w-full max-w-[46rem] rounded-[10px] border border-subtle bg-panel shadow-pop">
+        <header className="flex items-center justify-between gap-4 border-b border-subtle px-4 py-2.5">
+          <h1 className="text-[13px] font-semibold text-primary">
+            {mode === "create" ? "New project" : "Projects"}
+          </h1>
+          <nav className="flex items-center gap-3 text-[11.5px]">
+            {(["list", "create"] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={mode === value}
+                onClick={() => setMode(value)}
+                className={cn(
+                  "relative pb-0.5 transition-colors after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:bg-accent after:opacity-0",
+                  mode === value
+                    ? "text-primary after:opacity-100"
+                    : "text-tertiary hover:text-secondary",
+                )}
+              >
+                {value === "list" ? "Recent" : "New project"}
+              </button>
+            ))}
+          </nav>
         </header>
 
         {shownError && (
-          <div className="mt-4 rounded border border-danger/25 bg-danger-soft px-3 py-2 text-[11.5px] break-words text-danger">
+          <p className="border-b border-danger/25 bg-danger-soft px-4 py-2 text-[11.5px] break-words text-danger">
             {shownError}
-          </div>
+          </p>
         )}
 
         {mode === "create" ? (
-          <section className="mt-6">
-            <h2 className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-tertiary">
-              Project type
-            </h2>
-            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          <div className="grid sm:grid-cols-[14rem_1fr]">
+            <ul className="border-b border-subtle sm:border-r sm:border-b-0">
               {PROJECT_TYPES.map((meta) => {
                 const selected = meta.id === type;
                 return (
-                  <button
-                    key={meta.id}
-                    type="button"
-                    onClick={() => setType(meta.id)}
-                    aria-pressed={selected}
-                    className={cn(
-                      "flex flex-col gap-1.5 rounded-lg border px-3 py-2.5 text-left transition-colors",
-                      selected
-                        ? "border-accent-border bg-accent-soft"
-                        : "border-subtle bg-panel hover:border-subtle-strong hover:bg-hover",
-                    )}
-                  >
-                    <span className="flex items-center gap-2">
-                      <i
-                        className={cn(
-                          meta.icon,
-                          "text-[13px]",
-                          selected ? "text-accent-fg" : "text-tertiary",
-                        )}
-                      />
-                      <span className="text-[12.5px] font-medium text-primary">{meta.name}</span>
-                    </span>
-                    <span className="text-[11px] text-tertiary">{meta.blurb}</span>
-                    <span className="truncate font-mono text-[10px] text-faint">
-                      {meta.files.join(" · ")}
-                    </span>
-                  </button>
+                  <li key={meta.id}>
+                    <button
+                      type="button"
+                      onClick={() => setType(meta.id)}
+                      aria-pressed={selected}
+                      className={cn(
+                        "flex w-full flex-col gap-0.5 border-l-2 px-3 py-2 text-left transition-colors",
+                        selected ? "border-accent bg-hover" : "border-transparent hover:bg-hover",
+                      )}
+                    >
+                      <span className="flex items-center gap-2">
+                        <i
+                          className={cn(
+                            meta.icon,
+                            "text-[12px]",
+                            selected ? "text-primary" : "text-tertiary",
+                          )}
+                        />
+                        <span className="text-[12.5px] font-medium text-primary">{meta.name}</span>
+                      </span>
+                      <span className="truncate pl-5 text-[11px] text-tertiary">{meta.blurb}</span>
+                    </button>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
 
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            <div className="flex flex-col gap-3 p-4">
               <div className="flex flex-col gap-1">
-                <label
-                  htmlFor="new-project-name"
-                  className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-tertiary"
-                >
+                <label htmlFor="new-project-name" className="text-[11px] text-tertiary">
                   Name
                 </label>
                 <Input
@@ -165,15 +167,13 @@ export default function ProjectPicker({
                     if (event.key === "Enter") void create();
                   }}
                 />
-                <span className="text-[10.5px] text-faint">
-                  Folder: <span className="font-mono">{folderName}</span>
-                </span>
+                <p className="font-mono text-[10.5px] text-faint">
+                  Folder <span className="text-secondary">{folderName}</span>
+                </p>
               </div>
 
               <div className="flex flex-col gap-1">
-                <span className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-tertiary">
-                  Location
-                </span>
+                <span className="text-[11px] text-tertiary">Location</span>
                 <div className="flex items-center gap-2">
                   <span className="min-w-0 flex-1 truncate rounded border border-subtle bg-surface px-2 py-1.5 font-mono text-[11px] text-secondary">
                     {parentDir || "Your home folder"}
@@ -190,45 +190,52 @@ export default function ProjectPicker({
                     Browse…
                   </Button>
                 </div>
-                <span className="text-[10.5px] text-faint">
-                  The project is created in a new folder inside this one.
-                </span>
+              </div>
+
+              <p
+                className="truncate font-mono text-[10px] text-faint"
+                title={selectedType.files.join(" · ")}
+              >
+                Creates {selectedType.files.join(" · ")}
+              </p>
+
+              <div className="mt-auto flex items-center justify-end gap-2 border-t border-subtle pt-3">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setMode("list")}
+                  disabled={busy}
+                >
+                  Back
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => void create()}
+                  disabled={busy || name.trim() === ""}
+                >
+                  {busy ? "Creating…" : "Create project"}
+                </Button>
               </div>
             </div>
-
-            <div className="mt-5 flex items-center gap-2">
-              <Button
-                type="button"
-                onClick={() => void create()}
-                disabled={busy || name.trim() === ""}
-              >
-                {busy ? "Creating…" : "Create project"}
-              </Button>
-              <Button type="button" variant="ghost" onClick={() => setMode("list")} disabled={busy}>
-                Back
-              </Button>
-            </div>
-          </section>
+          </div>
         ) : (
-          <section className="mt-6">
-            <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" onClick={() => setMode("create")}>
+          <div className="p-4">
+            <div className="flex items-center gap-2">
+              <Button type="button" size="sm" onClick={() => setMode("create")}>
                 <i className="bi bi-plus-lg" /> New project…
               </Button>
-              <Button type="button" variant="outline" onClick={() => void openFolder()}>
+              <Button type="button" variant="outline" size="sm" onClick={() => void openFolder()}>
                 <i className="bi bi-folder2-open" /> Open folder…
               </Button>
             </div>
 
-            <h2 className="mt-6 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-tertiary">
-              Recent
-            </h2>
+            <h2 className="mt-4 text-[11px] text-tertiary">Recent</h2>
             {projects.length === 0 ? (
-              <p className="mt-2 rounded-lg border border-subtle bg-panel px-3 py-6 text-center text-[11.5px] text-tertiary">
-                No projects yet. Create one, or open a folder you already have.
-              </p>
+              <p className="mt-2 text-[11.5px] text-tertiary">No projects yet.</p>
             ) : (
-              <ul className="mt-2 flex flex-col gap-1">
+              <ul className="mt-1 divide-y divide-subtle border-t border-subtle">
                 {projects.map((project) => {
                   const meta = projectTypeMeta(project.type);
                   return (
@@ -236,19 +243,19 @@ export default function ProjectPicker({
                       <button
                         type="button"
                         onClick={() => onOpenProject(project.rootPath, project.type || undefined)}
-                        className="flex w-full items-center gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-left transition-colors hover:border-subtle hover:bg-hover"
+                        className="flex w-full items-center gap-3 px-1 py-2 text-left transition-colors hover:bg-hover"
                       >
-                        <i className={cn(meta.icon, "shrink-0 text-[13px] text-tertiary")} />
+                        <i className={cn(meta.icon, "shrink-0 text-[12px] text-tertiary")} />
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-2">
                             <span className="truncate text-[12.5px] font-medium text-primary">
                               {project.name}
                             </span>
-                            <span className="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 text-[9.5px] uppercase tracking-wide text-tertiary">
+                            <span className="shrink-0 rounded-[3px] bg-raised px-1 py-px text-[9.5px] uppercase tracking-wide text-tertiary">
                               {meta.id === GENERIC_PROJECT.id ? "folder" : meta.name}
                             </span>
                           </span>
-                          <span className="mt-0.5 block truncate font-mono text-[10px] text-faint">
+                          <span className="block truncate font-mono text-[10px] text-faint">
                             {project.rootPath}
                           </span>
                         </span>
@@ -261,7 +268,7 @@ export default function ProjectPicker({
                 })}
               </ul>
             )}
-          </section>
+          </div>
         )}
       </div>
     </div>

@@ -2,8 +2,10 @@
  * Projects: a folder plus a type.
  *
  * The type decides two things in the UI: which files a new project is
- * scaffolded with, and which single toolchain panel the activity bar shows
- * (one icon, dedicated to the open project - no column of language icons).
+ * scaffolded with, and which toolchain panels the activity bar shows. A type
+ * lists the panels it needs - Go has one, Java and Kotlin share the JVM panel,
+ * and an Android project is a JVM project too, so it gets both - and nothing
+ * else is ever added to the rail.
  *
  * The metadata below mirrors `project_types.go` (templates, ids). Keep the two
  * in step: `normalizeProjectTypeId` only accepts the ids the backend knows.
@@ -15,8 +17,8 @@ export interface ProjectTypeMeta {
   id: ProjectTypeId;
   name: string;
   blurb: string;
-  /** Sidebar panel dedicated to this type; null = no extra activity-bar icon. */
-  panel: string | null;
+  /** Sidebar panels this type needs, in rail order; empty = no extra icon. */
+  panels: string[];
   /** Files a new project of this type starts with (relative paths). */
   files: string[];
   /** bootstrap-icons class used in the picker and the sidebar. */
@@ -28,7 +30,7 @@ export const PROJECT_TYPES: ProjectTypeMeta[] = [
     id: "go",
     name: "Go",
     blurb: "A main package with a go.mod, ready for the Go panel.",
-    panel: "go",
+    panels: ["go"],
     files: ["go.mod", "main.go"],
     icon: "bi bi-code-slash",
   },
@@ -36,7 +38,7 @@ export const PROJECT_TYPES: ProjectTypeMeta[] = [
     id: "java",
     name: "Java",
     blurb: "A Main class you can compile and run with a JDK.",
-    panel: "jvm",
+    panels: ["jvm"],
     files: ["Main.java"],
     icon: "bi bi-cup-hot",
   },
@@ -44,7 +46,7 @@ export const PROJECT_TYPES: ProjectTypeMeta[] = [
     id: "kotlin",
     name: "Kotlin",
     blurb: "A Main.kt entry point for the JVM toolchain.",
-    panel: "jvm",
+    panels: ["jvm"],
     files: ["Main.kt"],
     icon: "bi bi-braces",
   },
@@ -52,7 +54,8 @@ export const PROJECT_TYPES: ProjectTypeMeta[] = [
     id: "android",
     name: "Android",
     blurb: "A minimal Gradle app with one activity.",
-    panel: "android",
+    // An Android app is a JVM project: it needs the Java & Kotlin panel too.
+    panels: ["jvm", "android"],
     files: [
       "settings.gradle.kts",
       "build.gradle.kts",
@@ -69,7 +72,7 @@ export const GENERIC_PROJECT: ProjectTypeMeta = {
   id: "generic",
   name: "Folder",
   blurb: "Any folder. You can attach a type later from the Projects tab.",
-  panel: null,
+  panels: [],
   files: [],
   icon: "bi bi-folder2",
 };
@@ -94,9 +97,9 @@ export function projectTypeMeta(id: string | null | undefined): ProjectTypeMeta 
   return BY_ID.get(id ?? "") ?? GENERIC_PROJECT;
 }
 
-/** The sidebar panel dedicated to a project type, if it has one. */
-export function panelForProjectType(id: string | null | undefined): string | null {
-  return projectTypeMeta(id).panel;
+/** The sidebar panels a project type needs, in rail order. */
+export function panelsForProjectType(id: string | null | undefined): string[] {
+  return projectTypeMeta(id).panels;
 }
 
 /**

@@ -4,38 +4,39 @@ import {
   GENERIC_PROJECT,
   normalizeProjectTypeId,
   PROJECT_TYPES,
-  panelForProjectType,
+  panelsForProjectType,
   projectTypeMeta,
   relativeTime,
   sanitizeProjectName,
 } from "./projects";
 
 /**
- * Projects are folders with a type. The type picks the single toolchain icon
- * the activity bar shows and the files a new project is scaffolded with, so
- * the id set, the panel mapping and the folder-name sanitising all have to
- * agree with `project_types.go` on the backend.
+ * Projects are folders with a type. The type picks the toolchain panels the
+ * activity bar shows and the files a new project is scaffolded with, so the
+ * id set, the panel mapping and the folder-name sanitising all have to agree
+ * with `project_types.go` on the backend.
  */
 describe("project types", () => {
   it("offers the predefined types, each with a panel and a file list", () => {
     expect(PROJECT_TYPES.map((meta) => meta.id)).toEqual(["go", "java", "kotlin", "android"]);
     for (const meta of PROJECT_TYPES) {
-      expect(meta.panel).not.toBeNull();
+      expect(meta.panels.length).toBeGreaterThan(0);
       expect(meta.files.length).toBeGreaterThan(0);
       expect(meta.name.length).toBeGreaterThan(0);
       expect(meta.blurb.length).toBeGreaterThan(0);
     }
   });
 
-  it("maps a type to exactly one sidebar panel", () => {
-    expect(panelForProjectType("go")).toBe("go");
-    expect(panelForProjectType("java")).toBe("jvm");
-    expect(panelForProjectType("kotlin")).toBe("jvm");
-    expect(panelForProjectType("android")).toBe("android");
+  it("maps a type to the sidebar panels it needs", () => {
+    expect(panelsForProjectType("go")).toEqual(["go"]);
+    expect(panelsForProjectType("java")).toEqual(["jvm"]);
+    expect(panelsForProjectType("kotlin")).toEqual(["jvm"]);
+    // An Android app is a JVM project: it gets the Java & Kotlin panel too.
+    expect(panelsForProjectType("android")).toEqual(["jvm", "android"]);
     // A plain folder has no toolchain attached, so no extra icon.
-    expect(panelForProjectType("generic")).toBeNull();
-    expect(panelForProjectType(undefined)).toBeNull();
-    expect(panelForProjectType("rust")).toBeNull();
+    expect(panelsForProjectType("generic")).toEqual([]);
+    expect(panelsForProjectType(undefined)).toEqual([]);
+    expect(panelsForProjectType("rust")).toEqual([]);
   });
 
   it("normalises anything unknown to a generic folder", () => {
@@ -59,11 +60,18 @@ describe("the activity bar follows the project type", () => {
     }
   });
 
-  it("adds only the one panel that belongs to the project", () => {
+  it("adds only the panels that belong to the project", () => {
     expect(ids("go")).toEqual(["explorer", "search", "source-control", "projects", "go"]);
     expect(ids("java")).toEqual(["explorer", "search", "source-control", "projects", "jvm"]);
     expect(ids("kotlin")).toEqual(["explorer", "search", "source-control", "projects", "jvm"]);
-    expect(ids("android")).toEqual(["explorer", "search", "source-control", "projects", "android"]);
+    expect(ids("android")).toEqual([
+      "explorer",
+      "search",
+      "source-control",
+      "projects",
+      "jvm",
+      "android",
+    ]);
     // No project type, no toolchain icon - and never a column of languages.
     expect(ids("generic")).toEqual(["explorer", "search", "source-control", "projects"]);
     expect(ids(undefined)).toEqual(["explorer", "search", "source-control", "projects"]);
