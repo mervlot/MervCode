@@ -141,7 +141,8 @@ jobs:
       # Built here, not by `wails build`: main.go embeds frontend/dist, and
       # letting wails infer the frontend directory from the embed path failed
       # on a clean runner ("pattern all:frontend/dist/*: no matching files
-      # found"). `-skipfrontend` keeps the two steps independent.
+      # found"). `-s` is wails' skip-frontend flag, so the two steps stay
+      # independent and the embed is guaranteed to exist before `go build`.
       - name: Build frontend
         working-directory: frontend
         run: pnpm run build
@@ -150,12 +151,12 @@ jobs:
       # Linux-only and rejected on the other two platforms.
       - name: Build desktop app (Linux)
         if: runner.os == 'Linux'
-        run: wails build -nopackage -skipfrontend -tags webkit2_41
+        run: wails build -nopackage -s -tags webkit2_41
         shell: bash
 
       - name: Build desktop app (Windows / macOS)
         if: runner.os != 'Linux'
-        run: wails build -nopackage -skipfrontend
+        run: wails build -nopackage -s
         shell: bash
 
       - name: Upload artifact
