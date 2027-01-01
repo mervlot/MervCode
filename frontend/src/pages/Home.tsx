@@ -1051,6 +1051,10 @@ export default function Home() {
       <ProjectPicker
         projects={projects}
         initialMode={picker.mode}
+        // Raised from the sidebar over an open project: Escape, an outside
+        // click or the close button go back to the workbench. With no project
+        // open the window *is* the app, so there is nothing to dismiss to.
+        onDismiss={workspaceRoot ? () => setPicker({ open: false, mode: "list" }) : undefined}
         onOpenProject={openProject}
         onCreateProject={createProject}
       />

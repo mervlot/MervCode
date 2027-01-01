@@ -86,7 +86,9 @@ are predefined - Go, Java, Kotlin, Android - plus "folder" for anything else.
 - The **project window** (`ProjectPicker`) is a single flat dialog: a generator
   list, a Name/Location form with the folder name previewed, and a recent list.
   It has no logo and no subtitle; long scaffold lists wrap instead of widening
-  the panel.
+  the panel. Raised over an open project it closes on Escape, on a click outside
+  the panel, or from its close button; with no project open it is the app, so
+  those gestures do nothing.
 - The **Projects tab** (`ProjectsPanel`) manages the open project: new, open
   folder, switch, exit, change type, recent list.
 

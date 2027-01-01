@@ -141,6 +141,33 @@ describe("the project picker", () => {
     expect(creates.parentElement?.className).toContain("min-w-0");
   });
 
+  it("closes on Escape, on a click outside the panel, and from the close button", () => {
+    const onDismiss = vi.fn();
+    const { container } = picker({ onDismiss });
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+
+    // A click inside the panel is not a dismissal.
+    fireEvent.mouseDown(screen.getByRole("dialog"));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+
+    // A click on the backdrop is.
+    fireEvent.mouseDown(container.firstElementChild as Element);
+    expect(onDismiss).toHaveBeenCalledTimes(2);
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onDismiss).toHaveBeenCalledTimes(3);
+  });
+
+  it("stays open on Escape when no project is open behind it", () => {
+    // No onDismiss: the window *is* the app, so there is nothing to go back to.
+    picker();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+  });
+
   it("can start in the create flow when the sidebar asks for it", () => {
     picker({ initialMode: "create" });
     expect(screen.getByPlaceholderText("my-project")).toBeTruthy();

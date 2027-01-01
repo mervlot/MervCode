@@ -5,6 +5,29 @@ records what the audit established and what was added to `docs/`. It is **not** 
 product release history — the application has no embedded versioning, and no
 git tags were used to produce this document.
 
+## Update: 2026-12-30 the project window closes on Escape and on an outside click
+
+*"let excape or clicking outside the box close the modal"*.
+
+`ProjectPicker` takes an optional `onDismiss`. When it is provided:
+
+- `Escape` closes the window (a `keydown` listener on `document`, removed on unmount);
+- a click on the backdrop closes it - `onMouseDown` with a `target === currentTarget`
+  check, so a drag that starts inside the panel and ends outside does not;
+- a small `×` in the header does the same, with `title="Close (Esc)"`.
+
+The panel is now a real dialog (`role="dialog"`, `aria-modal`, `aria-label`).
+
+`Home` only passes `onDismiss` when a project is open behind the window (it was
+raised from the sidebar's *New project…* / *Switch project…*). With no project -
+first launch, or after *Exit project* - the window **is** the app, so Escape and
+outside clicks deliberately do nothing and no close button is shown.
+
+**Tests.** `src/test/project-picker.test.tsx` (11 tests) gained two cases: Escape,
+an outside click and the close button each dismiss, a click inside the panel does
+not; and with no `onDismiss` the window stays open and has no close button.
+109 frontend tests, typecheck and build green.
+
 ## Update: 2026-12-30 docs: brought current, de-duplicated, links fixed
 
 A docs pass after the projects / palette / dialog rounds. What was stale, and what
