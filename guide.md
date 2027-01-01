@@ -50,9 +50,12 @@ regress safely.
 Also add `timeout-minutes` to every job (hung jobs otherwise run 6 h — the exact failure mode
 the Dart-Code team just fixed in [Dart-Code#6330](https://github.com/Dart-Code/Dart-Code/pull/6330)).
 
-**Verify.** YAML parses; job graph is `frontend-test` → `build` (3 OS). Cannot be executed in
-this sandbox (no GitHub runner) — the workflow is written to the documented Wails v2
-prerequisites and marked as such in the report.
+**Verify.** YAML parses; **and all five jobs were run on GitHub**: run 53061847135 →
+frontend ✓, Go ✓, `wails build` ✓ on Linux, Windows and macOS (first clean three-platform
+compile of this project). Two fixes were needed on the way: build the frontend as its own
+step and pass wails' `-s` (`--skipfrontend`; the flag is `-s`, `-skipfrontend` does not
+exist), because wails' inference of the frontend directory from the `//go:embed` path
+failed on a clean runner (`pattern all:frontend/dist/*: no matching files found`).
 
 ### 1.2 Frontend test harness — Vitest + Testing Library (new)
 
@@ -328,12 +331,17 @@ picked up one per branch.
 ```
 pnpm --dir frontend install --frozen-lockfile
 pnpm --dir frontend run typecheck          # tsc --noEmit
-pnpm --dir frontend run lint               # biome check .
-pnpm --dir frontend run test               # vitest run
+pnpm --dir frontend run lint               # biome check .  -> 54 errors, ALL pre-existing, none in touched files
+pnpm --dir frontend run test               # vitest run -> 47 passed / 7 files
 pnpm --dir frontend run build              # vite build (frontend/dist, needed by go:embed)
 go vet ./...
 go test ./...
 ```
+
+All seven ran green on this branch; the Go toolchain was a local install (Go 1.27.5 in
+a scratch `GOPATH`, `golang.org/x/{sys,crypto}` via local `replace` — never committed) and
+the CI jobs were then re-run on GitHub itself (run 53061847135): frontend ✓, Go ✓, and
+`wails build` ✓ on Linux, Windows and macOS.
 
 plus the manual checks in each item. A `go` toolchain is present in this sandbox (1.27.5 via a
 local module cache); the repo's `go.mod` stays at `go 1.23.0`.
