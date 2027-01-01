@@ -113,7 +113,7 @@ and does not depend on a disabled registration.
 | Windows build/run | UNVERIFIED | Requires Windows + Wails/WebView2. |
 | Linux/macOS build | PARTIAL | Needs WebKitGTK 4.1 dev packages + `-tags webkit2_41`. |
 | CI | IMPLEMENTED | `.github/workflows/ci.yml`: frontend typecheck/test/build, Go vet/test, and `wails build` on Linux, macOS and Windows. |
-| Automated tests | IMPLEMENTED | 107 frontend tests in 16 files (Vitest + Testing Library) plus Go unit tests; see `DEVELOPMENT/TESTING.md`. |
+| Automated tests | IMPLEMENTED | 109 frontend tests in 16 files (Vitest + Testing Library) plus Go unit tests; see `DEVELOPMENT/TESTING.md`. |
 | Packaging/installer | UNVERIFIED | `wails build` only; no installer config. |
 | Auto-update | PLANNED | No code. |
 | Crash reporting/telemetry | PLANNED | No code. |
