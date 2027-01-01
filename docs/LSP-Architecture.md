@@ -165,7 +165,7 @@ The LSP Inspector (`Ctrl+Shift+L`) shows:
 
 ## Known limitations
 
-See `FeatureMatrix.md` for the roadmap. Notable missing pieces:
+See `FEATURES/README.md` for the status matrix. Notable missing pieces:
 
 - Completion resolve.
 - Signature help.

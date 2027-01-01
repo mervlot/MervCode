@@ -1,5 +1,11 @@
 # Implementation report — IDE-completeness pass
 
+> **Historical snapshot.** Written 2026-12-30 (PR #4) against the tree of that day. Later rounds
+> changed the palette (`lib/tokens.ts`), added projects, a frontend test suite and
+> CI — read [`CHANGELOG.md`](CHANGELOG.md) for what is true today; this file is kept
+> as the record of what the audit found.
+
+
 **Branch:** `arena/2e9c84e7-mervcode` · **PR:** #4 · **Base:** `main` @ `2915fdb`
 **Date:** 2026-12-30 · **Plan followed:** `guide.md` · **Findings:** `docs/AUDIT_SUGGESTIONS.md`
 

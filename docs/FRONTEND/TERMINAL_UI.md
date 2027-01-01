@@ -77,9 +77,10 @@ sequenceDiagram
   migrates to `0`.
 - Cursor style/width/blink and smooth scroll from settings.
 - Scrollback from settings.
-- Dedicated `XTERM_DARK_THEME` (`#000000` background) and `XTERM_LIGHT_THEME`
-  (`#ffffff` background) palettes follow the active app theme; the `.xterm` viewport
-  has 6px/10px padding and MervCode-styled scrollbar chrome.
+- `XTERM_DARK_THEME` and `XTERM_LIGHT_THEME` are built by `xtermTheme(mode)` from
+  `lib/tokens.ts` (`terminal.bg/fg/cursor/selection` plus the ANSI ramp), so the
+  terminal follows the active palette instead of carrying its own hexes; the
+  `.xterm` viewport has 6px/10px padding and MervCode-styled scrollbar chrome.
 
 ## Header and tabs
 

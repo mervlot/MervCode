@@ -168,7 +168,7 @@ code and verified by the validation commands listed at the end of this document
   `docs/TOOLCHAINS/WINDOWS_GCC.md`, `docs/TOOLCHAINS/WINDOWS_CLANG.md`,
   `docs/TOOLCHAINS/LINUX_MACOS.md`, `docs/TOOLCHAINS/NASM.md`,
   `docs/BUILD_SYSTEMS/CMAKE_NINJA_MAKE.md`, `docs/LanguageSupport.md`, and
-  `docs/FeatureMatrix.md` to describe only implemented behavior and unverified
+  `docs/FEATURES/README.md` to describe only implemented behavior and unverified
   Windows limitations.
 
 ## Additional managed tool packages

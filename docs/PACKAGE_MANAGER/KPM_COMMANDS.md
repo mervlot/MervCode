@@ -25,8 +25,7 @@ implementations. Run `kpm --help` from a built binary to confirm.
 | `update [group:artifact]` | — | Update one or all dependencies to the latest allowed versions. |
 | `build` | — | Resolve + install. Prints the `build` script if defined but does not execute it in 0.2.0. |
 
-> Current, verified command reference:
-> [`../KPM/KPM_COMMANDS.md`](../KPM/KPM_COMMANDS.md).
+> Current, verified command reference: this page.
 
 > Note: `add` and `install` are documented separately in the README, but the CLI
 > dispatches both to `cmdAdd`; `get`/`sync` are the install-like commands.

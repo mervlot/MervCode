@@ -9,7 +9,12 @@ MervCode is a **native desktop IDE** built with:
 - A **React 19 + TypeScript** frontend built with **Vite 8**, shadcn/ui + Radix UI, and `vscode-workbench@0.1.3` layout primitives.
 - **Monaco Editor** for text editing.
 - **xterm.js** for the integrated terminal.
-- **Tailwind CSS 4** plus custom CSS theme tokens for styling.
+- **Tailwind CSS 4** plus a semantic token layer (`frontend/src/lib/tokens.ts`,
+  "Midnight Chocolate": warm near-black surfaces, off-white type, Ice Blue
+  `#C0D6DF` used rarely) mirrored in `index.css` and pinned by `tokens.test.ts`.
+- **Projects**: a folder plus a type (Go / Java / Kotlin / Android / folder) -
+  scaffolding, a project window when none is open, a Projects sidebar tab, and
+  an activity bar that shows only the panels the type needs.
 
 The app is **frameless**, opens at 1100×700 (minimum 800×500), defaults to a dark
 theme, and is designed as a desktop-first IDE rather than a web application.
@@ -133,9 +138,9 @@ mervcode/
 | Rust Cargo project workflows/templates | IMPLEMENTED (host Cargo) | `rust_project.go`, `RustPanel.tsx`; see `LANGUAGES/RUST.md` |
 | Android build/deploy/logcat | IMPLEMENTED (no debugger) | `android.go`, `adb.go`, `android_project.go`, `scrcpy.go`; see `ANDROID/` |
 | KPM package manager | IMPLEMENTED (IDE actions + standalone module) | `kpm.go`, `kpm_lsp.go`, `KPM/` |
-| Side panels | IMPLEMENTED | Explorer, Search, Source Control, Android, Java & Kotlin, Go, C/C++, Rust |
+| Side panels | IMPLEMENTED | Explorer, Search, Source Control, Projects, plus the panels the open project's type needs (Go; Java & Kotlin; Android). C/C++ and Rust panels exist but are not on the rail. |
 | Tool install flow | IMPLEMENTED | `CheckLanguageTools` (`autoInstallable`), `ToolchainPrompt` verify-after-install, `JvmPanel`/`GoPanel`/`RustPanel` installers |
-| CI | BROKEN/ABSENT | `.github/` contains minified stubs and no workflow |
+| CI | IMPLEMENTED | `.github/workflows/ci.yml`: frontend typecheck/test/build, Go vet/test, `wails build` on Linux/macOS/Windows |
 | Cross-platform build | PARTIAL | Terminal builds on Linux/macOS via go-pty; Linux Wails builds need WebKitGTK 4.1 dev packages + `-tags webkit2_41` |
 
 ## Documentation vs. code discrepancies

@@ -272,5 +272,5 @@ Detailed documents:
 4. Register it in `frontend/src/editor/monaco/registry.ts`.
 5. Add extension mapping in `frontend/src/editor/detectLang.ts`.
 6. Add settings if needed.
-7. Update this document and `FeatureMatrix.md`.
+7. Update this document, `FEATURES/README.md` and `CHANGELOG.md`.
 8. Validate syntax, LSP, formatter, linter, missing-tool prompt, and project-root resolution.

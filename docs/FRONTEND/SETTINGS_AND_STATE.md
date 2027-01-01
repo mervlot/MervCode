@@ -105,10 +105,11 @@ accidentally alter terminal behavior.
 - Sets `document.documentElement[data-theme]` and syncs the native Wails window background colour with the active theme.
 - Exposes `theme`, `setTheme`, `toggleTheme`.
 - `index.css` defines CSS variables per theme; Tailwind utilities reference them. `html`, `body`, `#root`, and `frontend/index.html` pre-paint styles also use the theme background so no white webview surface shows through.
-  - Dark: pure black surfaces (`#000000`) with blue accent (`#3b82f6`), no gradients or glow effects. Hover/active interaction states use subtle neutral steps (`#141414`, `#202020`).
-  - Light: white editor canvas with ghost-white (`#fafafa`) chrome and blue accent (`#0078d4`).
+  - Dark ("Midnight Chocolate"): warm near-black surfaces (`#0a0907` app, `#100e0c` canvas, `#151310` panel, `#1b1915` surface, `#24221d` elevated), off-white type, no gradients or glows. Hover/active/selection are warm greys (`#2e2c27`, `#38352f`).
+  - Light: the same ladder on warm paper (`#ede8e0` app, `#faf7f2` canvas), dark warm neutrals for state.
+  - Accent: Ice Blue `#c0d6df`, kept rare - unsaved dot, activity-bar open-view rule, brand mark, keyboard focus. The values live in `lib/tokens.ts` and are mirrored in `index.css` (`tokens.test.ts` pins the two).
 - Menus, dialogs, tabs and panels appear immediately; motion is reserved for loading indicators and respects `prefers-reduced-motion`.
-- Terminal colors follow the active theme (dark uses a black xterm background, light uses a white one).
+- Terminal colours come from the same palette (`xtermTheme(mode)` in `TerminalPanel.tsx`), so they follow the active theme.
 
 ## Workspace state
 

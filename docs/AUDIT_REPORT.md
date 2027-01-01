@@ -1,5 +1,11 @@
 # Repository Audit Report — 2026-12-20
 
+> **Historical snapshot.** Written 2026-12-20 against the tree of that day. Later rounds
+> changed the palette (`lib/tokens.ts`), added projects, a frontend test suite and
+> CI — read [`CHANGELOG.md`](CHANGELOG.md) for what is true today; this file is kept
+> as the record of what the audit found.
+
+
 Environment: Linux (`x86_64`), `go1.24.4`, `pnpm 12.23.0`, `node` on PATH.
 Scope: entire MervCode repository (root Go module, React/TypeScript frontend,
 `KPM/` standalone Go module, `runtime/`, tracked artifacts, docs/config) plus

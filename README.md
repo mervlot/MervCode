@@ -29,7 +29,7 @@ MervCode is a native desktop IDE built with **Wails v2**, a **Go backend**, a **
 | Desktop shell | Wails v2 |
 | Backend | Go 1.23 |
 | Frontend | React 19, TypeScript, Vite, shadcn/ui + Radix UI, vscode-workbench layout primitives |
-| Styling | Tailwind CSS 4, Bootstrap Icons, custom theme tokens |
+| Styling | Tailwind CSS 4, Bootstrap Icons, semantic tokens in `frontend/src/lib/tokens.ts` ("Midnight Chocolate") |
 | Animation | `motion` / `motion/react` |
 | Editor | Monaco Editor |
 | Terminal | `@xterm/xterm`, go-pty backend |
@@ -131,8 +131,11 @@ Start with:
 - [`docs/LSP-Architecture.md`](docs/LSP-Architecture.md) - detailed protocol architecture.
 - [`docs/SettingsAndTerminal.md`](docs/SettingsAndTerminal.md) - settings persistence and terminal lifecycle.
 - [`docs/WorkspaceState.md`](docs/WorkspaceState.md) - localStorage workspace/theme/settings persistence.
+- [`docs/FEATURES/README.md`](docs/FEATURES/README.md) - feature status matrix (IMPLEMENTED / PARTIAL / PLANNED).
+- [`docs/CHANGELOG.md`](docs/CHANGELOG.md) - chronological record of what changed, round by round.
+- [`docs/DEVELOPMENT/TESTING.md`](docs/DEVELOPMENT/TESTING.md) - test inventory and how to run it.
 - [`docs/Troubleshooting.md`](docs/Troubleshooting.md) - common runtime/LSP/linter problems.
-- [`docs/FeatureMatrix.md`](docs/FeatureMatrix.md) - feature parity and roadmap.
+- [`docs/FeatureMatrix.md`](docs/FeatureMatrix.md) - pointer to the canonical matrix in `docs/FEATURES/README.md`.
 
 ## Language support summary
 

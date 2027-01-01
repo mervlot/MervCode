@@ -6,10 +6,11 @@ This page was written before KPM was integrated. KPM **is now invoked at
 runtime** by `kpm.go` (allow-listed commands only), and the LSP bridge is
 active in `kpm_lsp.go`. For the current, verified description see:
 
-- [`../KPM/KPM_ARCHITECTURE.md`](../KPM/KPM_ARCHITECTURE.md)
-- [`../KPM/KPM_COMMANDS.md`](../KPM/KPM_COMMANDS.md)
-- [`../KPM/KPM_STORAGE.md`](../KPM/KPM_STORAGE.md)
-- [`../KPM/KPM_TEST_RESULTS.md`](../KPM/KPM_TEST_RESULTS.md)
+- [`KPM_ARCHITECTURE.md`](KPM_ARCHITECTURE.md)
+- [`KPM_COMMANDS.md`](KPM_COMMANDS.md)
+
+The storage layout and a verified test-results page were planned but never
+written; `KPM/internal/storage` and `go test ./...` in `KPM/` are the sources.
 
 The maturity rows below are kept for history; `MervCode integration` and
 `Cross-platform verification` have since moved to IMPLEMENTED/PARTIAL.

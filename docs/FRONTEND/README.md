@@ -32,7 +32,8 @@ frontend/src/
 │   └── …
 ├── components/editor/       Workbench title bar, activity bar, sidebar panels,
 │                            editor tabs, settings, terminal, LSP inspector,
-│                            Android panel, tool prompts
+│                            Android panel, tool prompts, ProjectPicker,
+│                            ProjectsPanel, EditorSkeleton
 ├── components/ui/           shadcn/ui components restyled to MervCode tokens
 ├── components/controls/     Shared settings/panel control wrappers
 ├── workbench/               Shell commands and path helpers
@@ -46,8 +47,11 @@ frontend/src/
 │   ├── monaco/              registry, setup, options, link provider, languages
 │   └── settingsSchema.ts    schema-driven settings UI definition
 ├── contexts/ThemeContext.tsx
-├── lib/                     persistence + backend call tracing
-├── vars/sideBarTabs.ts
+├── lib/                     tokens (palette), projects (types/panels), persistence,
+│                            theme (window background), backend call tracing
+├── vars/sideBarTabs.ts      fixed tabs + the panels a project type needs
+├── test/                    component tests (jsdom): activity bar, project
+│                            picker, projects panel, editor view state, save stability
 ├── components/icons/       centralized app icon system (see ICON_SYSTEM.md)
 └── assets/                  icons, fonts
 ```

@@ -21,6 +21,7 @@ repository README or existing prose alone.
 2. [`ARCHITECTURE.md`](ARCHITECTURE.md) — process model, data flow, startup/shutdown.
 3. [`FEATURES/`](FEATURES/README.md) — feature-by-feature status matrix.
 4. [`ROADMAP/`](ROADMAP/README.md) — prioritized P0–P4 production plan.
+5. [`CHANGELOG.md`](CHANGELOG.md) — what changed, newest first (one entry per round).
 
 ## Documentation map
 
@@ -42,7 +43,6 @@ repository README or existing prose alone.
 | --- | --- |
 | [`ANDROID/`](ANDROID/README.md) | Android SDK/toolchain detection, ADB service, device management, real ADB shell, scrcpy, and build/deploy workflow. |
 | [`LANGUAGES/`](LANGUAGES/LANGUAGE_ARCHITECTURE.md) | Language registry, Java/Kotlin/Gradle, TypeScript/React audit, Rust toolchain/Cargo workflows, and the JVM acceptance matrix. |
-| [`KPM/`](KPM/KPM_ARCHITECTURE.md) | KPM internals, storage, real commands, and verified test results. |
 | [`PACKAGE_MANAGER/`](PACKAGE_MANAGER/README.md) | KPM Kotlin/JVM dependency manager: architecture, commands, maturity. |
 | [`FEATURES/`](FEATURES/README.md) | IMPLEMENTED / PARTIAL / PLANNED / BROKEN / UNVERIFIED classification. |
 | [`SECURITY/`](SECURITY/README.md) | Trust boundaries, process execution, path handling, secrets, risks. |
@@ -56,7 +56,7 @@ repository README or existing prose alone.
 | [`DEVELOPMENT/LOGGING.md`](DEVELOPMENT/LOGGING.md) | Centralized `logs/` directory, categories, levels, rotation, configuration, secret redaction. |
 | [`DEVELOPMENT/TERMINAL_PROFILES.md`](DEVELOPMENT/TERMINAL_PROFILES.md) | Terminal `+`/profile dropdown, local shells, ADB device shells, tabs and reconnect. |
 | [`ROADMAP/`](ROADMAP/README.md) | Prioritized P0–P4 engineering plan with acceptance criteria. |
-| [`CHANGELOG.md`](CHANGELOG.md) | Documentation-audit changelog and code-state notes. |
+| [`CHANGELOG.md`](CHANGELOG.md) | Chronological record of changes since the audit: one entry per round, newest first. |
 | [`AUDIT_REPORT.md`](AUDIT_REPORT.md) | 2026-12-20 repository bug/security/stability audit, verification evidence, residual risks, and deletion log. |
 
 ## Legacy documents (preserved)
@@ -72,7 +72,7 @@ that no longer match the source; each is annotated with a reconciliation note in
 - [`SettingsAndTerminal.md`](SettingsAndTerminal.md)
 - [`WorkspaceState.md`](WorkspaceState.md)
 - [`Troubleshooting.md`](Troubleshooting.md)
-- [`FeatureMatrix.md`](FeatureMatrix.md)
+- [`FeatureMatrix.md`](FeatureMatrix.md) — a pointer to `FEATURES/README.md`, kept so old links resolve
 
 ## Ground rules for future edits
 

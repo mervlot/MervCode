@@ -1,5 +1,8 @@
 # MervCode — IDE completeness audit & suggestions
 
+> **Historical, with a status note.** The findings below were written on 2026-12-29;
+> later rounds (palette, projects, CI, tests) are recorded in [`CHANGELOG.md`](CHANGELOG.md).
+>
 > **Implemented (2026-12-30, branch `arena/2e9c84e7-mervcode`).** Every bug/leak in
 > §2 and §5, the whole of §4.1–§4.5 (persistence ownership, config schemas for
 > settings, tests, CI), and the repo-hygiene items are done — see `guide.md` and

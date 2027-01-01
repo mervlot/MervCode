@@ -12,9 +12,12 @@ decorations remain (`main.go` `Frameless: false`).
 | Component | Responsibility | Notes |
 | --- | --- | --- |
 | `WorkbenchTitleBar.tsx` | Title bar menus, command center, sidebar/terminal toggles | Uses `vscode-workbench` `TitleBar` slots with shadcn `Menubar`/`Button` and lucide icons. |
-| `ActivityBar.tsx` | Vertical icon rail | Core tabs (Explorer, Search, Source Control), tool tabs (Android, Java & Kotlin, Go, C/C++, Rust), Settings. |
-| `Sidebar.tsx` | Panel host | Switches between panels inside an `ErrorBoundary` keyed by active tab; wrapped by `ResizablePane` in `Home`. |
+| `ActivityBar.tsx` | Vertical icon rail | Explorer, Search, Source Control, Projects, the panels the open project's type needs (Go / Java & Kotlin / Android), Settings. |
+| `Sidebar.tsx` | Panel host | Switches between panels inside an `ErrorBoundary` keyed by active tab; wrapped by `ResizablePane` in `Home`. Hosts the Projects tab. |
+| `ProjectPicker.tsx` | Project window | Shown whenever no project is open (first launch, or after Exit project): recent list, a generator list + form to scaffold a new project, Open folder with type detection. Held back while a saved workspace is still loading. |
+| `ProjectsPanel.tsx` | Sidebar Projects tab | Current project card, New project / Open folder / Switch project / Exit project, type chips, recent list. |
 | `EditorArea.tsx` | Editor column host | Composes `EditorTabs`, `ToolBar`, active viewer/editor, and empty state; keeps inactive tabs mounted. |
+| `EditorSkeleton.tsx` | Quiet placeholder | Faint static rows while a file/workspace/folder is read (no spinner); content fades in over 140 ms (`.merv-fade-in`). |
 | `EditorTabs.tsx` | Tab strip | Drag reorder, dirty markers, close buttons, context menu (shadcn `ContextMenu`), middle-click close. |
 | `TabContextMenu.tsx` | Shared tab context menu content | Close/close others/close right/close all/copy path/reveal in Explorer. |
 | `StatusBar.tsx` | Bottom status | Cursor, language, indentation, branch, dirty count, Source Control entry. |
@@ -84,8 +87,10 @@ shadcn/ui components (Radix UI primitives + `cmdk`) restyled to MervCode tokens:
 `dialog`, `alert-dialog`, `dropdown-menu`, `context-menu`, `menubar`, `command`,
 `scroll-area`, `separator`, `badge`, and `tooltip`. Shared settings-field wrappers
 live in `components/controls/` (`SelectField.tsx`). MervCode's palette tokens
-(`bg-surface`, `text-secondary`, `bg-accent`, etc.) are used directly; shadcn's
-default palette CSS variables are not imported.
+(`bg-surface`, `text-secondary`, `bg-accent`, `bg-ice`, `text-accent-ink`, …)
+are used directly; shadcn's default palette CSS variables are not imported. The
+values come from `lib/tokens.ts` ("Midnight Chocolate"), mirrored in
+`index.css` and pinned by `lib/tokens.test.ts`.
 
 ## Supporting frontend modules
 
@@ -94,14 +99,16 @@ default palette CSS variables are not imported.
 | `hooks/useTabManager.ts` | Tab state, dirty tracking, drag reorder, cycling, deferred dirty-discard confirmation (`pendingDiscard`), reveal-in-Explorer request. |
 | `hooks/useFileOps.ts` | Open/save via Wails, line reveal. |
 | `hooks/useEditorSettings.ts` | Settings load/merge/update/persist. |
-| `lib/persistence.ts` | Last root + project state load/save wrappers. |
+| `lib/persistence.ts` | Last root + project state load/save wrappers (tabs, open dirs, `editorState`, `projectType`). |
+| `lib/tokens.ts` | The palette: semantic tokens per theme (`PALETTE.dark` / `.light`), `hex8`, and the rules the UI follows (grey state, rare Ice Blue). |
+| `lib/projects.ts` | Project types, panels per type, folder-name sanitising, relative time, parent-folder storage. |
 | `lib/backendLog.ts` | Global Wails call tracing. |
 | `editor/lsp/*` | LSP client. |
 | `editor/lint/*` | Lint runner. |
 | `editor/monaco/*` | Registry, setup, options, providers, languages. |
 | `editor/settingsSchema.ts` | Settings UI schema. |
 | `contexts/ThemeContext.tsx` | Theme state. |
-| `vars/sideBarTabs.ts` | Left rail tab definitions (Explorer, Search, Source Control, Android, Java & Kotlin, Go, C/C++, Rust). |
+| `vars/sideBarTabs.ts` | Left rail tabs: four fixed tabs plus the panels the open project's type lists (`sideBarTabsFor`). |
 | `editor/monaco/languages/rust.ts` | Rust language module: rust-analyzer LSP, rustfmt formatting via `FormatDocument`, on-save Clippy lint markers. |
 | `vars/file_folder_icon_map.ts` | Extension/folder name → imported SVG icon map. |
 | `vars/footerLangMap.ts` | Extension → human-readable language label for the footer/status bar. |

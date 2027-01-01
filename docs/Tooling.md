@@ -143,7 +143,7 @@ Language tools are declared in `toolchain.go`. MervCode checks availability with
   `~/.local/share/MervCode/gradle/gradle-<version>`, then PATH. Managed installs
   verify SHA-256.
 - KPM is a separate Go program in `KPM/`; MervCode invokes the binary and never
-  links it. See [`KPM/`](KPM/).
+  links it. See [`PACKAGE_MANAGER/`](PACKAGE_MANAGER/README.md).
 
 ## Tool availability and install flow
 
