@@ -138,16 +138,24 @@ jobs:
       - name: Install Wails CLI
         run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.12.0
 
+      # Built here, not by `wails build`: main.go embeds frontend/dist, and
+      # letting wails infer the frontend directory from the embed path failed
+      # on a clean runner ("pattern all:frontend/dist/*: no matching files
+      # found"). `-skipfrontend` keeps the two steps independent.
+      - name: Build frontend
+        working-directory: frontend
+        run: pnpm run build
+
       # WebKitGTK 4.1 (what Ubuntu ships) needs the webkit2_41 tag; it is
       # Linux-only and rejected on the other two platforms.
       - name: Build desktop app (Linux)
         if: runner.os == 'Linux'
-        run: wails build -nopackage -tags webkit2_41
+        run: wails build -nopackage -skipfrontend -tags webkit2_41
         shell: bash
 
       - name: Build desktop app (Windows / macOS)
         if: runner.os != 'Linux'
-        run: wails build -nopackage
+        run: wails build -nopackage -skipfrontend
         shell: bash
 
       - name: Upload artifact
