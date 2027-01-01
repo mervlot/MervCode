@@ -1,5 +1,5 @@
 import type * as monaco from "monaco-editor";
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { InspectAndReadFile, WriteFile } from "../../wailsjs/go/main/App";
 import { lintOnSave } from "../editor/lint";
 import { reportFrontend } from "../lib/logging";
@@ -22,14 +22,22 @@ interface UseFileOpsParams {
   editorRefs: React.RefObject<Record<string, monaco.editor.IStandaloneCodeEditor>>;
 }
 
+/**
+ * Reveals `line` once the tab's editor exists. Returns a cancel function:
+ * the retry loop is bounded (20 x 50 ms) but a caller that moves on - or a
+ * component that unmounts - must be able to stop it instead of letting the
+ * timer run against a dead ref (docs/AUDIT_SUGGESTIONS.md B4).
+ */
 function jumpToLine(
   editorRefs: React.RefObject<Record<string, monaco.editor.IStandaloneCodeEditor>>,
   path: string,
   line?: number,
-) {
-  if (!line) return;
+): () => void {
+  if (!line) return () => {};
   let attempts = 0;
+  let cancelled = false;
   const tryReveal = () => {
+    if (cancelled) return;
     const editor = editorRefs.current?.[path];
     if (editor) {
       editor.revealLineInCenter(line);
@@ -41,6 +49,9 @@ function jumpToLine(
     }
   };
   tryReveal();
+  return () => {
+    cancelled = true;
+  };
 }
 
 function isTextCategory(category: string | undefined): boolean {
@@ -72,6 +83,23 @@ export default function useFileOps({
   // Opening A then B while A's disk read is still in flight must end on B;
   // only the newest open request may change the active tab.
   const openTokenRef = useRef(0);
+  // Only one reveal retry loop should ever be running: starting a new one
+  // cancels the previous, and unmount cancels whatever is left.
+  const revealCancelRef = useRef<(() => void) | null>(null);
+  const revealAtLine = useCallback(
+    (path: string, line?: number) => {
+      revealCancelRef.current?.();
+      revealCancelRef.current = jumpToLine(editorRefs, path, line);
+    },
+    [editorRefs],
+  );
+  useEffect(
+    () => () => {
+      revealCancelRef.current?.();
+      revealCancelRef.current = null;
+    },
+    [],
+  );
 
   const openFile = useCallback(
     async (file: FileTab, revealLine?: number) => {
@@ -89,7 +117,7 @@ export default function useFileOps({
             prev[file.path] === undefined ? { ...prev, [file.path]: baseline } : prev,
           );
         }
-        jumpToLine(editorRefs, file.path, revealLine);
+        revealAtLine(file.path, revealLine);
         return;
       }
 
@@ -107,12 +135,12 @@ export default function useFileOps({
         }
         if (token !== openTokenRef.current) return;
         setActivePath(file.path);
-        jumpToLine(editorRefs, file.path, revealLine);
+        revealAtLine(file.path, revealLine);
       } catch (err) {
         console.error("Failed to open file:", err);
       }
     },
-    [editorRefs, setActivePath, setLiveContent, setSavedContent, setTabs],
+    [editorRefs, revealAtLine, setActivePath, setLiveContent, setSavedContent, setTabs],
   );
 
   const openPathByString = useCallback(
@@ -120,13 +148,13 @@ export default function useFileOps({
       const existingTab = tabsRef.current.find((t) => t.path === path);
       if (existingTab) {
         setActivePath(path);
-        jumpToLine(editorRefs, path, line);
+        revealAtLine(path, line);
         return;
       }
       const name = path.split(/[\\/]/).pop() ?? path;
       void openFile({ path, name, isDir: false }, line);
     },
-    [editorRefs, openFile, setActivePath],
+    [editorRefs, openFile, revealAtLine, setActivePath],
   );
 
   const saveByPath = useCallback(

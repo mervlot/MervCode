@@ -637,6 +637,7 @@ func emitGoInstallLog(a *App, line string) {
 
 func runStreamingInstallCommand(ctx context.Context, a *App, emit func(string), dir string, env []string, name string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, name, args...)
+	configureProcessTree(cmd)
 	if dir != "" {
 		cmd.Dir = dir
 	}

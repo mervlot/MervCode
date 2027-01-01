@@ -346,6 +346,7 @@ func (a *App) AndroidBuild(req AndroidBuildRequest) (AndroidBuildResult, error) 
 		androidBuildMu.Unlock()
 	}()
 	cmd := exec.CommandContext(ctx, gradle, args...)
+	configureProcessTree(cmd)
 	cmd.Dir = info.Root
 	cmd.Env = gradleEnv()
 
@@ -601,4 +602,15 @@ func findAapt() string {
 // intentionally simple so builds don't create a file per invocation.
 func loggingSection(component, id string) string {
 	return component + ":" + id
+}
+
+// StopAndroidBuild cancels a running Gradle build (app shutdown).
+func (a *App) StopAndroidBuild() {
+	androidBuildMu.Lock()
+	cancel := androidBuildCancel
+	androidBuildCancel = nil
+	androidBuildMu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
 }

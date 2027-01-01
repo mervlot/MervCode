@@ -45,9 +45,17 @@ import (
 const lspMaxMessageSize = 32 << 20 // 32 MiB
 
 type lspSession struct {
-	lang string
-	root string
+	lang      string
+	root      string
+	createdAt time.Time
 }
+
+// lspSessionTTL is how long a minted (lang, root) token stays valid. Tokens are
+// one-shot, but a frontend that calls CreateLSPSession and never opens the
+// socket (crashed window, cancelled promise, reconnect timer leak) would
+// otherwise leave an entry in bridge.sessions forever - see
+// docs/AUDIT_SUGGESTIONS.md B5.
+const lspSessionTTL = 60 * time.Second
 
 type lspBridge struct {
 	mu       sync.Mutex
@@ -55,6 +63,7 @@ type lspBridge struct {
 	server   *http.Server
 	sessions map[string]*lspSession    // one-shot token -> session info
 	running  map[string]*LSPServerInfo // token -> live/recent server, for the Dev Tools inspector
+	live     sync.WaitGroup            // per-session goroutines, joined on shutdown
 	ctx      context.Context
 }
 
@@ -63,6 +72,16 @@ var lspLog = logging.For("lsp")
 var bridge = &lspBridge{
 	sessions: make(map[string]*lspSession),
 	running:  make(map[string]*LSPServerInfo),
+}
+
+// sweepExpiredSessionsLocked drops minted tokens that were never dialled.
+// Caller must hold bridge.mu.
+func sweepExpiredSessionsLocked(now time.Time) {
+	for token, sess := range bridge.sessions {
+		if sess == nil || now.Sub(sess.createdAt) > lspSessionTTL {
+			delete(bridge.sessions, token)
+		}
+	}
 }
 
 // LSPServerInfo describes one spawned language server process, surfaced to
@@ -170,13 +189,33 @@ func (a *App) StopLSPBridge() {
 		}
 	}
 	bridge.sessions = make(map[string]*lspSession)
-	defer bridge.mu.Unlock()
+	bridge.mu.Unlock()
 	if bridge.server != nil {
 		_ = bridge.server.Close()
 		bridge.listener = nil
 		bridge.server = nil
 	}
+
+	// Every session runs four goroutines (wsToStdio, stdioToWS, cmd.Wait,
+	// drainLSPStderr) that were never joined before. Joining them here means
+	// "shutdown finished" actually means the pipes and processes are gone, not
+	// just that cancel() was called. Bounded so a wedged server cannot hold
+	// the app open forever (docs/AUDIT_SUGGESTIONS.md B10).
+	done := make(chan struct{})
+	go func() {
+		bridge.live.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(lspShutdownWait):
+		log.Printf("[LSP bridge] shutdown timed out after %s waiting for session goroutines", lspShutdownWait)
+	}
 }
+
+// lspShutdownWait bounds how long StopLSPBridge waits for language servers to
+// finish tearing down.
+const lspShutdownWait = 5 * time.Second
 
 // CreateLSPSession is called from the frontend before opening a
 // WebSocket. It validates that lang has a registered LSP server, mints a
@@ -221,7 +260,8 @@ func (a *App) CreateLSPSession(lang, root string) (string, error) {
 	}
 
 	bridge.mu.Lock()
-	bridge.sessions[token] = &lspSession{lang: toolchainLang, root: root}
+	sweepExpiredSessionsLocked(time.Now())
+	bridge.sessions[token] = &lspSession{lang: toolchainLang, root: root, createdAt: time.Now()}
 	addr := bridge.listener.Addr().String()
 	bridge.mu.Unlock()
 
@@ -239,7 +279,7 @@ func (a *App) handleLSPWebSocket(w http.ResponseWriter, r *http.Request) {
 	}
 	bridge.mu.Unlock()
 
-	if !ok {
+	if !ok || time.Since(sess.createdAt) > lspSessionTTL {
 		http.Error(w, "invalid or expired LSP session token", http.StatusUnauthorized)
 		return
 	}
@@ -354,20 +394,27 @@ func (a *App) handleLSPWebSocket(w http.ResponseWriter, r *http.Request) {
 	bridge.mu.Unlock()
 	emitLSPServerEvent(bridge.ctx, "lsp:serverStarted", info)
 
-	go drainLSPStderr(bridge.ctx, token, sess.lang, stderr)
+	bridge.live.Add(4)
+	go func() {
+		defer bridge.live.Done()
+		drainLSPStderr(bridge.ctx, token, sess.lang, stderr)
+	}()
 
 	transportErrs := make(chan error, 2)
 	go func() {
+		defer bridge.live.Done()
 		defer logging.Recover("lsp-ws-to-stdio")
 		transportErrs <- wsToStdio(conn, stdin)
 	}()
 	go func() {
+		defer bridge.live.Done()
 		defer logging.Recover("lsp-stdio-to-ws")
 		transportErrs <- stdioToWS(stdout, conn)
 	}()
 
 	exited := make(chan error, 1)
 	go func() {
+		defer bridge.live.Done()
 		defer logging.Recover("lsp-wait")
 		exited <- cmd.Wait()
 	}()

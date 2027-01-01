@@ -4,30 +4,35 @@
     <meta charset="UTF-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
     <title>merv-code</title>
+    <!-- The native window colour is set from src/lib/palette.json (injected as
+         window.__MERV_BG__ by the themePalettePlugin in vite.config.ts) so the
+         pre-paint background matches the real canvas instead of a hardcoded
+         #000/#fff that disagreed with it. See docs/AUDIT_SUGGESTIONS.md B8. -->
     <style>
       html,
       body {
         margin: 0;
         width: 100%;
         height: 100%;
-        background-color: #000;
-      }
-      html[data-theme="light"],
-      html[data-theme="light"] body {
-        background-color: #fff;
+        background-color: var(--window-bg, #1b1e23);
       }
     </style>
     <script>
       (function () {
+        var palette = window.__MERV_BG__ || { dark: "#1b1e23", light: "#ffffff" };
+        var theme = "dark";
         try {
-          var theme = localStorage.getItem("mervcode:theme");
-          document.documentElement.setAttribute(
-            "data-theme",
-            theme === "light" ? "light" : "dark",
-          );
+          if (localStorage.getItem("mervcode:theme") === "light") {
+            theme = "light";
+          }
         } catch (_) {
-          document.documentElement.setAttribute("data-theme", "dark");
+          /* locked-down webview: fall back to dark */
         }
+        document.documentElement.setAttribute("data-theme", theme);
+        document.documentElement.style.setProperty(
+          "--window-bg",
+          palette[theme] || palette.dark,
+        );
       })();
     </script>
 </head>
@@ -36,4 +41,3 @@
 <script src="./src/main.tsx" type="module"></script>
 </body>
 </html>
-

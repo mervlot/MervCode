@@ -1,5 +1,4 @@
 import ReactDOM from "react-dom/client";
-import { HashRouter } from "react-router-dom";
 import "bootstrap-icons/font/bootstrap-icons.css";
 import "vscode-workbench/styles/tokens.css";
 import "vscode-workbench/styles/shell.css";
@@ -58,8 +57,4 @@ if (!rootElement) {
   throw new Error("Root element not found");
 }
 
-ReactDOM.createRoot(rootElement).render(
-  <HashRouter>
-    <App />
-  </HashRouter>,
-);
+ReactDOM.createRoot(rootElement).render(<App />);

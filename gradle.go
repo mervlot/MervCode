@@ -580,6 +580,7 @@ func (a *App) runGradle(projectRoot string, extraArgs []string, timeout time.Dur
 	}()
 
 	cmd := exec.CommandContext(ctx, command, args...)
+	configureProcessTree(cmd)
 	cmd.Dir = root
 	cmd.Env = gradleEnvForProject(root)
 
@@ -1115,4 +1116,18 @@ func loggingRecover(component string) {
 func GradleProjectModelJSON(projectRoot string) string {
 	data, _ := json.MarshalIndent(discoverGradleModules(projectRoot), "", "  ")
 	return string(data)
+}
+
+// StopGradle cancels a running Gradle task (app shutdown). The build context
+// is already derived from the app context, but stopping it explicitly means
+// shutdown does not depend on the runtime cancelling that context first.
+func (a *App) StopGradle() {
+	gradleMu.Lock()
+	cancel := gradleCancel
+	gradleCancel = nil
+	gradleCancelled = true
+	gradleMu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
 }

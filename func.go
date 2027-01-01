@@ -41,6 +41,7 @@ func logContent(label, content string) {
 
 type App struct {
 	ctx           context.Context
+	close         closeGuard
 	watcher       *fsnotify.Watcher
 	watcherCtx    context.Context
 	watcherCancel context.CancelFunc
@@ -695,18 +696,17 @@ func (a *App) GitStatus(rootPath string) (*types.GitStatusResult, error) {
 		return result, nil
 	}
 
-	checkCmd := exec.Command("git", "-C", rootPath, "rev-parse", "--is-inside-work-tree")
-	if err := checkCmd.Run(); err != nil {
+	if _, err := runWithTimeout(nil, gitProbeTimeout, "git", "-C", rootPath, "rev-parse", "--is-inside-work-tree"); err != nil {
 		return result, nil
 	}
 	result.IsRepo = true
 
-	branchOut, err := exec.Command("git", "-C", rootPath, "branch", "--show-current").Output()
+	branchOut, err := runWithTimeout(nil, gitProbeTimeout, "git", "-C", rootPath, "branch", "--show-current")
 	if err == nil {
 		result.Branch = strings.TrimSpace(string(branchOut))
 	}
 
-	statusOut, err := exec.Command("git", "-C", rootPath, "status", "--porcelain").Output()
+	statusOut, err := runWithTimeout(nil, gitProbeTimeout, "git", "-C", rootPath, "status", "--porcelain")
 	if err != nil {
 		return result, nil
 	}

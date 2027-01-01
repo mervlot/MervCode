@@ -2,9 +2,17 @@ import type * as monaco from "monaco-editor";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ResizablePane, WorkbenchShell } from "vscode-workbench/react";
 
-import { InspectAndReadFile, Quit, StopLSPBridge } from "../../wailsjs/go/main/App";
+import {
+  AcknowledgeCloseRequest,
+  DiscardAndClose,
+  InspectAndReadFile,
+  Quit,
+  SetUnsavedCount,
+  StopLSPBridge,
+} from "../../wailsjs/go/main/App";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
 import ActivityBar from "../components/editor/ActivityBar";
+import CloseConfirmDialog from "../components/editor/CloseConfirmDialog";
 import CommandPalette from "../components/editor/CommandPalette";
 import DiscardChangesDialog from "../components/editor/DiscardChangesDialog";
 import EditorArea from "../components/editor/EditorArea";
@@ -182,6 +190,8 @@ export default function Home() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [devToolsOpen, setDevToolsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // Non-null while the window close is being confirmed.
+  const [pendingCloseCount, setPendingCloseCount] = useState<number | null>(null);
   const [workspaceRoot, setWorkspaceRoot] = useState<WorkspaceRoot | null>(null);
   const [explorerOpenDirs, setExplorerOpenDirs] = useState<string[]>([]);
   const [hydratedWorkspacePath, setHydratedWorkspacePath] = useState<string | null>(null);
@@ -205,7 +215,8 @@ export default function Home() {
   const viewport = useViewport();
   const revealNonceRef = useRef(0);
 
-  const { settings, updateSettings, resetSettings } = useEditorSettings();
+  const { settings, updateSettings, resetSettings, reload, hasWorkspaceOverrides } =
+    useEditorSettings(workspaceRoot?.path ?? null);
   const { theme, toggleTheme } = useTheme();
   const settingsRef = useRef(settings);
   const saveByPathRef = useRef<(path: string, content: string) => Promise<void>>(async () => {});
@@ -527,6 +538,26 @@ export default function Home() {
       if (timer) clearTimeout(timer);
     };
   }, [reloadTabFromDisk]);
+
+  // The backend holds a close request while dirty files exist and asks us to
+  // confirm (Wails webviews do not reliably fire `beforeunload`). It only
+  // knows the count because we report it here.
+  useEffect(() => {
+    void SetUnsavedCount(tab.dirtyCount).catch(() => undefined);
+  }, [tab.dirtyCount]);
+
+  useEffect(() => {
+    const unsubscribe = EventsOn("mervcode:close-requested", (payload) => {
+      const id = typeof payload === "number" ? payload : Number(payload);
+      // Tells the backend the dialog is on screen, which cancels its
+      // quit-if-silent fallback (closeguard.go).
+      void AcknowledgeCloseRequest(Number.isFinite(id) ? id : 0).catch(() => undefined);
+      setPendingCloseCount(tab.dirtyCount);
+    });
+    return () => {
+      if (typeof unsubscribe === "function") unsubscribe();
+    };
+  }, [tab.dirtyCount]);
 
   useEffect(() => {
     function onBeforeUnload(event: BeforeUnloadEvent) {
@@ -942,6 +973,9 @@ export default function Home() {
             settings={settings}
             onSettingsChange={updateSettings}
             onSettingsReset={resetSettings}
+            hasWorkspaceOverrides={hasWorkspaceOverrides}
+            workspaceRoot={workspaceRoot?.path ?? null}
+            onSettingsImported={reload}
             onClose={() => setSettingsOpen(false)}
           />
         </div>
@@ -950,6 +984,14 @@ export default function Home() {
         pending={tab.pendingDiscard}
         onCancel={tab.cancelPendingDiscard}
         onConfirm={tab.confirmPendingDiscard}
+      />
+      <CloseConfirmDialog
+        unsavedCount={pendingCloseCount}
+        onCancel={() => setPendingCloseCount(null)}
+        onDiscard={() => {
+          setPendingCloseCount(null);
+          void DiscardAndClose().catch(() => undefined);
+        }}
       />
     </>
   );

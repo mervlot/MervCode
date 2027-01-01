@@ -3,7 +3,6 @@ package main
 import (
 	"log"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -106,8 +105,7 @@ func globalNPMRoot() (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	cmd := exec.Command(npm, "root", "-g")
-	out, err := cmd.Output()
+	out, err := runWithTimeout(nil, slowProbeTimeout, npm, "root", "-g")
 	if err != nil {
 		return "", false
 	}

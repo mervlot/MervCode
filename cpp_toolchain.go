@@ -775,7 +775,7 @@ func probeCppCompilerWithFallback(name, path string, allowPathFallback bool) Cpp
 		Source:      "system",
 	}
 	// version
-	out, err := exec.Command(path, "--version").CombinedOutput()
+	out, err := runWithTimeout(nil, probeTimeout, path, "--version")
 	if err == nil {
 		tc.Available = true
 		tc.Version = firstNonEmptyLine(string(out))
@@ -788,7 +788,7 @@ func probeCppCompilerWithFallback(name, path string, allowPathFallback bool) Cpp
 		return tc
 	}
 	// target
-	if targetOut, err := exec.Command(path, "-dumpmachine").CombinedOutput(); err == nil {
+	if targetOut, err := runWithTimeout(nil, probeTimeout, path, "-dumpmachine"); err == nil {
 		tc.Target = strings.TrimSpace(string(targetOut))
 	}
 
@@ -977,7 +977,7 @@ func normalizeSelectedCppToolchain(configuredID string, toolchains []CppToolchai
 }
 
 func toolVersionLine(bin string, args ...string) string {
-	out, err := exec.Command(bin, args...).CombinedOutput()
+	out, err := runWithTimeout(nil, probeTimeout, bin, args...)
 	if err != nil {
 		return ""
 	}
@@ -1311,7 +1311,12 @@ func (a *App) CppBuildActiveFile(filePath string) (CppBuildResult, error) {
 		bin += ".exe"
 	}
 	args := []string{"-std=" + std, "-Wall", "-Wextra", "-g", "-I" + filepath.Dir(absPath), absPath, "-o", bin}
-	cmd := exec.Command(compiler, args...)
+	// Bounded, and created with a context so configureProcessTree's Cancel hook
+	// is legal: exec.Cmd rejects a custom Cancel on a non-CommandContext command.
+	buildCtx, cancelBuild := context.WithTimeout(context.Background(), cppBuildTimeout)
+	defer cancelBuild()
+	cmd := exec.CommandContext(buildCtx, compiler, args...)
+	configureProcessTree(cmd)
 	cmd.Dir = filepath.Dir(absPath)
 	cmd.Env = mergeEnv(os.Environ(), cppToolchainEnv(tc))
 	out, err := cmd.CombinedOutput()

@@ -277,6 +277,7 @@ func (a *App) runKPM(projectRoot, command string, args []string, stdin string, t
 	}()
 
 	cmd := exec.CommandContext(ctx, bin, append([]string{command}, args...)...)
+	configureProcessTree(cmd)
 	cmd.Dir = root
 	cmd.Env = kpmEnv()
 	if stdin != "" {
@@ -571,4 +572,16 @@ func (a *App) KPMManifest(projectRoot string) (*KPMManifest, error) {
 		m.DevDeps = v
 	}
 	return m, nil
+}
+
+// StopKPM cancels a running KPM command (app shutdown). See StopGradle.
+func (a *App) StopKPM() {
+	kpmMu.Lock()
+	cancel := kpmCancel
+	kpmCancel = nil
+	kpmCancelled = true
+	kpmMu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
 }

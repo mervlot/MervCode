@@ -33,9 +33,13 @@ func main() {
 	err := wails.Run(&options.App{
 		Title: "merv-code",
 
-		// Native window backing colour; the frontend updates this on theme
-		// changes, but black avoids a white webview flash on startup.
-		BackgroundColour: options.NewRGB(0, 0, 0),
+		// Native window backing colour. Must equal the dark canvas in
+		// frontend/src/lib/palette.json (#1b1e23 = 27,30,35): the frontend
+		// re-applies it on theme changes via WindowSetBackgroundColour, and a
+		// pure black start flashed against the real canvas on every resize.
+		// Go cannot import the JSON at compile time, so this pair is pinned by
+		// this comment and covered by frontend/src/lib/theme.test.ts.
+		BackgroundColour: options.NewRGB(27, 30, 35),
 
 		Width:  1100,
 		Height: 700,
@@ -55,12 +59,25 @@ func main() {
 		// Connects Wails context setup to your App instance
 		OnStartup: app.Startup,
 
-		// Safely tears down file system watchers and terminal sessions on exit
+		// Closing the window with dirty tabs must not lose the edits: Wails
+		// webviews do not reliably fire `beforeunload`, so the guard lives on
+		// the Go side (closeguard.go).
+		OnBeforeClose: app.OnBeforeClose,
+
+		// Safely tears down file system watchers, terminal sessions, language
+		// servers and every long-running build/install task on exit. Gradle,
+		// KPM and the Android build are cancelled here explicitly because
+		// exec.CommandContext alone only kills the direct child - the daemon JVM
+		// and compiler grandchildren used to outlive the app
+		// (docs/AUDIT_SUGGESTIONS.md B7).
 		OnShutdown: func(ctx context.Context) {
 			app.StopWatcher()
 			app.StopAllTerminals()
 			app.StopAndroidMonitor()
 			app.StopAllScrcpy()
+			app.StopGradle()
+			app.StopKPM()
+			app.StopAndroidBuild()
 			app.StopAllGoRuns()
 			app.StopAllRustRuns()
 			app.StopLSPBridge()

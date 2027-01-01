@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { GetSettings, GetWorkspaceSettings, SaveSettings } from "../../wailsjs/go/main/App";
 import type { EditorSettings } from "../types";
 
 const STORAGE_KEY = "mervcode:editorSettings";
@@ -176,7 +177,16 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
-function mergeSettings<T extends object>(defaults: T, saved: unknown): T {
+/**
+ * Deep-merges a persisted settings object over the defaults. Unknown keys are
+ * kept (so a newer schema never destroys a downgrade's settings), nested plain
+ * objects are merged key-by-key, and anything that is not an object falls back
+ * to the defaults instead of throwing.
+ *
+ * Exported because the merge rules are the contract that makes settings
+ * forward-compatible - they are covered by hooks/useEditorSettings.test.ts.
+ */
+export function mergeSettings<T extends object>(defaults: T, saved: unknown): T {
   if (!isPlainObject(saved)) return { ...defaults };
 
   const defaultRecord = defaults as Record<string, unknown>;
@@ -210,7 +220,12 @@ function load(): EditorSettings {
   }
 }
 
-function save(settings: EditorSettings) {
+/** How long a burst of setting changes is coalesced before it hits disk. */
+export const SETTINGS_SAVE_DEBOUNCE_MS = 250;
+
+/** Writes the current settings synchronously. Used by the debounce and the
+ *  close-guard flush; exported so the persistence contract is testable. */
+export function saveSettings(settings: EditorSettings) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
   } catch (error) {
@@ -219,12 +234,120 @@ function save(settings: EditorSettings) {
   }
 }
 
-export function useEditorSettings() {
+export function useEditorSettings(workspaceRoot?: string | null) {
+  // The user layer is the source of truth for edits; the workspace layer
+  // (<root>/.mervcode/settings.json) is merged over it for the effective value.
+  // Edits always land in the user layer, never in the project.
   const [settings, setSettings] = useState<EditorSettings>(load);
+  const [workspaceSettings, setWorkspaceSettings] = useState<EditorSettings | null>(null);
+  const [hydrated, setHydrated] = useState(false);
+
+  // Persistence is debounced: a slider drag fires dozens of change events, and
+  // JSON.stringify(~200 fields) + a synchronous localStorage write per event is
+  // pure main-thread jank for a value that lands on disk once anyway. See
+  // docs/AUDIT_SUGGESTIONS.md B3.
+  const latestRef = useRef(settings);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const persist = useCallback((next: EditorSettings) => {
+    saveSettings(next);
+    // The Go-owned file is the real home of the settings (exportable,
+    // versionable, survives a webview reset); localStorage stays as an offline
+    // mirror for browser previews where there is no backend.
+    try {
+      void Promise.resolve(SaveSettings(JSON.stringify(next))).catch(() => undefined);
+    } catch {
+      // No Wails runtime (plain browser preview): localStorage is the store.
+    }
+  }, []);
+
+  const flush = useCallback(() => {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    persist(latestRef.current);
+  }, [persist]);
+
+  // Hydrate from the backend. Until it answers, nothing is written - a
+  // mount-time save would otherwise overwrite the file with defaults.
+  const hydrate = useCallback(async () => {
+    try {
+      const remote = await GetSettings();
+      const trimmed = (remote ?? "").trim();
+      if (trimmed) {
+        setSettings(mergeSettings(defaultEditorSettings, JSON.parse(trimmed) as unknown));
+      } else {
+        // First run with the file backend: seed it from localStorage so an
+        // existing user's settings survive the move.
+        const local = window.localStorage.getItem(STORAGE_KEY);
+        if (local) await SaveSettings(local);
+      }
+    } catch {
+      // Browser preview / no backend: localStorage keeps working.
+    } finally {
+      setHydrated(true);
+    }
+  }, []);
 
   useEffect(() => {
-    save(settings);
-  }, [settings]);
+    void hydrate();
+  }, [hydrate]);
+
+  useEffect(() => {
+    latestRef.current = settings;
+    if (!hydrated) return;
+    if (timerRef.current !== null) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      persist(settings);
+    }, SETTINGS_SAVE_DEBOUNCE_MS);
+  }, [settings, hydrated, persist]);
+
+  // Workspace layer: loaded per root, merged over the user layer, and dropped
+  // when no workspace is open.
+  useEffect(() => {
+    let cancelled = false;
+    if (!workspaceRoot) {
+      setWorkspaceSettings(null);
+      return;
+    }
+    void (async () => {
+      try {
+        const remote = await GetWorkspaceSettings(workspaceRoot);
+        if (cancelled) return;
+        const trimmed = (remote ?? "").trim();
+        setWorkspaceSettings(
+          trimmed ? mergeSettings(defaultEditorSettings, JSON.parse(trimmed) as unknown) : null,
+        );
+      } catch {
+        if (!cancelled) setWorkspaceSettings(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [workspaceRoot]);
+
+  // A window that is hidden or torn down (Wails quit path included) must not
+  // lose the last debounced write.
+  useEffect(() => {
+    const onPageHide = () => flush();
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    window.addEventListener("pagehide", onPageHide);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      document.removeEventListener("visibilitychange", onVisibility);
+      if (timerRef.current !== null) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+        persist(latestRef.current);
+      }
+    };
+  }, [flush, persist]);
 
   const updateSettings = useCallback((patch: Partial<EditorSettings>) => {
     setSettings((prev) => ({ ...prev, ...patch }));
@@ -234,5 +357,21 @@ export function useEditorSettings() {
     setSettings({ ...defaultEditorSettings });
   }, []);
 
-  return { settings, updateSettings, resetSettings };
+  const effective = useMemo(
+    () => (workspaceSettings ? mergeSettings(settings, workspaceSettings) : settings),
+    [settings, workspaceSettings],
+  );
+
+  return {
+    settings: effective,
+    updateSettings,
+    resetSettings,
+    flush,
+    /** Re-reads the persisted settings (used after an import). */
+    reload: hydrate,
+    // True when the project overrides at least one setting, so the panel can
+    // say so instead of showing a value the user cannot change here.
+    hasWorkspaceOverrides: workspaceSettings !== null,
+    workspaceRoot,
+  };
 }
