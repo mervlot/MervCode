@@ -1,9 +1,11 @@
 import type * as monaco from "monaco-editor";
 import { detectLang } from "../../editor/detectLang";
+import type { EditorViewState } from "../../editor/viewState";
 import Editor from "../../pages/Editor";
 import ImageViewer from "../../pages/ImageViewer";
 import SpreadSheetViewer from "../../pages/SpreadSheetViewer";
 import type { EditorSettings, FileTab } from "../../types";
+import EditorSkeleton from "./EditorSkeleton";
 import ErrorBoundary from "./ErrorBoundary";
 
 interface FileViewerProps {
@@ -17,6 +19,9 @@ interface FileViewerProps {
   getTabContent?: (path: string) => string | undefined;
   rootPath?: string | undefined;
   active?: boolean | undefined;
+  /** Saved cursor/scroll for this path, applied once when the editor mounts. */
+  initialViewState?: EditorViewState | undefined;
+  onViewStateChange?: ((state: EditorViewState) => void) | undefined;
 }
 
 export default function FileViewer({
@@ -30,6 +35,8 @@ export default function FileViewer({
   getTabContent,
   rootPath,
   active,
+  initialViewState,
+  onViewStateChange,
 }: FileViewerProps) {
   // Language identity belongs to the file being rendered, not the currently
   // active tab. EditorArea renders hidden tabs too; using the active tab's
@@ -40,7 +47,10 @@ export default function FileViewer({
 
   return (
     <ErrorBoundary label={tab.name} resetKey={tab.path}>
-      {tab.category === "image" ? (
+      {tab.loading ? (
+        // The tab is already in the strip; the disk read is still in flight.
+        <EditorSkeleton label={`Loading ${tab.name}`} />
+      ) : tab.category === "image" ? (
         <ImageViewer path={tab.path} name={tab.name} content={tab.content ?? ""} />
       ) : tab.category === "video" ? (
         <div className="flex h-full items-center justify-center bg-canvas p-4">
@@ -74,6 +84,8 @@ export default function FileViewer({
           getInitialContent={() => getTabContent?.(tab.path)}
           rootPath={rootPath}
           active={active}
+          {...(initialViewState ? { initialViewState } : {})}
+          {...(onViewStateChange ? { onViewStateChange } : {})}
         />
       )}
     </ErrorBoundary>

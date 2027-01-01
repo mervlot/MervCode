@@ -4,7 +4,9 @@ import { memo, useEffect, useState } from "react";
 import { CheckLanguageTools } from "../../../wailsjs/go/main/App";
 import { detectLang } from "../../editor/detectLang";
 import { toolchainLanguageId } from "../../editor/languageIds";
+import type { EditorViewState } from "../../editor/viewState";
 import type { EditorSettings, FileTab } from "../../types";
+import EditorSkeleton from "./EditorSkeleton";
 import EditorTabs from "./EditorTabs";
 import EmptyState from "./EmptyState";
 import FileViewer from "./FileViewer";
@@ -38,6 +40,14 @@ interface EditorAreaProps {
   dirtyKey?: string;
   onOpenFolder: () => void;
   rootPath?: string | undefined;
+  /** Saved cursor/scroll for a path, read once when that tab's editor mounts. */
+  getInitialViewState?: (path: string) => EditorViewState | undefined;
+  /** Cursor/scroll moved in a tab's editor; Home debounces it into the
+   *  workspace registry. */
+  onViewStateChange?: (path: string, state: EditorViewState) => void;
+  /** A workspace is being restored: show the placeholder instead of the
+   *  "no file open" empty state so the column does not flash empty. */
+  restoring?: boolean;
 }
 
 function EditorArea({
@@ -62,6 +72,9 @@ function EditorArea({
   getTabContent,
   onOpenFolder,
   rootPath,
+  getInitialViewState,
+  onViewStateChange,
+  restoring,
 }: EditorAreaProps) {
   const [toolchainLang, setToolchainLang] = useState<string | null>(null);
 
@@ -127,10 +140,17 @@ function EditorArea({
 
       <div className="relative min-h-0 flex-1">
         {tabs.length === 0 ? (
-          <EmptyState onOpenFolder={onOpenFolder} />
+          restoring ? (
+            <EditorSkeleton label="Restoring workspace" />
+          ) : (
+            <EmptyState onOpenFolder={onOpenFolder} />
+          )
         ) : (
           tabs.map((t) => (
-            <div key={t.path} className={`h-full ${t.path === activePath ? "block" : "hidden"}`}>
+            <div
+              key={t.path}
+              className={`merv-fade-in h-full ${t.path === activePath ? "block" : "hidden"}`}
+            >
               <FileViewer
                 tab={t}
                 language={detectLang(t.name)}
@@ -142,6 +162,13 @@ function EditorArea({
                 {...(getTabContent ? { getTabContent } : {})}
                 rootPath={rootPath}
                 active={t.path === activePath}
+                {...(getInitialViewState ? { initialViewState: getInitialViewState(t.path) } : {})}
+                {...(onViewStateChange
+                  ? {
+                      onViewStateChange: (state: EditorViewState) =>
+                        onViewStateChange(t.path, state),
+                    }
+                  : {})}
               />
             </div>
           ))

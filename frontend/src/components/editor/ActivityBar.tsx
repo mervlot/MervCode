@@ -1,14 +1,16 @@
-import { Files, Search, Settings } from "lucide-react";
+import { Files, FolderKanban, Search, Settings } from "lucide-react";
 import { SiAndroid, SiCplusplus, SiGit, SiGo, SiOpenjdk, SiRust } from "react-icons/si";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import sideBarTabs from "../../vars/sideBarTabs";
+import { sideBarTabsFor } from "../../vars/sideBarTabs";
 
 interface ActivityBarProps {
   activeTab: string;
   onTabChange: (id: string) => void;
   onOpenSettings: () => void;
+  /** The open project's type decides which single toolchain icon is shown. */
+  projectType?: string | null;
 }
 
 type BrandIcon = React.ComponentType<{ size?: number | string; className?: string }>;
@@ -17,6 +19,7 @@ const ICONS: Record<string, BrandIcon> = {
   explorer: Files,
   search: Search,
   "source-control": SiGit,
+  projects: FolderKanban,
   android: SiAndroid,
   jvm: SiOpenjdk,
   go: SiGo,
@@ -33,12 +36,19 @@ const ICONS: Record<string, BrandIcon> = {
 const ITEM_CLASS =
   "relative h-11 w-full rounded-none bg-transparent px-0 text-tertiary transition-colors hover:bg-transparent hover:text-primary focus-visible:bg-transparent focus-visible:text-primary";
 
-export default function ActivityBar({ activeTab, onTabChange, onOpenSettings }: ActivityBarProps) {
+export default function ActivityBar({
+  activeTab,
+  onTabChange,
+  onOpenSettings,
+  projectType,
+}: ActivityBarProps) {
+  const tabs = sideBarTabsFor(projectType);
+
   return (
     <TooltipProvider delayDuration={400}>
       <div className="flex h-full w-[var(--app-activitybar-width)] shrink-0 flex-col border-r border-subtle bg-panel">
         <nav aria-label="Views" className="flex min-h-0 flex-1 flex-col items-stretch py-1">
-          {sideBarTabs.map((tab) => {
+          {tabs.map((tab) => {
             const Icon = ICONS[tab.id] ?? Files;
             const active = activeTab === tab.id;
             return (

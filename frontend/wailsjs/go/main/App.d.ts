@@ -99,11 +99,15 @@ export function CreateFolder(arg1:string):Promise<void>;
 
 export function CreateLSPSession(arg1:string,arg2:string):Promise<string>;
 
+export function CreateProject(arg1:string,arg2:string,arg3:string):Promise<main.ProjectSummary>;
+
 export function Delete(arg1:string):Promise<void>;
 
 export function DeletePath(arg1:string):Promise<void>;
 
 export function DetectJDKs():Promise<Array<main.JDKInfo>>;
+
+export function DetectProjectType(arg1:string):Promise<string>;
 
 export function DiscardAndClose():Promise<void>;
 
@@ -219,6 +223,8 @@ export function ListLSPServers():Promise<Array<main.LSPServerInfo>>;
 
 export function ListManagedCppToolchains():Promise<Array<main.CppToolchainManifest>>;
 
+export function ListProjects():Promise<Array<main.ProjectSummary>>;
+
 export function ListRecentProjects():Promise<Array<main.RecentProject>>;
 
 export function ListScrcpySessions():Promise<Array<main.ScrcpySession>>;
@@ -306,6 +312,8 @@ export function SetAndroidConfig(arg1:main.AndroidConfig):Promise<main.AndroidEn
 export function SetCppConfig(arg1:main.CppConfig):Promise<main.CppConfig>;
 
 export function SetJVMConfig(arg1:main.JVMConfig):Promise<main.JVMConfig>;
+
+export function SetProjectType(arg1:string,arg2:string):Promise<void>;
 
 export function SetRustConfig(arg1:main.RustConfig):Promise<main.RustEnvironment>;
 

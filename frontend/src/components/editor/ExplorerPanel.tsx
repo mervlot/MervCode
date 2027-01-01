@@ -80,6 +80,14 @@ interface ExplorerProps {
   onOpenDirsChange?: (openDirs: string[]) => void;
   openFolderRequest?: number;
   onOpenFolderRequestHandled?: () => void;
+  /** Home asks the explorer to open a specific folder (project picker, recents). */
+  openRootRequest?: { path: string; nonce: number } | null | undefined;
+  /** "Exit project" from the sidebar: close the folder like Close Folder does. */
+  closeProjectRequest?: number | undefined;
+  onCloseProjectHandled?: (() => void) | undefined;
+  /** True while the workspace root is being read, so Home can hold the
+   *  project picker back instead of flashing it over a restoring workspace. */
+  onRootLoadingChange?: ((loading: boolean) => void) | undefined;
   revealRequest?: RevealRequest | null;
 }
 
@@ -238,6 +246,9 @@ interface ExplorerNodeProps {
   gitFiles: ReadonlyMap<string, string>;
   /** directory -> most important letter below it. */
   gitDirs: ReadonlyMap<string, string>;
+  /** Directories whose listing is still being read: they render a few faint
+   *  rows instead of an empty, apparently broken expansion. */
+  pendingDirs: ReadonlySet<string>;
   onActivate: (item: FileItem) => void;
   onToggleDir: (item: FileItem) => void;
   onDragStart: (event: ReactDragEvent<HTMLDivElement>, item: FileItem) => void;
@@ -245,6 +256,36 @@ interface ExplorerNodeProps {
   onDragLeave: (event: ReactDragEvent<HTMLDivElement>, item: FileItem) => void;
   onDrop: (event: ReactDragEvent<HTMLDivElement>, item: FileItem) => void;
   onContextMenu: (event: ReactMouseEvent<HTMLDivElement>, item: FileItem) => void;
+}
+
+// Faint rows shown under a folder whose listing has not arrived yet. Widths
+// only - no text, no spinner, nothing that reads as a loader. Built once at
+// module scope so every row keeps a stable key.
+const PENDING_ROWS = [58, 40, 50].map((width, index) => ({ id: `pending-${index}`, width }));
+// Same idea for the whole explorer while the workspace root is being read.
+const ROOT_LOADING_ROWS = [64, 48, 56, 40, 52, 44].map((width, index) => ({
+  id: `root-loading-${index}`,
+  width,
+  indent: (index % 3) * ROW_INDENT + ROW_PAD_LEFT,
+}));
+
+/** The vertical indent guides for one row, aligned under the ancestor chevrons. */
+function RowGuides({ depth, lit }: { depth: number; lit: boolean }) {
+  const guides: ReactNode[] = [];
+  for (let level = 1; level <= depth; level += 1) {
+    guides.push(
+      <span
+        key={level}
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute top-0 bottom-0 w-px",
+          lit ? "bg-subtle-strong" : "bg-subtle",
+        )}
+        style={{ left: (level - 1) * ROW_INDENT + GUIDE_OFFSET }}
+      />,
+    );
+  }
+  return <>{guides}</>;
 }
 
 // Defined at module scope on purpose: a component declared inside the parent
@@ -262,6 +303,7 @@ function ExplorerNodeBase({
   dragOverItem,
   gitFiles,
   gitDirs,
+  pendingDirs,
   onActivate,
   onToggleDir,
   onDragStart,
@@ -280,20 +322,8 @@ function ExplorerNodeBase({
   // the path from the root down to the active row (Zed's "active guide").
   const onActiveChain = !isActive && activePath !== null && isPathInside(activePath, item.path);
 
-  const guides: ReactNode[] = [];
-  for (let level = 1; level <= depth; level += 1) {
-    guides.push(
-      <span
-        key={level}
-        aria-hidden
-        className={cn(
-          "pointer-events-none absolute top-0 bottom-0 w-px",
-          isActive || onActiveChain ? "bg-subtle-strong" : "bg-subtle",
-        )}
-        style={{ left: (level - 1) * ROW_INDENT + GUIDE_OFFSET }}
-      />,
-    );
-  }
+  const awaitingChildren =
+    item.isDir && isOpen && children.length === 0 && pendingDirs.has(item.path);
 
   return (
     <div
@@ -335,7 +365,7 @@ function ExplorerNodeBase({
             isActive ? "bg-accent" : "bg-transparent",
           )}
         />
-        {guides}
+        <RowGuides depth={depth} lit={isActive || onActiveChain} />
         <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center">
           {item.isDir && (
             <i
@@ -381,8 +411,25 @@ function ExplorerNodeBase({
               onDragLeave={onDragLeave}
               onDrop={onDrop}
               onContextMenu={onContextMenu}
+              pendingDirs={pendingDirs}
             />
           ))}
+          {awaitingChildren &&
+            PENDING_ROWS.map((row) => (
+              <div
+                key={row.id}
+                aria-hidden
+                className="relative mx-1 flex h-6 items-center gap-1.5 pr-1.5"
+                style={{ paddingLeft: (depth + 1) * ROW_INDENT + ROW_PAD_LEFT }}
+              >
+                <RowGuides depth={depth + 1} lit={onActiveChain} />
+                <span className="h-2.5 w-2.5 shrink-0 rounded-[3px] bg-subtle/60" />
+                <span
+                  className="h-1.5 rounded-full bg-subtle/60"
+                  style={{ width: `${row.width}%` }}
+                />
+              </div>
+            ))}
         </div>
       )}
     </div>
@@ -404,6 +451,10 @@ function ExplorerPanel({
   onOpenDirsChange,
   openFolderRequest = 0,
   onOpenFolderRequestHandled,
+  openRootRequest = null,
+  closeProjectRequest = 0,
+  onCloseProjectHandled,
+  onRootLoadingChange,
   revealRequest = null,
 }: ExplorerProps) {
   const [root, setRoot] = useState<RootNode | null>(null);
@@ -411,6 +462,8 @@ function ExplorerPanel({
   const [failedRootPath, setFailedRootPath] = useState<string | null>(null);
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const [loadingRoot, setLoadingRoot] = useState(false);
+  // Folders opened whose ReadDir has not come back yet (see loadDirChildren).
+  const [pendingDirs, setPendingDirs] = useState<ReadonlySet<string>>(() => new Set());
   const [cache, setCache] = useState<Record<string, FileItem[]>>({});
   const [recentProjects, setRecentProjects] = useState<RecentProject[]>([]);
   const [dragOverItem, setDragOverItem] = useState<string | null>(null);
@@ -474,6 +527,31 @@ function ExplorerPanel({
     [commitOpenDirs],
   );
 
+  // A folder opens the moment it is clicked; its listing arrives a moment
+  // later. While it is in flight the tree holds a few faint rows under the
+  // folder instead of looking like the click did nothing.
+  const loadDirChildren = useCallback(async (dirPath: string) => {
+    if (cacheRef.current[dirPath] || loadingDirsRef.current.has(dirPath)) return;
+    loadingDirsRef.current.add(dirPath);
+    setPendingDirs((prev) => (prev.has(dirPath) ? prev : new Set(prev).add(dirPath)));
+    try {
+      const children = await ReadDir(dirPath);
+      const sorted = children ? sortItems(children) : [];
+      cacheRef.current = { ...cacheRef.current, [dirPath]: sorted };
+      setCache((prev) => ({ ...prev, [dirPath]: sorted }));
+    } catch (error) {
+      console.warn(`Could not read directory (possibly cloud placeholder): ${dirPath}`, error);
+    } finally {
+      loadingDirsRef.current.delete(dirPath);
+      setPendingDirs((prev) => {
+        if (!prev.has(dirPath)) return prev;
+        const next = new Set(prev);
+        next.delete(dirPath);
+        return next;
+      });
+    }
+  }, []);
+
   // Mount-only: restore the last workspace root exactly once.
   // biome-ignore lint/correctness/useExhaustiveDependencies: mount-only restore of the last workspace root
   useEffect(() => {
@@ -501,27 +579,14 @@ function ExplorerPanel({
     void (async () => {
       for (const dirPath of openPaths) {
         if (cancelled) return;
-        if (cacheRef.current[dirPath]) continue;
-        if (loadingDirsRef.current.has(dirPath)) continue;
-        loadingDirsRef.current.add(dirPath);
-        try {
-          const children = await ReadDir(dirPath);
-          if (cancelled) return;
-          const sorted = children ? sortItems(children) : [];
-          cacheRef.current = { ...cacheRef.current, [dirPath]: sorted };
-          setCache((prev) => ({ ...prev, [dirPath]: sorted }));
-        } catch (error) {
-          console.warn(`Could not restore directory ${dirPath}:`, error);
-        } finally {
-          loadingDirsRef.current.delete(dirPath);
-        }
+        await loadDirChildren(dirPath);
       }
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [openDirs, root?.path]);
+  }, [openDirs, root?.path, loadDirChildren]);
 
   useEffect(() => {
     const close = () => setContextMenu(null);
@@ -636,19 +701,9 @@ function ExplorerPanel({
 
       for (const dirPath of ancestors) {
         if (cancelled) return;
-        if (!cacheRef.current[dirPath]) {
-          try {
-            const children = await ReadDir(dirPath);
-            if (cancelled) return;
-            setCache((prev) => ({ ...prev, [dirPath]: children ? sortItems(children) : [] }));
-            cacheRef.current = {
-              ...cacheRef.current,
-              [dirPath]: children ? sortItems(children) : [],
-            };
-          } catch {
-            // directory may no longer exist — ignore and keep revealing what we can
-          }
-        }
+        // A missing directory is ignored so the reveal still lands as deep as
+        // it can; loadDirChildren already swallows read errors.
+        await loadDirChildren(dirPath);
       }
 
       if (cancelled) return;
@@ -860,6 +915,7 @@ function ExplorerPanel({
     cacheRef.current = {};
     openDirsRef.current = [];
     loadingDirsRef.current.clear();
+    setPendingDirs(new Set());
     refreshQueueRef.current.clear();
     if (refreshTimerRef.current) {
       clearTimeout(refreshTimerRef.current);
@@ -903,23 +959,38 @@ function ExplorerPanel({
     void handleOpenFolder();
   }, [openFolderRequest, handleOpenFolder, onOpenFolderRequestHandled]);
 
+  // A project opened from the picker / recents: load that exact folder.
+  const lastOpenRootNonceRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!openRootRequest) return;
+    if (lastOpenRootNonceRef.current === openRootRequest.nonce) return;
+    lastOpenRootNonceRef.current = openRootRequest.nonce;
+    void loadRoot(openRootRequest.path);
+  }, [openRootRequest, loadRoot]);
+
+  // "Exit project": the same teardown as Close Folder - watcher stopped,
+  // last-root cleared, Home told there is no workspace any more.
+  useEffect(() => {
+    if (!closeProjectRequest) return;
+    void closeFolder();
+    onCloseProjectHandled?.();
+  }, [closeProjectRequest, closeFolder, onCloseProjectHandled]);
+
+  useEffect(() => {
+    onRootLoadingChange?.(loadingRoot);
+  }, [loadingRoot, onRootLoadingChange]);
+
   const toggleDir = useCallback(
-    async (item: FileItem) => {
+    (item: FileItem) => {
       if (!item.isDir) return;
       const isOpen = openDirsRef.current.includes(item.path);
-      if (!isOpen) {
-        try {
-          const children = await ReadDir(item.path);
-          const sorted = children ? sortItems(children) : [];
-          cacheRef.current = { ...cacheRef.current, [item.path]: sorted };
-          setCache((prev) => ({ ...prev, [item.path]: sorted }));
-        } catch (err) {
-          console.warn(`Could not read directory (possibly cloud placeholder): ${item.path}`, err);
-        }
-      }
+      // Expand immediately: the chevron turns and the placeholder rows show
+      // while the listing is read, instead of the click appearing to do
+      // nothing until ReadDir returns.
       setDirOpen(item.path, !isOpen);
+      if (!isOpen) void loadDirChildren(item.path);
     },
-    [setDirOpen],
+    [loadDirChildren, setDirOpen],
   );
 
   const handleOpenFile = useCallback(
@@ -1232,9 +1303,21 @@ function ExplorerPanel({
             )}
           </div>
         ) : !root && loadingRoot ? (
-          <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center text-[11.5px] text-tertiary">
-            <i className="bi bi-arrow-repeat animate-spin text-[16px]" />
-            Opening workspace…
+          <div role="status" aria-label="Opening workspace" className="merv-fade-in py-1.5">
+            {ROOT_LOADING_ROWS.map((row) => (
+              <div
+                key={row.id}
+                aria-hidden
+                className="flex h-6 items-center gap-1.5 pr-1.5"
+                style={{ paddingLeft: row.indent }}
+              >
+                <span className="h-2.5 w-2.5 shrink-0 rounded-[3px] bg-subtle/60" />
+                <span
+                  className="h-1.5 rounded-full bg-subtle/60"
+                  style={{ width: `${row.width}%` }}
+                />
+              </div>
+            ))}
           </div>
         ) : !root ? (
           <div className="flex h-full flex-col items-center justify-center gap-2.5 px-6 text-center text-faint">
@@ -1288,6 +1371,7 @@ function ExplorerPanel({
             dragOverItem={dragOverItem}
             gitFiles={gitFiles}
             gitDirs={gitDirs}
+            pendingDirs={pendingDirs}
             onActivate={handleOpenFile}
             onToggleDir={(item) => void toggleDir(item)}
             onDragStart={handleDragStart}

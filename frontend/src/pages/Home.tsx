@@ -4,9 +4,14 @@ import { ResizablePane, WorkbenchShell } from "vscode-workbench/react";
 
 import {
   AcknowledgeCloseRequest,
+  CreateProject,
+  DetectProjectType,
   DiscardAndClose,
+  FolderDialog,
   InspectAndReadFile,
+  ListProjects,
   Quit,
+  SetProjectType,
   SetUnsavedCount,
   StopLSPBridge,
 } from "../../wailsjs/go/main/App";
@@ -17,6 +22,8 @@ import CommandPalette from "../components/editor/CommandPalette";
 import DiscardChangesDialog from "../components/editor/DiscardChangesDialog";
 import EditorArea from "../components/editor/EditorArea";
 import LspInspector from "../components/editor/LspInspector";
+import ProjectPicker from "../components/editor/ProjectPicker";
+import type { ProjectsSidebarApi } from "../components/editor/ProjectsPanel";
 import SettingsPanel from "../components/editor/SettingsPanel";
 import Sidebar from "../components/editor/Sidebar";
 import StatusBar from "../components/editor/StatusBar";
@@ -25,11 +32,19 @@ import WorkbenchTitleBar from "../components/editor/WorkbenchTitleBar";
 import { useTheme } from "../contexts/ThemeContext";
 import { detectLang } from "../editor/detectLang.js";
 import { disposeAllConnections } from "../editor/lsp/connectionRegistry";
+import type { EditorViewState } from "../editor/viewState";
 import { useEditorSettings } from "../hooks/useEditorSettings";
 import useFileOps from "../hooks/useFileOps";
 import useTabManager from "../hooks/useTabManager";
-import { loadProjectState, projectNameFromPath, saveProjectState } from "../lib/persistence.js";
+import {
+  loadLastRootPath,
+  loadProjectState,
+  projectNameFromPath,
+  saveProjectState,
+} from "../lib/persistence.js";
+import { normalizeProjectTypeId, type ProjectSummary, type ProjectTypeId } from "../lib/projects";
 import type { FileTab, WorkspaceRoot } from "../types";
+import { sideBarTabsFor } from "../vars/sideBarTabs";
 import { buildShellCommands } from "../workbench/commands";
 import type { RevealRequest } from "../workbench/paths";
 
@@ -179,6 +194,10 @@ function mergeRestoredTabs(
   return merged;
 }
 
+// Cursor/scroll moves are already debounced inside each editor; this slower
+// net coalesces a burst across tabs into a single registry write.
+const VIEW_STATE_PERSIST_DEBOUNCE_MS = 800;
+
 export default function Home() {
   const [tabs, setTabs] = useState<FileTab[]>([]);
   const [activePath, setActivePath] = useState<string | null>(null);
@@ -197,9 +216,28 @@ export default function Home() {
   const [hydratedWorkspacePath, setHydratedWorkspacePath] = useState<string | null>(null);
   const [openFolderRequest, setOpenFolderRequest] = useState(0);
   const [revealRequest, setRevealRequest] = useState<RevealRequest | null>(null);
+  // Projects. The open project's type decides which single toolchain icon the
+  // activity bar shows; with no project open the window becomes the picker.
+  const [projectType, setProjectType] = useState<string>("generic");
+  const [projects, setProjects] = useState<ProjectSummary[]>([]);
+  // A saved workspace is being read on launch: hold the picker back until the
+  // explorer says otherwise, so it never flashes over a restoring workspace.
+  const [rootLoading, setRootLoading] = useState(() => loadLastRootPath() !== null);
+  const [picker, setPicker] = useState<{ open: boolean; mode: "list" | "create" }>({
+    open: false,
+    mode: "list",
+  });
+  const [openRootRequest, setOpenRootRequest] = useState<{ path: string; nonce: number } | null>(
+    null,
+  );
+  const [closeProjectRequest, setCloseProjectRequest] = useState(0);
   const [savedContent, setSavedContent] = useState<Record<string, string>>({});
   const [liveContent, setLiveContent] = useState<Record<string, string>>({});
   const editorRefs = useRef<Record<string, monaco.editor.IStandaloneCodeEditor>>({});
+  // Cursor/selection/scroll per file path, mirrored into workspaces.json. A
+  // ref, not state: it changes on every keystroke and must not re-render.
+  const editorStateRef = useRef<Record<string, EditorViewState>>({});
+  const viewStatePersistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [cursor, setCursor] = useState({ line: 1, column: 1 });
   const liveContentRef = useRef(liveContent);
   const savedContentRef = useRef(savedContent);
@@ -212,6 +250,10 @@ export default function Home() {
   const activePathRef = useRef(activePath);
   const activeTabRef = useRef(activeTab);
   const workspaceRootRef = useRef(workspaceRoot);
+  const projectTypeRef = useRef(projectType);
+  // True when the caller picked the type explicitly (picker, recents); a
+  // folder opened any other way gets its type detected from marker files.
+  const typeChosenRef = useRef(false);
   const viewport = useViewport();
   const revealNonceRef = useRef(0);
 
@@ -236,6 +278,9 @@ export default function Home() {
   useEffect(() => {
     workspaceRootRef.current = workspaceRoot;
   }, [workspaceRoot]);
+  useEffect(() => {
+    projectTypeRef.current = projectType;
+  }, [projectType]);
   useEffect(() => {
     explorerOpenDirsRef.current = explorerOpenDirs;
   }, [explorerOpenDirs]);
@@ -318,16 +363,53 @@ export default function Home() {
   const buildTabsSnapshot = useCallback((): FileTab[] => {
     const live = liveContentRef.current;
     const saved = savedContentRef.current;
-    return tabsRef.current.map((tab) => {
+    const snapshot: FileTab[] = [];
+    for (const tab of tabsRef.current) {
+      // A placeholder tab has no buffer yet; persisting it would restore an
+      // empty editor for a file that was never read.
+      if (tab.loading) continue;
       const buffer = live[tab.path];
       const dirty = typeof buffer === "string" && buffer !== saved[tab.path];
-      if (dirty) return { ...tab, content: buffer };
-      if (tab.content === undefined) return tab;
+      if (dirty) {
+        snapshot.push({ ...tab, content: buffer });
+        continue;
+      }
+      if (tab.content === undefined) {
+        snapshot.push(tab);
+        continue;
+      }
       // Drop the snapshot content entirely (clean tabs are re-read from disk).
       const { content: _content, ...rest } = tab;
-      return rest;
-    });
+      snapshot.push(rest);
+    }
+    return snapshot;
   }, []);
+
+  // One snapshot builder for every save path (debounced, folder toggle, tab
+  // close, page hide, workspace switch): tabs, expanded folders, the active
+  // file and the per-file editor view state travel together, so a save
+  // triggered by one of them can never drop the others.
+  const persistWorkspaceState = useCallback(
+    (options: { updateLastRoot?: boolean; openDirs?: string[] } = {}) => {
+      const root = workspaceRootRef.current;
+      if (!root || hydratedWorkspacePathRef.current !== root.path) return Promise.resolve();
+      return saveProjectState(
+        {
+          rootPath: root.path,
+          name: root.name || projectNameFromPath(root.path),
+          tabs: buildTabsSnapshot(),
+          openDirs: options.openDirs ?? explorerOpenDirsRef.current,
+          ...(activePathRef.current ? { activePath: activePathRef.current } : {}),
+          editorState: { ...editorStateRef.current },
+          projectType: projectTypeRef.current,
+        },
+        options.updateLastRoot === false ? { updateLastRoot: false } : {},
+      ).catch((error) => {
+        console.warn("Failed to persist workspace state", error);
+      });
+    },
+    [buildTabsSnapshot],
+  );
 
   useEffect(() => {
     const handler = (event: Event) => {
@@ -353,6 +435,16 @@ export default function Home() {
     window.addEventListener("mervcode:terminal:open", onOpenTerminal);
     return () => window.removeEventListener("mervcode:terminal:open", onOpenTerminal);
   }, []);
+
+  const refreshProjects = useCallback(() => {
+    void ListProjects()
+      .then((list) => setProjects(Array.isArray(list) ? list : []))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    refreshProjects();
+  }, [refreshProjects]);
 
   // Restore the workspace state for the current root. Text tabs are re-read
   // from disk so restored editors always match what is actually on disk.
@@ -385,6 +477,11 @@ export default function Home() {
         const mergedPaths = new Set(merged.map((t) => t.path));
         const restoredDirs = Array.isArray(restored.openDirs) ? restored.openDirs : [];
 
+        // Merge, do not replace: a file opened while the workspace was still
+        // restoring may already have captured a position of its own.
+        editorStateRef.current = { ...editorStateRef.current, ...(restored.editorState ?? {}) };
+        setProjectType(normalizeProjectTypeId(restored.projectType));
+        refreshProjects();
         explorerOpenDirsRef.current = restoredDirs;
         setExplorerOpenDirs(restoredDirs);
         setTabs(merged);
@@ -432,27 +529,17 @@ export default function Home() {
     return () => {
       cancelled = true;
     };
-  }, [workspaceRoot?.path]);
+  }, [workspaceRoot?.path, refreshProjects]);
 
   const handleExplorerOpenDirsChange = useCallback(
     (nextOpenDirs: string[]) => {
       explorerOpenDirsRef.current = nextOpenDirs;
       setExplorerOpenDirs(nextOpenDirs);
-      const root = workspaceRootRef.current;
-      if (!root || hydratedWorkspacePathRef.current !== root.path) return;
       // Persist folder expansion immediately (still serialized in persistence)
       // so closing or switching workspaces right after a toggle cannot lose it.
-      void saveProjectState({
-        rootPath: root.path,
-        name: root.name || projectNameFromPath(root.path),
-        tabs: buildTabsSnapshot(),
-        openDirs: nextOpenDirs,
-        ...(activePathRef.current ? { activePath: activePathRef.current } : {}),
-      }).catch((error) => {
-        console.warn("Failed to persist workspace state", error);
-      });
+      void persistWorkspaceState({ openDirs: nextOpenDirs });
     },
-    [buildTabsSnapshot],
+    [persistWorkspaceState],
   );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the callback reads refs; these deps are the trigger for the debounced persist
@@ -460,22 +547,37 @@ export default function Home() {
     if (workspacePersistTimerRef.current) clearTimeout(workspacePersistTimerRef.current);
     workspacePersistTimerRef.current = setTimeout(() => {
       workspacePersistTimerRef.current = null;
-      const root = workspaceRootRef.current;
-      if (!root || hydratedWorkspacePathRef.current !== root.path) return;
-      void saveProjectState({
-        rootPath: root.path,
-        name: root.name || projectNameFromPath(root.path),
-        tabs: buildTabsSnapshot(),
-        openDirs: explorerOpenDirsRef.current,
-        ...(activePathRef.current ? { activePath: activePathRef.current } : {}),
-      }).catch((error) => {
-        console.warn("Failed to persist workspace state", error);
-      });
+      void persistWorkspaceState();
     }, 300);
     return () => {
       if (workspacePersistTimerRef.current) clearTimeout(workspacePersistTimerRef.current);
     };
-  }, [tabs, activePath, workspaceRoot, hydratedWorkspacePath, buildTabsSnapshot]);
+  }, [tabs, activePath, workspaceRoot, hydratedWorkspacePath, persistWorkspaceState]);
+
+  // Cursor/scroll moved in a tab's editor: remember it for that path and let
+  // the debounced save above (or this slower net) write it out.
+  const handleViewStateChange = useCallback(
+    (path: string, state: EditorViewState) => {
+      editorStateRef.current[path] = state;
+      if (viewStatePersistTimerRef.current !== null) return;
+      viewStatePersistTimerRef.current = setTimeout(() => {
+        viewStatePersistTimerRef.current = null;
+        void persistWorkspaceState();
+      }, VIEW_STATE_PERSIST_DEBOUNCE_MS);
+    },
+    [persistWorkspaceState],
+  );
+
+  const getInitialViewState = useCallback((path: string) => editorStateRef.current[path], []);
+
+  useEffect(
+    () => () => {
+      if (viewStatePersistTimerRef.current !== null) {
+        clearTimeout(viewStatePersistTimerRef.current);
+      }
+    },
+    [],
+  );
 
   // Keep open, unmodified tabs in sync with files changed outside the editor
   // (git checkout, another editor, a script). Dirty tabs are never clobbered.
@@ -574,22 +676,13 @@ export default function Home() {
 
   useEffect(() => {
     const flush = () => {
-      const root = workspaceRootRef.current;
-      if (root && hydratedWorkspacePathRef.current === root.path) {
-        void saveProjectState({
-          rootPath: root.path,
-          name: root.name || projectNameFromPath(root.path),
-          tabs: buildTabsSnapshot(),
-          openDirs: explorerOpenDirsRef.current,
-          ...(activePathRef.current ? { activePath: activePathRef.current } : {}),
-        }).catch(() => {});
-      }
+      void persistWorkspaceState();
       disposeAllConnections();
       void StopLSPBridge().catch(() => {});
     };
     window.addEventListener("pagehide", flush);
     return () => window.removeEventListener("pagehide", flush);
-  }, [buildTabsSnapshot]);
+  }, [persistWorkspaceState]);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -651,16 +744,7 @@ export default function Home() {
       if (previousRoot && !sameRoot && hydratedWorkspacePathRef.current === previousRoot.path) {
         // Flush the outgoing project with its latest folder state; keep
         // last-root handling with the explorer's open/close logic.
-        void saveProjectState(
-          {
-            rootPath: previousRoot.path,
-            name: previousRoot.name || projectNameFromPath(previousRoot.path),
-            tabs: buildTabsSnapshot(),
-            openDirs: explorerOpenDirsRef.current,
-            ...(activePathRef.current ? { activePath: activePathRef.current } : {}),
-          },
-          { updateLastRoot: false },
-        ).catch(() => {});
+        void persistWorkspaceState({ updateLastRoot: false });
       }
       workspaceRootRef.current = root;
       setWorkspaceRoot(root);
@@ -675,13 +759,26 @@ export default function Home() {
         return;
       }
       if (sameRoot) return;
+      // Opened outside the picker (the explorer's own Open Folder, recents):
+      // work out what kind of project it is from its marker files.
+      if (!typeChosenRef.current) {
+        void DetectProjectType(root.path)
+          .then((detected) => {
+            setProjectType(normalizeProjectTypeId(detected));
+            if (detected) void SetProjectType(root.path, detected).catch(() => {});
+          })
+          .catch(() => {});
+      }
+      typeChosenRef.current = false;
+      // Per-file cursor state belongs to a workspace; never carry it across.
+      editorStateRef.current = {};
       explorerOpenDirsRef.current = [];
       setExplorerOpenDirs([]);
       hydratedWorkspacePathRef.current = null;
       setHydratedWorkspacePath(null);
       workspaceHydrationRootRef.current = null;
     },
-    [buildTabsSnapshot],
+    [persistWorkspaceState],
   );
 
   const openFolder = useCallback(() => {
@@ -695,6 +792,51 @@ export default function Home() {
   const consumeOpenFolderRequest = useCallback(() => {
     setOpenFolderRequest(0);
   }, []);
+
+  const openProject = useCallback((rootPath: string, type?: string) => {
+    setPicker({ open: false, mode: "list" });
+    typeChosenRef.current = type !== undefined;
+    if (type !== undefined) setProjectType(normalizeProjectTypeId(type));
+    setOpenRootRequest((prev) => ({ path: rootPath, nonce: (prev?.nonce ?? 0) + 1 }));
+  }, []);
+
+  const createProject = useCallback(
+    async (type: ProjectTypeId, name: string, parentDir: string) => {
+      const summary = await CreateProject(type, name, parentDir);
+      await refreshProjects();
+      openProject(summary.rootPath, summary.type);
+    },
+    [openProject, refreshProjects],
+  );
+
+  const openFolderAsProject = useCallback(async () => {
+    const dir = await FolderDialog().catch(() => "");
+    if (!dir) return;
+    const detected = await DetectProjectType(dir).catch(() => "");
+    openProject(dir, detected || undefined);
+  }, [openProject]);
+
+  const exitProject = useCallback(() => {
+    setPicker({ open: false, mode: "list" });
+    setCloseProjectRequest((n) => n + 1);
+    refreshProjects();
+  }, [refreshProjects]);
+
+  const handleCloseProjectHandled = useCallback(() => setCloseProjectRequest(0), []);
+
+  const changeProjectType = useCallback((type: ProjectTypeId) => {
+    setProjectType(type);
+    const root = workspaceRootRef.current;
+    if (root) void SetProjectType(root.path, type === "generic" ? "" : type).catch(() => {});
+  }, []);
+
+  // The activity bar only offers the panel that belongs to this project's
+  // type; a tab left over from another project falls back to the explorer.
+  useEffect(() => {
+    if (!sideBarTabsFor(projectType).some((tab) => tab.id === activeTabRef.current)) {
+      setActiveTab("explorer");
+    }
+  }, [projectType]);
 
   const handleOpenSourceControl = useCallback(() => {
     setActiveTab("source-control");
@@ -867,6 +1009,54 @@ export default function Home() {
     return dirtyPaths.join("\u0000");
   }, [tabs, savedContent, liveContent]);
 
+  const projectsApi = useMemo<ProjectsSidebarApi>(
+    () => ({
+      current: workspaceRoot
+        ? {
+            rootPath: workspaceRoot.path,
+            name: workspaceRoot.name || projectNameFromPath(workspaceRoot.path),
+            type: projectType,
+          }
+        : null,
+      recent: projects,
+      onNewProject: () => setPicker({ open: true, mode: "create" }),
+      onOpenFolder: () => void openFolderAsProject(),
+      onSwitchProject: () => setPicker({ open: true, mode: "list" }),
+      onExitProject: exitProject,
+      onChangeType: changeProjectType,
+      onOpenProject: (rootPath: string) => {
+        const known = projects.find((project) => project.rootPath === rootPath);
+        // A stored type wins; a plain folder gets detected again on open.
+        const type = known && known.type !== "generic" ? known.type : undefined;
+        openProject(rootPath, type);
+      },
+    }),
+    [
+      workspaceRoot,
+      projectType,
+      projects,
+      openFolderAsProject,
+      exitProject,
+      changeProjectType,
+      openProject,
+    ],
+  );
+
+  // No project open - first launch, or after "Exit project" - the window
+  // becomes the project picker. While a saved workspace is still being read
+  // the picker waits, so it never flashes over a restoring workspace.
+  const showPicker = workspaceRoot === null ? !rootLoading : picker.open;
+  if (showPicker) {
+    return (
+      <ProjectPicker
+        projects={projects}
+        initialMode={picker.mode}
+        onOpenProject={openProject}
+        onCreateProject={createProject}
+      />
+    );
+  }
+
   return (
     <>
       <div className={panelMaximized ? "merv-workbench-root" : "merv-workbench-root"}>
@@ -876,6 +1066,7 @@ export default function Home() {
               activeTab={activeTab}
               onTabChange={handleActivateTab}
               onOpenSettings={openSettings}
+              projectType={projectType}
             />
           }
           titleBar={
@@ -915,6 +1106,11 @@ export default function Home() {
                   revealRequest={revealRequest}
                   openFolderRequest={openFolderRequest}
                   onOpenFolderRequestHandled={consumeOpenFolderRequest}
+                  openRootRequest={openRootRequest}
+                  closeProjectRequest={closeProjectRequest}
+                  onCloseProjectHandled={handleCloseProjectHandled}
+                  onRootLoadingChange={setRootLoading}
+                  projects={projectsApi}
                 />
               </ResizablePane>
             )
@@ -991,6 +1187,9 @@ export default function Home() {
             dirtyKey={dirtyKey}
             onOpenFolder={openFolder}
             rootPath={workspaceRoot?.path}
+            getInitialViewState={getInitialViewState}
+            onViewStateChange={handleViewStateChange}
+            restoring={workspaceRoot !== null && hydratedWorkspacePath !== workspaceRoot.path}
           />
         </WorkbenchShell>
       </div>

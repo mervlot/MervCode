@@ -33,7 +33,30 @@ type ProjectWorkspaceState struct {
 	Tabs       []WorkspaceFileTab                 `json:"tabs"`
 	OpenDirs   []string                           `json:"openDirs"`
 	Toolchains map[string]WorkspaceToolchainState `json:"toolchains"`
-	UpdatedAt  string                             `json:"updatedAt"`
+	// EditorState is the per-file cursor, primary selection and scroll
+	// offset, keyed by absolute path, so reopening a file (or restarting the
+	// app) lands where the user left off instead of at line 1.
+	EditorState map[string]WorkspaceEditorState `json:"editorState,omitempty"`
+	// ProjectType is one of the predefined project types (see project_types.go);
+	// empty means a plain folder. It decides which toolchain panel the sidebar
+	// shows and is what the project picker lists.
+	ProjectType string `json:"projectType,omitempty"`
+	UpdatedAt   string `json:"updatedAt"`
+}
+
+type WorkspaceEditorState struct {
+	Line       int                 `json:"line"`
+	Column     int                 `json:"column"`
+	Selection  *WorkspaceSelection `json:"selection,omitempty"`
+	ScrollTop  float64             `json:"scrollTop,omitempty"`
+	ScrollLeft float64             `json:"scrollLeft,omitempty"`
+}
+
+type WorkspaceSelection struct {
+	StartLineNumber int `json:"startLineNumber"`
+	StartColumn     int `json:"startColumn"`
+	EndLineNumber   int `json:"endLineNumber"`
+	EndColumn       int `json:"endColumn"`
 }
 
 type WorkspaceFileTab struct {
@@ -287,6 +310,42 @@ func normalizeProjectWorkspaceState(project *ProjectWorkspaceState, rootPath str
 	if project.UpdatedAt == "" {
 		project.UpdatedAt = time.Now().UTC().Format(time.RFC3339)
 	}
+	project.EditorState = normalizeEditorState(project.EditorState)
+	project.ProjectType = normalizeProjectType(project.ProjectType)
+}
+
+// normalizeEditorState drops entries that could not restore anywhere useful
+// (no cursor, non-positive coordinates, a collapsed or out-of-range selection)
+// so a hand-edited or older registry can never put the editor in a bad state.
+func normalizeEditorState(state map[string]WorkspaceEditorState) map[string]WorkspaceEditorState {
+	out := make(map[string]WorkspaceEditorState, len(state))
+	for path, entry := range state {
+		if path == "" || entry.Line < 1 || entry.Column < 1 {
+			continue
+		}
+		if entry.Selection != nil {
+			selection := *entry.Selection
+			usable := selection.StartLineNumber >= 1 && selection.StartColumn >= 1 &&
+				selection.EndLineNumber >= 1 && selection.EndColumn >= 1
+			collapsed := selection.StartLineNumber == selection.EndLineNumber &&
+				selection.StartColumn == selection.EndColumn
+			if usable && !collapsed {
+				entry.Selection = &selection
+			} else {
+				// A collapsed selection is just the cursor, which Line/Column
+				// already carry; an unusable one is dropped rather than clamped.
+				entry.Selection = nil
+			}
+		}
+		if entry.ScrollTop < 0 {
+			entry.ScrollTop = 0
+		}
+		if entry.ScrollLeft < 0 {
+			entry.ScrollLeft = 0
+		}
+		out[filepath.Clean(path)] = entry
+	}
+	return out
 }
 
 func normalizePathList(paths []string) []string {

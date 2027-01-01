@@ -13,6 +13,10 @@ export interface FileTab {
   content?: string;
   category?: string;
   isDir: boolean;
+  /** The tab is in the strip but its disk read is still in flight: the editor
+   *  column shows a placeholder instead of an editor with no content. Never
+   *  persisted - a placeholder tab carries no buffer to restore. */
+  loading?: boolean;
 }
 
 export interface WorkspaceRoot {

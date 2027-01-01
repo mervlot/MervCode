@@ -5,6 +5,113 @@ records what the audit established and what was added to `docs/`. It is **not** 
 product release history — the application has no embedded versioning, and no
 git tags were used to produce this document.
 
+## Update: 2026-12-30 projects: types, a picker window, one panel per project
+
+From a request to turn the app into an IDE with projects: *"if the app has no
+project history or you close your current workspace it will show a window ...
+where you can choose your project ... use predefined for now go java kotlin
+android ... remove those side bar icons and only show the one dedicated to the
+current project ... add a project tab in the sidebar to manage the current
+project"*.
+
+**A project is a folder with a type.** Four types are predefined - Go, Java,
+Kotlin, Android - plus "folder" for anything else. The type lives on the
+workspace entry (`projectType` in `.mervcode/workspaces.json`, Go
+`ProjectWorkspaceState.ProjectType`, normalized to the known ids on both
+sides) and decides two things: which files a new project is scaffolded with,
+and which single toolchain panel the activity bar shows.
+
+- `project_types.go`: `CreateProject(type, name, parentDir)` scaffolds a new
+  folder (Go: `go.mod` + `main.go`; Java: `Main.java`; Kotlin: `Main.kt`;
+  Android: a minimal Gradle app - settings/build scripts, manifest, one
+  `MainActivity.kt`), registers it, and refuses to write over an existing
+  folder. `DetectProjectType(root)` guesses a type from marker files
+  (`go.mod`, Gradle + `AndroidManifest.xml`, `.kt`, `.java`/`pom.xml`);
+  `SetProjectType` changes one without touching the rest of the saved state;
+  `ListProjects` lists every project, newest first.
+- **Picker window** (`ProjectPicker.tsx`): shown whenever no project is open -
+  first launch, or after *Exit project* - and held back while a saved
+  workspace is still being read so it never flashes over a restoring one. It
+  follows the welcome screens it borrows from (Android Studio's Welcome,
+  IntelliJ's welcome + New Project wizard): a recent list you click straight
+  into, *New project...* (type cards -> name + location -> Create, with the
+  folder name previewed as you type), and *Open folder...*, which detects the
+  type. With a project open the same window can be raised from the sidebar.
+- **Activity bar** (`vars/sideBarTabs.ts`, `ActivityBar.tsx`): Explorer,
+  Search, Source Control, **Projects**, plus the one panel that belongs to the
+  open project (Go / Java & Kotlin / Android). The Rust and C++ icons are gone
+  from the rail and a folder project shows no toolchain icon at all. Switching
+  to a project of another type falls the sidebar back to the explorer.
+- **Projects tab** (`ProjectsPanel.tsx`): the current project card (name, type,
+  path), *New project...*, *Open folder...*, *Switch project...*, *Exit
+  project* (closes the folder exactly like Close Folder - watcher stopped,
+  last-root cleared, so a restart lands on the picker), a row of type chips to
+  change the project's type, and the recent list.
+
+**Tests.** `src/lib/projects.test.ts` (13 tests) pins the type ids, the panel
+mapping, the activity-bar composition per type, folder-name sanitising and the
+relative timestamps; `src/test/project-picker.test.tsx` (6 tests) drives the
+picker - recent list, create flow with the folder preview, an error that keeps
+the form, open-folder detection. Go: `TestCreateProjectScaffoldsEachPredefinedType`,
+`TestCreateProjectRejectsBadInput`, `TestDetectProjectTypeReadsMarkerFiles`,
+`TestSetProjectTypeKeepsTheRestOfTheProjectState`,
+`TestListProjectsIsNewestFirstWithTypes`. 87 frontend tests, `go vet` and
+`go test` green.
+
+## Update: 2026-12-30 editor view state and quiet placeholders
+
+Two things from a bug report: *"save the editor stats to the workspace like
+cursor position ... the app just restarts to line one on file open"*, and *"the
+stuff takes time to load ... add a small loader, not a loader, just a small
+blank or something, then after it loads let it show up"*.
+
+**Cursor, selection and scroll now survive closing a tab and restarting the
+app.** `editor/viewState.ts` captures the primary cursor, its selection and the
+viewport offset off the live editor and puts them back. The state is stored per
+absolute path in the workspace registry (`.mervcode/workspaces.json`,
+`editorState`) next to the open tabs and expanded folders, with matching
+`WorkspaceEditorState` / `WorkspaceSelection` types on the Go side and in the
+generated bindings.
+
+- `Editor` restores the cursor as soon as it mounts and the scroll offset on
+  the first frame the tab is laid out (a hidden tab cannot scroll), reports
+  moves debounced at 250ms, flushes once more when the tab closes, and
+  re-applies the cursor after a reload from disk - `model.setValue` used to
+  drop it back to line 1.
+- `Home` keeps the map in a ref (it changes on every keystroke and must not
+  re-render), adopts it on workspace restore, and writes it through a single
+  `persistWorkspaceState()` helper shared by every save path (debounced, folder
+  toggle, tab close, page hide, workspace switch), so a save triggered by one
+  of them can no longer drop the others' fields.
+- Both sides validate what comes back from disk: an entry without a usable
+  cursor, a collapsed or out-of-range selection, a negative scroll offset or an
+  empty path is dropped rather than trusted (`normalizeViewState(...)` on the
+  frontend, `normalizeEditorState` in Go).
+
+**Slow loads hold a quiet placeholder instead of an empty pane.** No spinner
+and no text - a few faint line hints - then the content fades in over 140ms
+(`.merv-fade-in`, disabled under `prefers-reduced-motion`).
+
+- Opening a file puts the tab in the strip and selects it *before* the
+  `InspectAndReadFile` round-trip. The tab carries `loading` and the editor
+  column shows `EditorSkeleton` until the content lands; a failed read rolls the
+  placeholder tab back out and restores the previously active file. Placeholder
+  tabs are never persisted.
+- Restoring a workspace shows the same placeholder instead of flashing the
+  "no file open" empty state.
+- A folder in the explorer expands the moment it is clicked - chevron turns,
+  three faint rows with the indent guides - while `ReadDir` is in flight, and
+  the whole explorer shows the same rows while the workspace root is read,
+  replacing the old spinner.
+
+**Tests.** `src/editor/viewState.test.ts` (11 tests) pins capture/apply/dedupe
+and the JSON validation; `src/test/editor-view-state.test.tsx` (6 tests) drives
+the real `Editor` with Monaco stubbed - restore on mount, viewport restored
+only once laid out, one report per burst, flush on close, cursor kept across a
+disk reload. Go: `TestProjectWorkspaceStateRoundTripsEditorState` and
+`TestNormalizeProjectWorkspaceStateDropsUnusableEditorState`. 71 frontend tests,
+`go vet` and `go test` all green.
+
 ## Update: 2026-12-30 activity bar: colour-only states
 
 Follow-up to the sidebar pass, from a bug report about "that left bar where the
