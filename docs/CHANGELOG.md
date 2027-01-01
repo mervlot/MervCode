@@ -5,6 +5,33 @@ records what the audit established and what was added to `docs/`. It is **not** 
 product release history — the application has no embedded versioning, and no
 git tags were used to produce this document.
 
+## Update: 2026-12-30 activity bar: colour-only states
+
+Follow-up to the sidebar pass, from a bug report about "that left bar where the
+icons are" - its active and hover treatment read as rubbish. The rail drew a
+rounded 40px tile behind every icon: a filled pill on hover, a brighter pill
+plus a rounded accent nub on the open view. Next to the explorer that looked
+like a column of buttons, and the nub floated 5px off the bar's left edge
+because the tile was centred inside a 50px column.
+
+`ActivityBar.tsx` now draws chrome instead of controls:
+
+- items are full-width, 44px tall, square (`rounded-none`) and transparent.
+  The ui `Button`'s `rounded`, `hover:bg-hover` and `focus-visible:bg-hover`
+  are overridden, so nothing fills in on hover or focus;
+- state is the icon colour: `text-tertiary` at rest, `text-primary` on hover,
+  on keyboard focus and when that view is open;
+- the open view gets a 2px `bg-accent` rule flush with the bar's left edge and
+  the full item height (`inset-y-0 left-0 w-0.5`) - the VS Code activity-bar
+  indicator, square rather than a rounded pill;
+- icons are 20px (`size-5`). They were rendering at 14px: the ui Button's
+  `[&_svg:not([class*='size-'])]:size-3.5` rule overrode the `size` attribute
+  the icons passed in, and only a `size-*` class on the svg escapes it.
+
+Pinned by `src/test/activity-bar.test.tsx` (4 tests): no radius and no fill on
+any item, exactly one accent rule and it sits on the open view, 20px icons,
+clicks still switch views. 54 tests, all green.
+
 ## Update: 2026-12-30 save flicker, outlines and sidebar polish
 
 Follow-up to the UI pass, from a bug report ("the editor flickers on save",
