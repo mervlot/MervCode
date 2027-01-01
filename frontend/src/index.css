@@ -97,29 +97,28 @@
 
 /* ============================================================
    THEME TOKENS — calm, low-glare neutrals + a soft blue accent.
-   Surfaces sit a few steps apart instead of pure black/white, so
-   panels read as gentle layers and the editor is easy on the eyes
-   for long sessions (VS Code "Dark Modern"-style depth).
+   Dark surfaces sit just above black so panels keep gentle depth
+   while the shell stays near-black instead of tinted gray.
    ============================================================ */
 :root,
 :root[data-theme="dark"],
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --bg-app: #111316;
-  --bg-canvas: #1b1e23;
-  --bg-panel: #16191d;
-  --bg-panel-alt: #191c21;
-  --bg-surface: #1f2329;
-  --bg-surface-2: #262b32;
-  --bg-chip: #2a3038;
-  --bg-tab: #17191e;
-  --bg-tab-active: #1b1e23;
-  --bg-hover: rgba(255, 255, 255, 0.055);
-  --bg-active: rgba(255, 255, 255, 0.085);
+  --bg-app: #050505;
+  --bg-canvas: #0b0b0b;
+  --bg-panel: #080808;
+  --bg-panel-alt: #0a0a0a;
+  --bg-surface: #101010;
+  --bg-surface-2: #151515;
+  --bg-chip: #1a1a1a;
+  --bg-tab: #080808;
+  --bg-tab-active: #0b0b0b;
+  --bg-hover: rgba(255, 255, 255, 0.06);
+  --bg-active: rgba(255, 255, 255, 0.095);
 
-  --border: #262b32;
-  --border-strong: #353c46;
+  --border: #1f1f1f;
+  --border-strong: #2d2d2d;
   --border-focus: #5b9cf6;
 
   --text-primary: #e3e6eb;
@@ -147,8 +146,8 @@
 
   --shadow-color: rgba(0, 0, 0, 0.5);
   --selection: rgba(76, 143, 232, 0.28);
-  --terminal-bg: #16191d;
-  --editor-bg: #1b1e23;
+  --terminal-bg: #080808;
+  --editor-bg: #0b0b0b;
 }
 
 :root[data-theme="light"] {

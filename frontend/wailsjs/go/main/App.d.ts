@@ -5,13 +5,6 @@ import {types} from '../models';
 
 export function AcknowledgeCloseRequest(arg1:number):Promise<void>;
 
-export function CreateProject(arg1:string,arg2:string,arg3:string):Promise<main.ProjectSummary>;
-
-export function DetectProjectType(arg1:string):Promise<string>;
-
-export function ListProjects():Promise<Array<main.ProjectSummary>>;
-
-export function SetProjectType(arg1:string,arg2:string):Promise<void>;
 export function AdbBugreport(arg1:string):Promise<string>;
 
 export function AdbConnect(arg1:string):Promise<main.AdbResult>;
@@ -106,14 +99,20 @@ export function CreateFolder(arg1:string):Promise<void>;
 
 export function CreateLSPSession(arg1:string,arg2:string):Promise<string>;
 
+export function CreateProject(arg1:string,arg2:string,arg3:string):Promise<main.ProjectSummary>;
+
 export function Delete(arg1:string):Promise<void>;
 
 export function DeletePath(arg1:string):Promise<void>;
 
 export function DetectJDKs():Promise<Array<main.JDKInfo>>;
 
+export function DetectProjectType(arg1:string):Promise<string>;
+
 export function DiscardAndClose():Promise<void>;
+
 export function ExportSettings(arg1:string):Promise<void>;
+
 export function FileDialog(arg1:string,arg2:string):Promise<string>;
 
 export function FolderDialog():Promise<string>;
@@ -127,7 +126,9 @@ export function GetLanguageProfile(arg1:string,arg2:string):Promise<main.Languag
 export function GetRustConfig():Promise<main.RustConfig>;
 
 export function GetSettings():Promise<string>;
+
 export function GetWorkspaceSettings(arg1:string):Promise<string>;
+
 export function GitStatus(arg1:string):Promise<types.GitStatusResult>;
 
 export function GoAvailableVersions():Promise<Array<main.GoReleaseInfo>>;
@@ -181,6 +182,7 @@ export function GradleTest(arg1:string,arg2:Array<string>):Promise<main.GradleRe
 export function Greet(arg1:string):Promise<string>;
 
 export function ImportSettings(arg1:string):Promise<void>;
+
 export function InspectAndReadFile(arg1:string):Promise<types.FileResponse>;
 
 export function InstallManagedCppToolchain(arg1:string):Promise<void>;
@@ -221,6 +223,8 @@ export function ListLSPServers():Promise<Array<main.LSPServerInfo>>;
 
 export function ListManagedCppToolchains():Promise<Array<main.CppToolchainManifest>>;
 
+export function ListProjects():Promise<Array<main.ProjectSummary>>;
+
 export function ListRecentProjects():Promise<Array<main.RecentProject>>;
 
 export function ListScrcpySessions():Promise<Array<main.ScrcpySession>>;
@@ -236,6 +240,7 @@ export function LoadWorkspaceRegistry():Promise<main.WorkspaceRegistry>;
 export function LogFrontend(arg1:string,arg2:string,arg3:string,arg4:string):Promise<void>;
 
 export function MergeSettings(arg1:string,arg2:string):Promise<string>;
+
 export function OpenSettingsWindow():Promise<void>;
 
 export function Quit():Promise<void>;
@@ -295,7 +300,9 @@ export function SaveFileDialog(arg1:string,arg2:string):Promise<string>;
 export function SaveProjectWorkspaceState(arg1:main.ProjectWorkspaceState):Promise<void>;
 
 export function SaveSettings(arg1:string):Promise<void>;
+
 export function SaveWorkspaceSettings(arg1:string,arg2:string):Promise<void>;
+
 export function ScrcpyAvailable():Promise<boolean>;
 
 export function SearchInWorkspace(arg1:string,arg2:string):Promise<Array<types.SearchMatch>>;
@@ -306,9 +313,12 @@ export function SetCppConfig(arg1:main.CppConfig):Promise<main.CppConfig>;
 
 export function SetJVMConfig(arg1:main.JVMConfig):Promise<main.JVMConfig>;
 
+export function SetProjectType(arg1:string,arg2:string):Promise<void>;
+
 export function SetRustConfig(arg1:main.RustConfig):Promise<main.RustEnvironment>;
 
 export function SetUnsavedCount(arg1:number):Promise<void>;
+
 export function StartAndroidMonitor():Promise<void>;
 
 export function StartScrcpy(arg1:string,arg2:main.ScrcpyOptions):Promise<main.ScrcpySession>;
@@ -327,7 +337,13 @@ export function StopAllScrcpy():Promise<void>;
 
 export function StopAllTerminals():Promise<void>;
 
+export function StopAndroidBuild():Promise<void>;
+
 export function StopAndroidMonitor():Promise<void>;
+
+export function StopGradle():Promise<void>;
+
+export function StopKPM():Promise<void>;
 
 export function StopLSPBridge():Promise<void>;
 
