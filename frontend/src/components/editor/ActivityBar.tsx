@@ -66,7 +66,7 @@ export default function ActivityBar({
                       <span
                         aria-hidden
                         data-slot="activity-indicator"
-                        className="absolute inset-y-0 left-0 w-0.5 bg-accent"
+                        className="absolute inset-y-0 left-0 w-0.5 bg-ice"
                       />
                     )}
                     <Icon size={20} className="size-5" />

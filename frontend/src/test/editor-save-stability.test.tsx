@@ -194,7 +194,8 @@ describe("the editor column on save", () => {
 
   it("cross-fades the tab's unsaved dot and close button instead of swapping nodes", async () => {
     const { container, rerender } = render(area([TAB], () => true));
-    const dot = () => container.querySelectorAll(".bg-accent-fg.rounded-full").length;
+    // The unsaved dot is one of the few things that carries Ice Blue.
+    const dot = () => container.querySelectorAll(".bg-ice.rounded-full").length;
     const close = () => container.querySelectorAll('[aria-label="Close a.ts"]').length;
 
     expect(dot()).toBe(1);

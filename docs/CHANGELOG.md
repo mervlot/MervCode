@@ -5,6 +5,58 @@ records what the audit established and what was added to `docs/`. It is **not** 
 product release history — the application has no embedded versioning, and no
 git tags were used to produce this document.
 
+## Update: 2026-12-30 Midnight Chocolate: a new colour system, Ice Blue kept rare
+
+A new palette, handed over as a token list: *"Locked. #C0D6DF — Ice Blue is the
+new MervCode accent ... Hover, active and selection states remain grey. Keep Ice
+Blue extremely rare. Unsaved indicators, occasional branding details and selected
+special indicators."* The brief also pointed at Chakra UI's token/theme model and
+Fluent UI's provider, and asked for it on the shadcn/ui shell the app already
+uses - so the palette is now a token layer, not a pile of hexes.
+
+**`src/lib/tokens.ts` is the palette.** Written the way Chakra writes a theme -
+semantic tokens with a `value`, grouped by role, behind a `defineTokens` helper -
+with `PALETTE.dark` ("Midnight Chocolate") and `PALETTE.light` (the same ladder on
+warm paper, since the brief only specified the dark side):
+
+| Role | Token | Dark |
+| --- | --- | --- |
+| Background | `bg.app` | `#0A0907` Deep Black (the native window) |
+| Main background | `bg.canvas` | `#100E0C` |
+| App surface | `bg.panel` | `#151310` |
+| Panel | `bg.surface` | `#1B1915` |
+| Elevated | `bg.raised` | `#24221D` |
+| Hover / Pressed | `bg.hover` / `bg.pressed` | `#2E2C27` / `#38352F` |
+| Border | `border.subtle` | `#34312B` |
+| Text | `text.primary/secondary/muted/disabled` | `#E8E4DC` / `#A49F95` / `#716D65` / `#514E48` |
+| Accent | `ice.base` | `#C0D6DF` Ice Blue |
+
+**Two rules, enforced by tests.** Hover, active and selection stay grey: the old
+`accent` family is now a *neutral* warm ladder (light in dark mode, dark in light
+mode, with `accent.ink` as the readable text on top of it), so selected rows, hover
+fills, sliders, switches, checkboxes and primary buttons are all grey without
+touching a component. Ice Blue is the only chromatic token in the chrome besides
+the status colours, and it is spent on exactly four things: the unsaved dot in a
+tab, the activity bar's 2px open-view rule, the brand mark in the title bar, and
+keyboard focus rings (inputs, selects, textareas, checkbox, slider, switch, plus
+Monaco's find-match and peek-view border).
+
+**Everything that paints a colour now reads the palette.** Monaco's two themes are
+built by one `editorColors(palette)` function, the xterm themes by `xtermTheme(mode)`,
+and the native window background follows `bg.app` (`palette.json` `#0a0907`,
+`main.go` `NewRGB(10, 9, 7)`). `index.css` still carries the same values as custom
+properties for the Tailwind bridge (`bg-*`, `text-*`, `border-*`, plus the new
+`ice` and `accent-ink` families).
+
+**Tests.** `src/lib/tokens.test.ts` (13 tests) parses `index.css` and fails if any
+mirrored custom property drifts from the palette, asserts the state tokens never
+lean blue, asserts Ice Blue is the only blue in the chrome, checks the focus ring
+is Ice Blue and that ink on an accent fill clears 4.5:1, and walks `src/` to fail
+if an `*-ice` class appears outside the nine files allowed to use it.
+`theme.test.ts` pins the new window background, `activity-bar.test.tsx` and
+`editor-save-stability.test.tsx` now look for `bg-ice` on the rule and the unsaved
+dot. 105 frontend tests, `go vet` and `go test` green.
+
 ## Update: 2026-12-30 projects: types, a picker window, one panel per project
 
 From a request to turn the app into an IDE with projects: *"if the app has no

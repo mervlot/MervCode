@@ -168,7 +168,7 @@ export default function EditorTabs({
                   <span
                     aria-hidden={!dirty}
                     className={cn(
-                      "pointer-events-none absolute h-1.5 w-1.5 rounded-full bg-accent-fg transition-opacity duration-150",
+                      "pointer-events-none absolute h-1.5 w-1.5 rounded-full bg-ice transition-opacity duration-150",
                       dirty ? "opacity-100 group-hover:opacity-0" : "opacity-0",
                     )}
                     title={dirty ? "Unsaved changes" : undefined}

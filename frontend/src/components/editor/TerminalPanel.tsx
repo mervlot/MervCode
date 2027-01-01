@@ -36,6 +36,7 @@ import {
 } from "../../../wailsjs/go/main/App";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { useTheme } from "../../contexts/ThemeContext";
+import { PALETTE, type ThemeMode } from "../../lib/tokens";
 
 interface TerminalPanelProps {
   visible: boolean;
@@ -137,53 +138,21 @@ function resolveShell(
   return { id: "shell:", label: "Default Shell", kind: "shell", serial: "" };
 }
 
-const XTERM_DARK_THEME = {
-  background: "#080808",
-  foreground: "#e3e6eb",
-  cursor: "#e3e6eb",
-  cursorAccent: "#080808",
-  selectionBackground: "#4c8fe84d",
-  black: "#161616",
-  brightBlack: "#6b7382",
-  red: "#f87171",
-  brightRed: "#fca5a5",
-  green: "#4ade80",
-  brightGreen: "#86efac",
-  yellow: "#facc15",
-  brightYellow: "#fde047",
-  blue: "#60a5fa",
-  brightBlue: "#93c5fd",
-  magenta: "#c084fc",
-  brightMagenta: "#d8b4fe",
-  cyan: "#22d3ee",
-  brightCyan: "#67e8f9",
-  white: "#d4d4d8",
-  brightWhite: "#fafafa",
-};
+/** xterm colours for one palette: chrome from the shell, ANSI from the palette. */
+function xtermTheme(mode: ThemeMode) {
+  const p = PALETTE[mode];
+  return {
+    background: p.terminal.bg,
+    foreground: p.terminal.fg,
+    cursor: p.terminal.cursor,
+    cursorAccent: p.terminal.bg,
+    selectionBackground: p.terminal.selection,
+    ...p.terminal.ansi,
+  };
+}
 
-const XTERM_LIGHT_THEME = {
-  background: "#f7f8fa",
-  foreground: "#1f2430",
-  cursor: "#1f2430",
-  cursorAccent: "#f7f8fa",
-  selectionBackground: "#3b7bd433",
-  black: "#1f2430",
-  brightBlack: "#6b7486",
-  red: "#c42b1c",
-  brightRed: "#d13438",
-  green: "#107c10",
-  brightGreen: "#2e7d4f",
-  yellow: "#8a6100",
-  brightYellow: "#9b7100",
-  blue: "#0066bf",
-  brightBlue: "#0078d4",
-  magenta: "#8e44ad",
-  brightMagenta: "#a55eea",
-  cyan: "#007c89",
-  brightCyan: "#0099a8",
-  white: "#e5e5e5",
-  brightWhite: "#fafafa",
-};
+const XTERM_DARK_THEME = xtermTheme("dark");
+const XTERM_LIGHT_THEME = xtermTheme("light");
 
 let termCounter = 0;
 

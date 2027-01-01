@@ -47,6 +47,12 @@
   --color-accent-soft: var(--accent-soft);
   --color-accent-soft-strong: var(--accent-soft-strong);
   --color-accent-border: var(--accent-border);
+  --color-accent-ink: var(--accent-ink);
+
+  --color-ice: var(--ice);
+  --color-ice-strong: var(--ice-strong);
+  --color-ice-soft: var(--ice-soft);
+  --color-ice-border: var(--ice-border);
 
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
@@ -96,42 +102,55 @@
 }
 
 /* ============================================================
-   THEME TOKENS — calm, low-glare neutrals + a soft blue accent.
-   Dark surfaces sit just above black so panels keep gentle depth
-   while the shell stays near-black instead of tinted gray.
+   THEME TOKENS — Midnight Chocolate.
+   Warm near-black browns, off-white type, and one rare accent: Ice Blue.
+   Hover, active and selection stay grey (the `accent` family below is a
+   neutral ladder); Ice Blue is spent on the unsaved dot, the activity bar's
+   open-view rule, focus rings and the brand mark only.
+
+   These values mirror src/lib/tokens.ts — tokens.test.ts parses this file and
+   fails if the two drift.
    ============================================================ */
 :root,
 :root[data-theme="dark"],
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --bg-app: #050505;
-  --bg-canvas: #0b0b0b;
-  --bg-panel: #080808;
-  --bg-panel-alt: #0a0a0a;
-  --bg-surface: #101010;
-  --bg-surface-2: #151515;
-  --bg-chip: #1a1a1a;
-  --bg-tab: #080808;
-  --bg-tab-active: #0b0b0b;
-  --bg-hover: rgba(255, 255, 255, 0.06);
-  --bg-active: rgba(255, 255, 255, 0.095);
+  --bg-app: #0a0907; /* Deep Black - the native window behind everything */
+  --bg-canvas: #100e0c; /* Main Background - the editor column */
+  --bg-panel: #151310; /* App Surface - title bar, activity bar, sidebar */
+  --bg-panel-alt: #1b1915; /* Panel */
+  --bg-surface: #1b1915; /* Panel - cards, inputs, menus, popovers */
+  --bg-surface-2: #24221d; /* Elevated */
+  --bg-chip: #24221d; /* Elevated */
+  --bg-tab: #151310;
+  --bg-tab-active: #100e0c;
+  --bg-hover: #2e2c27; /* Hover */
+  --bg-active: #38352f; /* Pressed */
 
-  --border: #1f1f1f;
-  --border-strong: #2d2d2d;
-  --border-focus: #5b9cf6;
+  --border: #34312b; /* Border */
+  --border-strong: #45413a;
+  --border-focus: #c0d6df; /* Ice Blue - keyboard focus only */
 
-  --text-primary: #e3e6eb;
-  --text-secondary: #a7aebb;
-  --text-tertiary: #7c8594;
-  --text-faint: #59616f;
+  --text-primary: #e8e4dc;
+  --text-secondary: #a49f95;
+  --text-tertiary: #716d65; /* Muted */
+  --text-faint: #514e48; /* Disabled */
 
-  --accent: #4c8fe8;
-  --accent-fg: #82b4f8;
-  --accent-strong: #3a78cf;
-  --accent-soft: rgba(76, 143, 232, 0.14);
-  --accent-soft-strong: rgba(76, 143, 232, 0.24);
-  --accent-border: rgba(76, 143, 232, 0.4);
+  /* Neutral state family: selected rows, hover fills, sliders, primary buttons. */
+  --accent: #c6c0b4;
+  --accent-strong: #a9a296;
+  --accent-fg: #f2ede3;
+  --accent-soft: rgba(232, 228, 220, 0.07);
+  --accent-soft-strong: rgba(232, 228, 220, 0.13);
+  --accent-border: rgba(232, 228, 220, 0.26);
+  --accent-ink: #0a0907;
+
+  /* Ice Blue - the primary accent, kept rare on purpose. */
+  --ice: #c0d6df;
+  --ice-strong: #a9c4cf;
+  --ice-soft: rgba(192, 214, 223, 0.12);
+  --ice-border: rgba(192, 214, 223, 0.4);
 
   --danger: #e06c75;
   --danger-soft: rgba(224, 108, 117, 0.14);
@@ -141,45 +160,51 @@
   --warning-soft: rgba(217, 169, 78, 0.14);
 
   --scrollbar-track: transparent;
-  --scrollbar-thumb: rgba(255, 255, 255, 0.12);
-  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.22);
+  --scrollbar-thumb: rgba(232, 228, 220, 0.14);
+  --scrollbar-thumb-hover: rgba(232, 228, 220, 0.26);
 
-  --shadow-color: rgba(0, 0, 0, 0.5);
-  --selection: rgba(76, 143, 232, 0.28);
-  --terminal-bg: #080808;
-  --editor-bg: #0b0b0b;
+  --shadow-color: rgba(0, 0, 0, 0.55);
+  --selection: rgba(232, 228, 220, 0.16);
+  --terminal-bg: #100e0c;
+  --editor-bg: #100e0c;
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
 
-  --bg-app: #eef0f4;
-  --bg-canvas: #ffffff;
-  --bg-panel: #f5f6f9;
-  --bg-panel-alt: #eff1f5;
-  --bg-surface: #ffffff;
-  --bg-surface-2: #f0f2f6;
-  --bg-chip: #e5e8ee;
-  --bg-tab: #f1f3f7;
-  --bg-tab-active: #ffffff;
-  --bg-hover: rgba(15, 23, 42, 0.05);
-  --bg-active: rgba(15, 23, 42, 0.08);
+  --bg-app: #ede8e0;
+  --bg-canvas: #faf7f2;
+  --bg-panel: #f4efe7;
+  --bg-panel-alt: #efe9df;
+  --bg-surface: #fcfaf6;
+  --bg-surface-2: #efeae1;
+  --bg-chip: #efeae1;
+  --bg-tab: #f1ece3;
+  --bg-tab-active: #faf7f2;
+  --bg-hover: #e6e0d5;
+  --bg-active: #dad3c6;
 
-  --border: #e2e6ec;
-  --border-strong: #ccd2dc;
-  --border-focus: #3f82d8;
+  --border: #ddd6ca;
+  --border-strong: #c9c1b3;
+  --border-focus: #3d7e99;
 
-  --text-primary: #1f2430;
-  --text-secondary: #4b5464;
-  --text-tertiary: #6b7486;
-  --text-faint: #98a1b0;
+  --text-primary: #221f1b;
+  --text-secondary: #5f5a52;
+  --text-tertiary: #857f75;
+  --text-faint: #a8a196;
 
-  --accent: #3b7bd4;
-  --accent-fg: #2f6ec4;
-  --accent-strong: #2a62b3;
-  --accent-soft: rgba(59, 123, 212, 0.1);
-  --accent-soft-strong: rgba(59, 123, 212, 0.18);
-  --accent-border: rgba(59, 123, 212, 0.35);
+  --accent: #4a453d;
+  --accent-strong: #38342d;
+  --accent-fg: #3f3a33;
+  --accent-soft: rgba(34, 31, 27, 0.06);
+  --accent-soft-strong: rgba(34, 31, 27, 0.12);
+  --accent-border: rgba(34, 31, 27, 0.24);
+  --accent-ink: #faf7f2;
+
+  --ice: #3d7e99;
+  --ice-strong: #2f6478;
+  --ice-soft: rgba(61, 126, 153, 0.12);
+  --ice-border: rgba(61, 126, 153, 0.4);
 
   --danger: #cf5a62;
   --danger-soft: rgba(207, 90, 98, 0.1);
@@ -189,13 +214,13 @@
   --warning-soft: rgba(168, 118, 28, 0.1);
 
   --scrollbar-track: transparent;
-  --scrollbar-thumb: rgba(100, 116, 139, 0.28);
-  --scrollbar-thumb-hover: rgba(100, 116, 139, 0.42);
+  --scrollbar-thumb: rgba(90, 78, 60, 0.28);
+  --scrollbar-thumb-hover: rgba(90, 78, 60, 0.42);
 
-  --shadow-color: rgba(15, 23, 42, 0.16);
-  --selection: rgba(59, 123, 212, 0.2);
-  --terminal-bg: #f7f8fa;
-  --editor-bg: #ffffff;
+  --shadow-color: rgba(60, 45, 25, 0.18);
+  --selection: rgba(34, 31, 27, 0.14);
+  --terminal-bg: #faf7f2;
+  --editor-bg: #faf7f2;
 }
 
 /* ============================================================
