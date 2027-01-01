@@ -4,9 +4,14 @@ import { ResizablePane, WorkbenchShell } from "vscode-workbench/react";
 
 import {
   AcknowledgeCloseRequest,
+  CreateProject,
+  DetectProjectType,
   DiscardAndClose,
+  FolderDialog,
   InspectAndReadFile,
+  ListProjects,
   Quit,
+  SetProjectType,
   SetUnsavedCount,
   StopLSPBridge,
 } from "../../wailsjs/go/main/App";
@@ -17,6 +22,8 @@ import CommandPalette from "../components/editor/CommandPalette";
 import DiscardChangesDialog from "../components/editor/DiscardChangesDialog";
 import EditorArea from "../components/editor/EditorArea";
 import LspInspector from "../components/editor/LspInspector";
+import ProjectPicker from "../components/editor/ProjectPicker";
+import type { ProjectsSidebarApi } from "../components/editor/ProjectsPanel";
 import SettingsPanel from "../components/editor/SettingsPanel";
 import Sidebar from "../components/editor/Sidebar";
 import StatusBar from "../components/editor/StatusBar";
@@ -29,8 +36,15 @@ import type { EditorViewState } from "../editor/viewState";
 import { useEditorSettings } from "../hooks/useEditorSettings";
 import useFileOps from "../hooks/useFileOps";
 import useTabManager from "../hooks/useTabManager";
-import { loadProjectState, projectNameFromPath, saveProjectState } from "../lib/persistence.js";
+import {
+  loadLastRootPath,
+  loadProjectState,
+  projectNameFromPath,
+  saveProjectState,
+} from "../lib/persistence.js";
+import { normalizeProjectTypeId, type ProjectSummary, type ProjectTypeId } from "../lib/projects";
 import type { FileTab, WorkspaceRoot } from "../types";
+import { sideBarTabsFor } from "../vars/sideBarTabs";
 import { buildShellCommands } from "../workbench/commands";
 import type { RevealRequest } from "../workbench/paths";
 
@@ -202,6 +216,21 @@ export default function Home() {
   const [hydratedWorkspacePath, setHydratedWorkspacePath] = useState<string | null>(null);
   const [openFolderRequest, setOpenFolderRequest] = useState(0);
   const [revealRequest, setRevealRequest] = useState<RevealRequest | null>(null);
+  // Projects. The open project's type decides which single toolchain icon the
+  // activity bar shows; with no project open the window becomes the picker.
+  const [projectType, setProjectType] = useState<string>("generic");
+  const [projects, setProjects] = useState<ProjectSummary[]>([]);
+  // A saved workspace is being read on launch: hold the picker back until the
+  // explorer says otherwise, so it never flashes over a restoring workspace.
+  const [rootLoading, setRootLoading] = useState(() => loadLastRootPath() !== null);
+  const [picker, setPicker] = useState<{ open: boolean; mode: "list" | "create" }>({
+    open: false,
+    mode: "list",
+  });
+  const [openRootRequest, setOpenRootRequest] = useState<{ path: string; nonce: number } | null>(
+    null,
+  );
+  const [closeProjectRequest, setCloseProjectRequest] = useState(0);
   const [savedContent, setSavedContent] = useState<Record<string, string>>({});
   const [liveContent, setLiveContent] = useState<Record<string, string>>({});
   const editorRefs = useRef<Record<string, monaco.editor.IStandaloneCodeEditor>>({});
@@ -221,6 +250,10 @@ export default function Home() {
   const activePathRef = useRef(activePath);
   const activeTabRef = useRef(activeTab);
   const workspaceRootRef = useRef(workspaceRoot);
+  const projectTypeRef = useRef(projectType);
+  // True when the caller picked the type explicitly (picker, recents); a
+  // folder opened any other way gets its type detected from marker files.
+  const typeChosenRef = useRef(false);
   const viewport = useViewport();
   const revealNonceRef = useRef(0);
 
@@ -245,6 +278,9 @@ export default function Home() {
   useEffect(() => {
     workspaceRootRef.current = workspaceRoot;
   }, [workspaceRoot]);
+  useEffect(() => {
+    projectTypeRef.current = projectType;
+  }, [projectType]);
   useEffect(() => {
     explorerOpenDirsRef.current = explorerOpenDirs;
   }, [explorerOpenDirs]);
@@ -365,6 +401,7 @@ export default function Home() {
           openDirs: options.openDirs ?? explorerOpenDirsRef.current,
           ...(activePathRef.current ? { activePath: activePathRef.current } : {}),
           editorState: { ...editorStateRef.current },
+          projectType: projectTypeRef.current,
         },
         options.updateLastRoot === false ? { updateLastRoot: false } : {},
       ).catch((error) => {
@@ -398,6 +435,16 @@ export default function Home() {
     window.addEventListener("mervcode:terminal:open", onOpenTerminal);
     return () => window.removeEventListener("mervcode:terminal:open", onOpenTerminal);
   }, []);
+
+  const refreshProjects = useCallback(() => {
+    void ListProjects()
+      .then((list) => setProjects(Array.isArray(list) ? list : []))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    refreshProjects();
+  }, [refreshProjects]);
 
   // Restore the workspace state for the current root. Text tabs are re-read
   // from disk so restored editors always match what is actually on disk.
@@ -433,6 +480,8 @@ export default function Home() {
         // Merge, do not replace: a file opened while the workspace was still
         // restoring may already have captured a position of its own.
         editorStateRef.current = { ...editorStateRef.current, ...(restored.editorState ?? {}) };
+        setProjectType(normalizeProjectTypeId(restored.projectType));
+        refreshProjects();
         explorerOpenDirsRef.current = restoredDirs;
         setExplorerOpenDirs(restoredDirs);
         setTabs(merged);
@@ -480,7 +529,7 @@ export default function Home() {
     return () => {
       cancelled = true;
     };
-  }, [workspaceRoot?.path]);
+  }, [workspaceRoot?.path, refreshProjects]);
 
   const handleExplorerOpenDirsChange = useCallback(
     (nextOpenDirs: string[]) => {
@@ -710,6 +759,17 @@ export default function Home() {
         return;
       }
       if (sameRoot) return;
+      // Opened outside the picker (the explorer's own Open Folder, recents):
+      // work out what kind of project it is from its marker files.
+      if (!typeChosenRef.current) {
+        void DetectProjectType(root.path)
+          .then((detected) => {
+            setProjectType(normalizeProjectTypeId(detected));
+            if (detected) void SetProjectType(root.path, detected).catch(() => {});
+          })
+          .catch(() => {});
+      }
+      typeChosenRef.current = false;
       // Per-file cursor state belongs to a workspace; never carry it across.
       editorStateRef.current = {};
       explorerOpenDirsRef.current = [];
@@ -732,6 +792,51 @@ export default function Home() {
   const consumeOpenFolderRequest = useCallback(() => {
     setOpenFolderRequest(0);
   }, []);
+
+  const openProject = useCallback((rootPath: string, type?: string) => {
+    setPicker({ open: false, mode: "list" });
+    typeChosenRef.current = type !== undefined;
+    if (type !== undefined) setProjectType(normalizeProjectTypeId(type));
+    setOpenRootRequest((prev) => ({ path: rootPath, nonce: (prev?.nonce ?? 0) + 1 }));
+  }, []);
+
+  const createProject = useCallback(
+    async (type: ProjectTypeId, name: string, parentDir: string) => {
+      const summary = await CreateProject(type, name, parentDir);
+      await refreshProjects();
+      openProject(summary.rootPath, summary.type);
+    },
+    [openProject, refreshProjects],
+  );
+
+  const openFolderAsProject = useCallback(async () => {
+    const dir = await FolderDialog().catch(() => "");
+    if (!dir) return;
+    const detected = await DetectProjectType(dir).catch(() => "");
+    openProject(dir, detected || undefined);
+  }, [openProject]);
+
+  const exitProject = useCallback(() => {
+    setPicker({ open: false, mode: "list" });
+    setCloseProjectRequest((n) => n + 1);
+    refreshProjects();
+  }, [refreshProjects]);
+
+  const handleCloseProjectHandled = useCallback(() => setCloseProjectRequest(0), []);
+
+  const changeProjectType = useCallback((type: ProjectTypeId) => {
+    setProjectType(type);
+    const root = workspaceRootRef.current;
+    if (root) void SetProjectType(root.path, type === "generic" ? "" : type).catch(() => {});
+  }, []);
+
+  // The activity bar only offers the panel that belongs to this project's
+  // type; a tab left over from another project falls back to the explorer.
+  useEffect(() => {
+    if (!sideBarTabsFor(projectType).some((tab) => tab.id === activeTabRef.current)) {
+      setActiveTab("explorer");
+    }
+  }, [projectType]);
 
   const handleOpenSourceControl = useCallback(() => {
     setActiveTab("source-control");
@@ -904,6 +1009,54 @@ export default function Home() {
     return dirtyPaths.join("\u0000");
   }, [tabs, savedContent, liveContent]);
 
+  const projectsApi = useMemo<ProjectsSidebarApi>(
+    () => ({
+      current: workspaceRoot
+        ? {
+            rootPath: workspaceRoot.path,
+            name: workspaceRoot.name || projectNameFromPath(workspaceRoot.path),
+            type: projectType,
+          }
+        : null,
+      recent: projects,
+      onNewProject: () => setPicker({ open: true, mode: "create" }),
+      onOpenFolder: () => void openFolderAsProject(),
+      onSwitchProject: () => setPicker({ open: true, mode: "list" }),
+      onExitProject: exitProject,
+      onChangeType: changeProjectType,
+      onOpenProject: (rootPath: string) => {
+        const known = projects.find((project) => project.rootPath === rootPath);
+        // A stored type wins; a plain folder gets detected again on open.
+        const type = known && known.type !== "generic" ? known.type : undefined;
+        openProject(rootPath, type);
+      },
+    }),
+    [
+      workspaceRoot,
+      projectType,
+      projects,
+      openFolderAsProject,
+      exitProject,
+      changeProjectType,
+      openProject,
+    ],
+  );
+
+  // No project open - first launch, or after "Exit project" - the window
+  // becomes the project picker. While a saved workspace is still being read
+  // the picker waits, so it never flashes over a restoring workspace.
+  const showPicker = workspaceRoot === null ? !rootLoading : picker.open;
+  if (showPicker) {
+    return (
+      <ProjectPicker
+        projects={projects}
+        initialMode={picker.mode}
+        onOpenProject={openProject}
+        onCreateProject={createProject}
+      />
+    );
+  }
+
   return (
     <>
       <div className={panelMaximized ? "merv-workbench-root" : "merv-workbench-root"}>
@@ -913,6 +1066,7 @@ export default function Home() {
               activeTab={activeTab}
               onTabChange={handleActivateTab}
               onOpenSettings={openSettings}
+              projectType={projectType}
             />
           }
           titleBar={
@@ -952,6 +1106,11 @@ export default function Home() {
                   revealRequest={revealRequest}
                   openFolderRequest={openFolderRequest}
                   onOpenFolderRequestHandled={consumeOpenFolderRequest}
+                  openRootRequest={openRootRequest}
+                  closeProjectRequest={closeProjectRequest}
+                  onCloseProjectHandled={handleCloseProjectHandled}
+                  onRootLoadingChange={setRootLoading}
+                  projects={projectsApi}
                 />
               </ResizablePane>
             )

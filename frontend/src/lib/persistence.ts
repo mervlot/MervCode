@@ -6,6 +6,7 @@ import {
 import { main } from "../../wailsjs/go/models";
 import { type EditorViewState, normalizeViewStateMap } from "../editor/viewState";
 import type { FileTab } from "../types";
+import { normalizeProjectTypeId } from "./projects";
 
 const LAST_ROOT_KEY = "mervcode.last-root-path";
 const LEGACY_STORAGE_KEY = "mervcode.workspace-state";
@@ -30,6 +31,8 @@ export interface ProjectWorkspaceState {
   /** Cursor/selection/scroll per file path, so reopening a file (or the app)
    *  lands where the user left off instead of at line 1. */
   editorState?: Record<string, EditorViewState>;
+  /** Predefined project type ("go", "java", "kotlin", "android") or generic. */
+  projectType?: string;
 }
 
 export interface RecentProject {
@@ -81,6 +84,7 @@ export async function loadProjectState(rootPath: string): Promise<ProjectWorkspa
   if (state.activePath) normalized.activePath = state.activePath;
   if (state.updatedAt) normalized.updatedAt = state.updatedAt;
   normalized.editorState = normalizeViewStateMap(state.editorState);
+  normalized.projectType = normalizeProjectTypeId(state.projectType);
   return normalized;
 }
 
@@ -97,6 +101,7 @@ export function saveProjectState(
     tabs: state.tabs ?? [],
     openDirs: state.openDirs ?? [],
     editorState: state.editorState ?? {},
+    projectType: state.projectType ?? "generic",
   });
   // Serialize saves so an older snapshot can never land after a newer one.
   const next = pendingSave.catch(() => {}).then(() => SaveProjectWorkspaceState(snapshot));

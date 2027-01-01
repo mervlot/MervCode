@@ -4,6 +4,14 @@ import {main} from '../models';
 import {types} from '../models';
 
 export function AcknowledgeCloseRequest(arg1:number):Promise<void>;
+
+export function CreateProject(arg1:string,arg2:string,arg3:string):Promise<main.ProjectSummary>;
+
+export function DetectProjectType(arg1:string):Promise<string>;
+
+export function ListProjects():Promise<Array<main.ProjectSummary>>;
+
+export function SetProjectType(arg1:string,arg2:string):Promise<void>;
 export function AdbBugreport(arg1:string):Promise<string>;
 
 export function AdbConnect(arg1:string):Promise<main.AdbResult>;

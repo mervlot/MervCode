@@ -8,6 +8,7 @@ import ExplorerPanel from "./ExplorerPanel";
 import GoPanel from "./GoPanel";
 import JvmPanel from "./JvmPanel";
 import PlaceholderPanel from "./PlaceHolderPanel";
+import ProjectsPanel, { type ProjectsSidebarApi } from "./ProjectsPanel";
 import RustPanel from "./RustPanel";
 import SearchPanel from "./SearchPanel";
 import SourceControlPanel from "./SourceControlPanel";
@@ -25,6 +26,15 @@ interface SidebarProps {
   revealRequest: RevealRequest | null;
   openFolderRequest: number;
   onOpenFolderRequestHandled: () => void;
+  /** Forwarded to the explorer: open a specific folder (project picker). */
+  openRootRequest?: { path: string; nonce: number } | null;
+  /** Forwarded to the explorer: "Exit project" closes the folder. */
+  closeProjectRequest?: number;
+  onCloseProjectHandled?: () => void;
+  /** Forwarded to the explorer: is the workspace root being read right now? */
+  onRootLoadingChange?: (loading: boolean) => void;
+  /** Everything the Projects tab can do to the open project. */
+  projects: ProjectsSidebarApi;
 }
 
 function Sidebar({
@@ -40,6 +50,11 @@ function Sidebar({
   revealRequest,
   openFolderRequest,
   onOpenFolderRequestHandled,
+  openRootRequest,
+  closeProjectRequest,
+  onCloseProjectHandled,
+  onRootLoadingChange,
+  projects,
 }: SidebarProps) {
   return (
     <div className="merv-sidebar-panel flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-panel">
@@ -53,6 +68,10 @@ function Sidebar({
             onOpenDirsChange={onOpenDirsChange}
             openFolderRequest={openFolderRequest}
             onOpenFolderRequestHandled={onOpenFolderRequestHandled}
+            openRootRequest={openRootRequest}
+            closeProjectRequest={closeProjectRequest}
+            onCloseProjectHandled={onCloseProjectHandled}
+            onRootLoadingChange={onRootLoadingChange}
             revealRequest={revealRequest}
           />
         ) : activeTab === "search" ? (
@@ -87,6 +106,8 @@ function Sidebar({
             rootPath={workspaceRoot?.path ?? null}
             onBack={() => setActiveTab("explorer")}
           />
+        ) : activeTab === "projects" ? (
+          <ProjectsPanel api={projects} />
         ) : (
           <PlaceholderPanel activeTab={activeTab} onBack={() => setActiveTab("explorer")} />
         )}

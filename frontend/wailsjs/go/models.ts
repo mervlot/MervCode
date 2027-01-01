@@ -1556,6 +1556,24 @@ export namespace main {
 	        this.isDir = source["isDir"];
 	    }
 	}
+	export class ProjectSummary {
+	    rootPath: string;
+	    name: string;
+	    type: string;
+	    updatedAt: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ProjectSummary(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.rootPath = source["rootPath"];
+	        this.name = source["name"];
+	        this.type = source["type"];
+	        this.updatedAt = source["updatedAt"];
+	    }
+	}
 	export class WorkspaceSelection {
 	    startLineNumber: number;
 	    startColumn: number;
@@ -1621,6 +1639,7 @@ export namespace main {
 	    toolchains: Record<string, WorkspaceToolchainState>;
 	    updatedAt: string;
 	    editorState: Record<string, WorkspaceEditorState>;
+	    projectType?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new ProjectWorkspaceState(source);
@@ -1636,6 +1655,7 @@ export namespace main {
 	        this.toolchains = this.convertValues(source["toolchains"], WorkspaceToolchainState, true);
 	        this.updatedAt = source["updatedAt"];
 	        this.editorState = this.convertValues(source["editorState"], WorkspaceEditorState, true);
+	        this.projectType = source["projectType"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

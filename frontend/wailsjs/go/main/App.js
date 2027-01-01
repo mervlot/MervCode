@@ -675,3 +675,19 @@ export function UninstallManagedCppToolchain(arg1) {
 export function WriteFile(arg1, arg2) {
   return window['go']['main']['App']['WriteFile'](arg1, arg2);
 }
+
+export function CreateProject(arg1, arg2, arg3) {
+  return window['go']['main']['App']['CreateProject'](arg1, arg2, arg3);
+}
+
+export function DetectProjectType(arg1) {
+  return window['go']['main']['App']['DetectProjectType'](arg1);
+}
+
+export function ListProjects() {
+  return window['go']['main']['App']['ListProjects']();
+}
+
+export function SetProjectType(arg1, arg2) {
+  return window['go']['main']['App']['SetProjectType'](arg1, arg2);
+}

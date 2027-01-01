@@ -80,6 +80,14 @@ interface ExplorerProps {
   onOpenDirsChange?: (openDirs: string[]) => void;
   openFolderRequest?: number;
   onOpenFolderRequestHandled?: () => void;
+  /** Home asks the explorer to open a specific folder (project picker, recents). */
+  openRootRequest?: { path: string; nonce: number } | null | undefined;
+  /** "Exit project" from the sidebar: close the folder like Close Folder does. */
+  closeProjectRequest?: number | undefined;
+  onCloseProjectHandled?: (() => void) | undefined;
+  /** True while the workspace root is being read, so Home can hold the
+   *  project picker back instead of flashing it over a restoring workspace. */
+  onRootLoadingChange?: ((loading: boolean) => void) | undefined;
   revealRequest?: RevealRequest | null;
 }
 
@@ -443,6 +451,10 @@ function ExplorerPanel({
   onOpenDirsChange,
   openFolderRequest = 0,
   onOpenFolderRequestHandled,
+  openRootRequest = null,
+  closeProjectRequest = 0,
+  onCloseProjectHandled,
+  onRootLoadingChange,
   revealRequest = null,
 }: ExplorerProps) {
   const [root, setRoot] = useState<RootNode | null>(null);
@@ -946,6 +958,27 @@ function ExplorerPanel({
     onOpenFolderRequestHandled?.();
     void handleOpenFolder();
   }, [openFolderRequest, handleOpenFolder, onOpenFolderRequestHandled]);
+
+  // A project opened from the picker / recents: load that exact folder.
+  const lastOpenRootNonceRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!openRootRequest) return;
+    if (lastOpenRootNonceRef.current === openRootRequest.nonce) return;
+    lastOpenRootNonceRef.current = openRootRequest.nonce;
+    void loadRoot(openRootRequest.path);
+  }, [openRootRequest, loadRoot]);
+
+  // "Exit project": the same teardown as Close Folder - watcher stopped,
+  // last-root cleared, Home told there is no workspace any more.
+  useEffect(() => {
+    if (!closeProjectRequest) return;
+    void closeFolder();
+    onCloseProjectHandled?.();
+  }, [closeProjectRequest, closeFolder, onCloseProjectHandled]);
+
+  useEffect(() => {
+    onRootLoadingChange?.(loadingRoot);
+  }, [loadingRoot, onRootLoadingChange]);
 
   const toggleDir = useCallback(
     (item: FileItem) => {

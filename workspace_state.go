@@ -37,7 +37,11 @@ type ProjectWorkspaceState struct {
 	// offset, keyed by absolute path, so reopening a file (or restarting the
 	// app) lands where the user left off instead of at line 1.
 	EditorState map[string]WorkspaceEditorState `json:"editorState,omitempty"`
-	UpdatedAt   string                          `json:"updatedAt"`
+	// ProjectType is one of the predefined project types (see project_types.go);
+	// empty means a plain folder. It decides which toolchain panel the sidebar
+	// shows and is what the project picker lists.
+	ProjectType string `json:"projectType,omitempty"`
+	UpdatedAt   string `json:"updatedAt"`
 }
 
 type WorkspaceEditorState struct {
@@ -307,6 +311,7 @@ func normalizeProjectWorkspaceState(project *ProjectWorkspaceState, rootPath str
 		project.UpdatedAt = time.Now().UTC().Format(time.RFC3339)
 	}
 	project.EditorState = normalizeEditorState(project.EditorState)
+	project.ProjectType = normalizeProjectType(project.ProjectType)
 }
 
 // normalizeEditorState drops entries that could not restore anywhere useful

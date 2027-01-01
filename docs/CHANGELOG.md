@@ -5,6 +5,59 @@ records what the audit established and what was added to `docs/`. It is **not** 
 product release history — the application has no embedded versioning, and no
 git tags were used to produce this document.
 
+## Update: 2026-12-30 projects: types, a picker window, one panel per project
+
+From a request to turn the app into an IDE with projects: *"if the app has no
+project history or you close your current workspace it will show a window ...
+where you can choose your project ... use predefined for now go java kotlin
+android ... remove those side bar icons and only show the one dedicated to the
+current project ... add a project tab in the sidebar to manage the current
+project"*.
+
+**A project is a folder with a type.** Four types are predefined - Go, Java,
+Kotlin, Android - plus "folder" for anything else. The type lives on the
+workspace entry (`projectType` in `.mervcode/workspaces.json`, Go
+`ProjectWorkspaceState.ProjectType`, normalized to the known ids on both
+sides) and decides two things: which files a new project is scaffolded with,
+and which single toolchain panel the activity bar shows.
+
+- `project_types.go`: `CreateProject(type, name, parentDir)` scaffolds a new
+  folder (Go: `go.mod` + `main.go`; Java: `Main.java`; Kotlin: `Main.kt`;
+  Android: a minimal Gradle app - settings/build scripts, manifest, one
+  `MainActivity.kt`), registers it, and refuses to write over an existing
+  folder. `DetectProjectType(root)` guesses a type from marker files
+  (`go.mod`, Gradle + `AndroidManifest.xml`, `.kt`, `.java`/`pom.xml`);
+  `SetProjectType` changes one without touching the rest of the saved state;
+  `ListProjects` lists every project, newest first.
+- **Picker window** (`ProjectPicker.tsx`): shown whenever no project is open -
+  first launch, or after *Exit project* - and held back while a saved
+  workspace is still being read so it never flashes over a restoring one. It
+  follows the welcome screens it borrows from (Android Studio's Welcome,
+  IntelliJ's welcome + New Project wizard): a recent list you click straight
+  into, *New project...* (type cards -> name + location -> Create, with the
+  folder name previewed as you type), and *Open folder...*, which detects the
+  type. With a project open the same window can be raised from the sidebar.
+- **Activity bar** (`vars/sideBarTabs.ts`, `ActivityBar.tsx`): Explorer,
+  Search, Source Control, **Projects**, plus the one panel that belongs to the
+  open project (Go / Java & Kotlin / Android). The Rust and C++ icons are gone
+  from the rail and a folder project shows no toolchain icon at all. Switching
+  to a project of another type falls the sidebar back to the explorer.
+- **Projects tab** (`ProjectsPanel.tsx`): the current project card (name, type,
+  path), *New project...*, *Open folder...*, *Switch project...*, *Exit
+  project* (closes the folder exactly like Close Folder - watcher stopped,
+  last-root cleared, so a restart lands on the picker), a row of type chips to
+  change the project's type, and the recent list.
+
+**Tests.** `src/lib/projects.test.ts` (13 tests) pins the type ids, the panel
+mapping, the activity-bar composition per type, folder-name sanitising and the
+relative timestamps; `src/test/project-picker.test.tsx` (6 tests) drives the
+picker - recent list, create flow with the folder preview, an error that keeps
+the form, open-folder detection. Go: `TestCreateProjectScaffoldsEachPredefinedType`,
+`TestCreateProjectRejectsBadInput`, `TestDetectProjectTypeReadsMarkerFiles`,
+`TestSetProjectTypeKeepsTheRestOfTheProjectState`,
+`TestListProjectsIsNewestFirstWithTypes`. 87 frontend tests, `go vet` and
+`go test` green.
+
 ## Update: 2026-12-30 editor view state and quiet placeholders
 
 Two things from a bug report: *"save the editor stats to the workspace like

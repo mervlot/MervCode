@@ -85,11 +85,39 @@ describe("ActivityBar", () => {
   it("still switches views when an icon is clicked", () => {
     const onTabChange = vi.fn();
     render(
-      <ActivityBar activeTab="explorer" onTabChange={onTabChange} onOpenSettings={() => {}} />,
+      <ActivityBar
+        activeTab="explorer"
+        onTabChange={onTabChange}
+        onOpenSettings={() => {}}
+        projectType="go"
+      />,
     );
 
     fireEvent.click(button("Go"));
     expect(onTabChange).toHaveBeenCalledWith("go");
     expect(button("Go").getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("shows only the panel that belongs to the open project", () => {
+    const { unmount } = render(
+      <ActivityBar
+        activeTab="explorer"
+        onTabChange={() => {}}
+        onOpenSettings={() => {}}
+        projectType="android"
+      />,
+    );
+    // The four fixed tabs plus Android - no Go, Java or Rust icon.
+    expect(button("Explorer")).toBeTruthy();
+    expect(button("Projects")).toBeTruthy();
+    expect(button("Android")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Go" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Java & Kotlin" })).toBeNull();
+    unmount();
+
+    // A project without a type shows no toolchain icon at all.
+    render(<ActivityBar activeTab="explorer" onTabChange={() => {}} onOpenSettings={() => {}} />);
+    expect(screen.queryByRole("button", { name: "Android" })).toBeNull();
+    expect(button("Projects")).toBeTruthy();
   });
 });
