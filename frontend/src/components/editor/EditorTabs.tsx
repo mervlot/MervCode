@@ -161,13 +161,18 @@ export default function EditorTabs({
                   <span className="truncate whitespace-nowrap">{t.name}</span>
                 </div>
 
+                {/* The unsaved dot and the close button share one slot and
+                    cross-fade instead of mounting/unmounting: swapping DOM
+                    nodes here made the tab visibly blink on every save. */}
                 <div className="relative mr-1.5 flex h-6 w-5 shrink-0 items-center justify-center">
-                  {dirty && (
-                    <span
-                      className="absolute h-1.5 w-1.5 rounded-full bg-accent-fg transition-opacity group-hover:opacity-0"
-                      title="Unsaved changes"
-                    />
-                  )}
+                  <span
+                    aria-hidden={!dirty}
+                    className={cn(
+                      "pointer-events-none absolute h-1.5 w-1.5 rounded-full bg-accent-fg transition-opacity duration-150",
+                      dirty ? "opacity-100 group-hover:opacity-0" : "opacity-0",
+                    )}
+                    title={dirty ? "Unsaved changes" : undefined}
+                  />
                   <Button
                     type="button"
                     variant="ghost"
@@ -178,8 +183,10 @@ export default function EditorTabs({
                     }}
                     aria-label={`Close ${t.name}`}
                     className={cn(
-                      "size-5 rounded-md text-tertiary hover:bg-active hover:text-primary",
-                      dirty ? "opacity-0 group-hover:opacity-100" : "opacity-100",
+                      "size-5 rounded-md text-tertiary transition-opacity duration-150 hover:bg-active hover:text-primary",
+                      dirty
+                        ? "opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
+                        : "opacity-100",
                     )}
                     title="Close tab"
                   >

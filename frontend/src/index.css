@@ -285,17 +285,28 @@
 /* ============================================================
    FOCUS / INTERACTION
    ============================================================ */
+/* No focus rings. A 2px outline around every clicked control is the
+   loudest thing in an otherwise calm shell, and it fires on mouse clicks in
+   WebKit too. Keyboard focus stays visible through the same soft background
+   the hover state uses (button variants, menu items, list rows), and text
+   fields through a tinted border - see components/ui/*.
+   (--border-focus is still defined because Monaco's own widgets read it.) */
 :where(
   button,
   a,
+  input,
+  select,
+  textarea,
+  summary,
   [role="button"],
   [role="slider"],
   [role="tab"],
   [role="option"],
-  [role="menuitem"]
+  [role="menuitem"],
+  [role="separator"],
+  [role="treeitem"]
 ):focus-visible {
-  outline: 2px solid var(--border-focus);
-  outline-offset: 1px;
+  outline: none;
 }
 
 .monaco-editor textarea:focus-visible {

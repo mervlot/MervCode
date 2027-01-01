@@ -2,6 +2,7 @@ import {
   memo,
   type DragEvent as ReactDragEvent,
   type MouseEvent as ReactMouseEvent,
+  type ReactNode,
   useCallback,
   useEffect,
   useRef,
@@ -37,11 +38,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import {
   CreateFile,
   CreateFolder,
   Delete,
   FolderDialog,
+  GitStatus,
   ReadDir,
   Rename,
   StartWatcher,
@@ -166,6 +169,63 @@ function FileIconComponent({ item, isOpen }: { item: FileItem; isOpen: boolean }
   return <SafeIcon src={iconSrc} className="h-4 w-4 shrink-0" />;
 }
 
+// ---------------------------------------------------------------------------
+// Tree geometry. One indent step per level, a guide line under each ancestor's
+// chevron, and a 2px gutter on the left of every row that the active accent
+// bar occupies. Reserving that gutter on *every* row is what
+// keeps the label from shifting when the selection moves (the same trick
+// gpui-file-explorer#127 uses), and the guides are the Zed project-panel
+// treatment (24px rows, one continuous 1px line per ancestor).
+// ---------------------------------------------------------------------------
+const ROW_INDENT = 16;
+const ROW_PAD_LEFT = 6;
+// Guides sit under each ancestor's chevron (the classic VS Code position):
+// a row's chevron starts at its own padding, 14px wide, so the centre of the
+// ancestor one level up is (level - 1) * ROW_INDENT + ROW_PAD_LEFT + 7.
+const GUIDE_OFFSET = ROW_PAD_LEFT + 7;
+
+/** Porcelain status (two columns: index, worktree) -> the one letter VS Code
+ *  shows in the explorer. Prefers a real change over a blank column. */
+function gitLetter(status: string): string {
+  const pick = (ch: string) => ch !== " " && ch !== "" && ch !== "\t";
+  const letter = [status.charAt(0), status.charAt(1)].find(pick);
+  return letter ?? "";
+}
+
+const GIT_TONE: Record<string, string> = {
+  M: "text-warning",
+  A: "text-success",
+  D: "text-danger",
+  U: "text-danger",
+  R: "text-accent-fg",
+  C: "text-accent-fg",
+  "?": "text-accent-fg",
+  "!": "text-faint",
+};
+
+// Folders inherit the most important change below them, so a directory that
+// only holds an untracked file does not shout like one with a deletion.
+const GIT_PRIORITY = ["D", "U", "M", "A", "R", "C", "?", "!"];
+
+function pickGitLetter(current: string | undefined, next: string): string {
+  if (!next) return current ?? "";
+  if (!current) return next;
+  const a = GIT_PRIORITY.indexOf(current);
+  const b = GIT_PRIORITY.indexOf(next);
+  return b > a ? next : current;
+}
+
+/** Keeps the previous Map when the contents are identical, so a `git status`
+ *  that did not change does not re-render every node in the tree. */
+function sameMap(a: ReadonlyMap<string, string>, b: ReadonlyMap<string, string>): boolean {
+  if (a === b) return true;
+  if (a.size !== b.size) return false;
+  for (const [key, value] of a) {
+    if (b.get(key) !== value) return false;
+  }
+  return true;
+}
+
 interface ExplorerNodeProps {
   item: FileItem;
   depth: number;
@@ -174,6 +234,10 @@ interface ExplorerNodeProps {
   cache: Record<string, FileItem[]>;
   activePath: string | null;
   dragOverItem: string | null;
+  /** path -> porcelain letter, for files (ExplorerPanel fetches GitStatus). */
+  gitFiles: ReadonlyMap<string, string>;
+  /** directory -> most important letter below it. */
+  gitDirs: ReadonlyMap<string, string>;
   onActivate: (item: FileItem) => void;
   onToggleDir: (item: FileItem) => void;
   onDragStart: (event: ReactDragEvent<HTMLDivElement>, item: FileItem) => void;
@@ -196,6 +260,8 @@ function ExplorerNodeBase({
   cache,
   activePath,
   dragOverItem,
+  gitFiles,
+  gitDirs,
   onActivate,
   onToggleDir,
   onDragStart,
@@ -208,6 +274,26 @@ function ExplorerNodeBase({
   const children = cache[item.path] || item.children || [];
   const isActive = activePath === item.path;
   const isRootNode = rootPath === item.path;
+  const letter = item.isDir ? (gitDirs.get(item.path) ?? "") : (gitFiles.get(item.path) ?? "");
+  const tone = GIT_TONE[letter] ?? "";
+  // An ancestor of the open file keeps its guides lit, so the eye can follow
+  // the path from the root down to the active row (Zed's "active guide").
+  const onActiveChain = !isActive && activePath !== null && isPathInside(activePath, item.path);
+
+  const guides: ReactNode[] = [];
+  for (let level = 1; level <= depth; level += 1) {
+    guides.push(
+      <span
+        key={level}
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute top-0 bottom-0 w-px",
+          isActive || onActiveChain ? "bg-subtle-strong" : "bg-subtle",
+        )}
+        style={{ left: (level - 1) * ROW_INDENT + GUIDE_OFFSET }}
+      />,
+    );
+  }
 
   return (
     <div
@@ -218,7 +304,9 @@ function ExplorerNodeBase({
       onDrop={(e) => onDrop(e, item)}
     >
       <div
-        role="button"
+        role="treeitem"
+        aria-selected={isActive}
+        aria-expanded={item.isDir ? isOpen : undefined}
         tabIndex={0}
         data-path={item.path}
         onClick={() => (item.isDir ? onToggleDir(item) : onActivate(item))}
@@ -229,29 +317,51 @@ function ExplorerNodeBase({
             item.isDir ? onToggleDir(item) : onActivate(item);
           }
         }}
-        style={{ paddingLeft: depth * 12 + 6 }}
-        className={`group flex h-6 cursor-pointer select-none items-center gap-1.5 rounded-sm pr-2 text-[12.5px] outline-none transition-colors duration-100 focus-visible:bg-hover ${
-          dragOverItem === item.path
-            ? "bg-accent-soft ring-1 ring-inset ring-(--accent-border)"
-            : ""
-        } ${
-          isActive ? "bg-active text-primary" : "text-secondary hover:bg-hover hover:text-primary"
-        }`}
+        style={{ paddingLeft: depth * ROW_INDENT + ROW_PAD_LEFT }}
+        className={cn(
+          "group relative mx-1 flex h-6 cursor-pointer select-none items-center gap-1.5 rounded-[5px] pr-1.5 text-[12.5px] transition-colors duration-100",
+          isActive
+            ? "bg-accent-soft text-primary"
+            : "text-secondary hover:bg-hover hover:text-primary",
+          dragOverItem === item.path && "bg-accent-soft-strong",
+        )}
       >
-        <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center text-tertiary">
+        {/* 2px gutter on every row: the accent bar only lights up on the
+            active row, so the label never moves when the selection does. */}
+        <span
+          aria-hidden
+          className={cn(
+            "absolute inset-y-1 left-0 w-[2px] rounded-r-full transition-colors duration-150",
+            isActive ? "bg-accent" : "bg-transparent",
+          )}
+        />
+        {guides}
+        <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center">
           {item.isDir && (
             <i
-              className={`bi bi-chevron-right text-[10px] transition-transform duration-100 ${
-                isOpen ? "rotate-90" : ""
-              }`}
+              className={cn(
+                "bi bi-chevron-right text-[10px] text-faint transition-transform duration-150",
+                isOpen && "rotate-90",
+              )}
             />
           )}
         </span>
         <FileIconComponent item={item} isOpen={isOpen} />
-        <span className="truncate">{item.name}</span>
+        <span className={cn("min-w-0 flex-1 truncate", isActive && "font-medium", tone)}>
+          {item.name}
+        </span>
+        {letter && (
+          <span
+            className={cn("shrink-0 text-[10px] font-medium opacity-70", tone)}
+            title={`Git: ${letter}`}
+          >
+            {letter}
+          </span>
+        )}
       </div>
       {item.isDir && isOpen && (
-        <div className="mt-px">
+        // 8px of air between the workspace root and its children.
+        <div className={cn(isRootNode && "mt-2")}>
           {children.map((child: FileItem) => (
             <ExplorerNode
               key={child.path}
@@ -262,6 +372,8 @@ function ExplorerNodeBase({
               cache={cache}
               activePath={activePath}
               dragOverItem={dragOverItem}
+              gitFiles={gitFiles}
+              gitDirs={gitDirs}
               onActivate={onActivate}
               onToggleDir={onToggleDir}
               onDragStart={onDragStart}
@@ -315,6 +427,12 @@ function ExplorerPanel({
   } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<FileItem | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
+  // Git decorations: changed files and the folders that contain them get a
+  // colour + a one-letter badge, the way VS Code and Zed do it. One
+  // `git status --porcelain` per root, re-read shortly after a write.
+  const [gitFiles, setGitFiles] = useState<ReadonlyMap<string, string>>(new Map());
+  const [gitDirs, setGitDirs] = useState<ReadonlyMap<string, string>>(new Map());
+  const gitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<RootNode | null>(null);
   const openDirsRef = useRef<string[]>(openDirs);
@@ -410,6 +528,62 @@ function ExplorerPanel({
     window.addEventListener("click", close);
     return () => window.removeEventListener("click", close);
   }, []);
+
+  useEffect(() => {
+    const rootPath = root?.path;
+    if (!rootPath) {
+      setGitFiles(new Map());
+      setGitDirs(new Map());
+      return;
+    }
+    let cancelled = false;
+
+    const run = () => {
+      void GitStatus(rootPath)
+        .then((result) => {
+          if (cancelled) return;
+          const files = new Map<string, string>();
+          const dirs = new Map<string, string>();
+          for (const entry of result?.files ?? []) {
+            const letter = gitLetter(entry.status);
+            if (!letter) continue;
+            files.set(entry.path, letter);
+            // Every folder above the file inherits the most important change
+            // below it, so a directory reads as "something in here changed".
+            let dir = dirname(entry.path);
+            while (dir && dir.length >= rootPath.length) {
+              dirs.set(dir, pickGitLetter(dirs.get(dir), letter));
+              if (dir === rootPath) break;
+              const parent = dirname(dir);
+              if (parent === dir) break;
+              dir = parent;
+            }
+          }
+          setGitFiles((prev) => (sameMap(prev, files) ? prev : files));
+          setGitDirs((prev) => (sameMap(prev, dirs) ? prev : dirs));
+        })
+        .catch(() => {
+          if (cancelled) return;
+          setGitFiles((prev) => (prev.size === 0 ? prev : new Map()));
+          setGitDirs((prev) => (prev.size === 0 ? prev : new Map()));
+        });
+    };
+
+    run();
+    const unsubscribe = EventsOn("workspace-changed", () => {
+      if (gitTimerRef.current) clearTimeout(gitTimerRef.current);
+      gitTimerRef.current = setTimeout(() => {
+        gitTimerRef.current = null;
+        run();
+      }, 500);
+    });
+    return () => {
+      cancelled = true;
+      if (unsubscribe) unsubscribe();
+      if (gitTimerRef.current) clearTimeout(gitTimerRef.current);
+      gitTimerRef.current = null;
+    };
+  }, [root?.path]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: watcher subscription only needs re-arming when the root changes
   useEffect(() => {
@@ -880,7 +1054,7 @@ function ExplorerPanel({
               type="button"
               variant="ghost"
               size="icon-xs"
-              className="text-tertiary hover:text-primary"
+              className="text-faint hover:bg-hover hover:text-primary"
               onClick={() => void closeFolder()}
               title="Close Folder"
             >
@@ -891,7 +1065,7 @@ function ExplorerPanel({
             type="button"
             variant="ghost"
             size="icon-xs"
-            className="text-tertiary hover:text-primary"
+            className="text-faint hover:bg-hover hover:text-primary"
             onClick={() => void refreshExplorer()}
             title="Refresh Explorer"
           >
@@ -904,7 +1078,7 @@ function ExplorerPanel({
                 type="button"
                 variant="ghost"
                 size="icon-xs"
-                className="text-tertiary hover:text-primary"
+                className="text-faint hover:bg-hover hover:text-primary"
                 title="More Actions"
               >
                 <i className="bi bi-three-dots" />
@@ -975,7 +1149,7 @@ function ExplorerPanel({
           </DropdownMenu>
         </div>
       </div>
-      <div className="flex-1 overflow-auto px-1.5 py-1.5">
+      <div className="flex-1 overflow-auto px-1 py-1.5" role="tree" aria-label="Files">
         {root && (refreshError || rootError) && (
           <div className="mx-1 mb-1 flex items-start gap-2 rounded border border-danger/25 bg-danger-soft px-2.5 py-2 text-[11.5px] break-words text-danger">
             <i className="bi bi-exclamation-triangle mt-0.5 shrink-0" />
@@ -998,10 +1172,10 @@ function ExplorerPanel({
           </div>
         )}
         {!root && rootError ? (
-          <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
-            <i className="bi bi-exclamation-triangle text-3xl text-warning" />
+          <div className="flex h-full flex-col items-center justify-center gap-2.5 px-6 text-center">
+            <i className="bi bi-exclamation-triangle text-2xl text-warning" />
             <div>
-              <p className="text-[13px] text-secondary">Couldn&apos;t open workspace</p>
+              <p className="text-[12.5px] text-secondary">Couldn&apos;t open workspace</p>
               {failedRootPath && (
                 <p className="mt-1 break-all font-mono text-[10.5px] text-tertiary">
                   {failedRootPath}
@@ -1063,11 +1237,11 @@ function ExplorerPanel({
             Opening workspace…
           </div>
         ) : !root ? (
-          <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center text-faint">
-            <i className="bi bi-folder2-open text-3xl" />
+          <div className="flex h-full flex-col items-center justify-center gap-2.5 px-6 text-center text-faint">
+            <i className="bi bi-folder2-open text-2xl" />
             <div>
-              <p className="text-[13px] text-secondary">No workspace opened</p>
-              <p className="mt-1 text-[11px] text-tertiary">Open a folder to start working.</p>
+              <p className="text-[12.5px] text-secondary">No workspace opened</p>
+              <p className="mt-0.5 text-[11px] text-tertiary">Open a folder to start working.</p>
             </div>
             <Button
               type="button"
@@ -1112,6 +1286,8 @@ function ExplorerPanel({
             cache={cache}
             activePath={activeFile?.path ?? null}
             dragOverItem={dragOverItem}
+            gitFiles={gitFiles}
+            gitDirs={gitDirs}
             onActivate={handleOpenFile}
             onToggleDir={(item) => void toggleDir(item)}
             onDragStart={handleDragStart}

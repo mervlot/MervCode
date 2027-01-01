@@ -16,7 +16,7 @@ Roadmap and current feature parity for the main IDE systems. Update this wheneve
 | Theme persistence | Done | `mervcode:theme`. |
 | Command palette | Done | IDE commands and shortcuts. |
 | Side panels | Done | Explorer, Search, Source Control, Android, Java & Kotlin, Go, C/C++, Rust (each inside a keyed `ErrorBoundary`). |
-| Explorer | Done | Lazy tree, CRUD, drag-move, root error/retry, refresh error banner, watcher debounce. |
+| Explorer | Done | Lazy tree, CRUD, drag-move, root error/retry, refresh error banner, watcher debounce. Indent guides with a lit active chain, reserved accent gutter on the active row, git decorations (colour + letter, folders inherit). |
 | Git panel/status | Partial | Status/branch list, request guard, debounced watcher refresh; no staging/commit. |
 | Search panel | Partial | Debounced literal workspace search, stale-response guard, grouped results, max 300. |
 | Android panel | Done | Tool config/redetect, devices, scrcpy, apps, files, build/install/launch. |
