@@ -5,6 +5,57 @@ records what the audit established and what was added to `docs/`. It is **not** 
 product release history — the application has no embedded versioning, and no
 git tags were used to produce this document.
 
+## Update: 2026-12-30 save flicker, outlines and sidebar polish
+
+Follow-up to the UI pass, from a bug report ("the editor flickers on save",
+"remove all those outlines", "the sidebar looks stupid"). Nothing here changes
+behaviour a user has to learn; it removes visual noise.
+
+**Why the editor flickered on save.** Three separate things moved on every
+Ctrl+S, none of them the text itself (a jsdom probe of the real workbench
+showed the editor DOM is byte-identical before and after a save - no remount,
+no `model.setValue`, no `updateOptions`, no `layout`):
+
+- the tab's unsaved dot was *unmounted* and the close button *mounted* in its
+  place, so the tab strip inserted and removed a node on every save. Both now
+  live in the same slot and cross-fade with opacity (`EditorTabs.tsx`).
+- the status bar's "N unsaved" span sat in the right-hand group, so removing it
+  shifted "Ln x, Col y" left by ~60px. The badge moved to the left group and
+  the readout is `tabular-nums` (`StatusBar.tsx`).
+- Monaco keys marker decorations by marker *identity*: re-publishing an
+  identical diagnostic set still destroys and recreates every squiggle, minimap
+  mark and overview-ruler lane. `editor/lint/runner.ts` and `editor/lsp/index.ts`
+  now publish only when the set actually changed, so a save no longer blinks
+  the decoration layer.
+
+**Smoother while typing.** `Home.handleChange` published the whole live-buffer
+map ten times a second; it now publishes only when the *set of dirty tabs*
+changes, so the status bar, title bar and activity bar stop re-rendering on
+every keystroke. `useFileOps.saveByPath` writes only the path that changed
+instead of copying every buffer.
+
+**Outlines removed.** The global `:focus-visible { outline: 2px solid … }`
+rule is gone, along with every `focus-visible:outline-*` utility in
+`components/ui/*`. Keyboard focus is still visible: buttons reuse their hover
+background (or a slight brighten for filled variants), text fields tint their
+border with `--accent-border`, and menu/list rows keep their `focus:bg-hover`.
+The explorer's drag-over ring became a tint.
+
+**Sidebar rebuilt** after reading how Zed's project panel, VS Code's explorer
+and Cursor's sidebar do it (indent guides, active-guide chain, reserved accent
+gutter, hover-revealed actions): 24px rows on a 16px indent grid with one
+continuous 1px indent guide per ancestor aligned under the parent's chevron,
+the guide chain of the open file lit brighter, a 2px accent bar on the active
+row inside a gutter every row reserves (so the label never shifts when the
+selection moves), 8px of air under the workspace root, and git decorations -
+changed files get a colour and a one-letter badge, folders inherit the most
+important change below them (`GitStatus` is re-read 500ms after a write).
+
+**Tests.** `src/test/editor-save-stability.test.tsx` pins the save path (one
+editor instance, no model reset, no option re-apply, no layout, and no DOM
+node added or removed in the tab strip) and `src/editor/lint/runner.test.ts`
+pins the marker de-duplication. 50 tests, all green.
+
 ## Update: 2026-12-30 IDE-completeness pass (audit follow-up)
 
 Acted on `docs/AUDIT_SUGGESTIONS.md` per `guide.md`. All of it is covered by

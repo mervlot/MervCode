@@ -78,6 +78,19 @@ export function registerLinter(
   let contentVersion = 0;
   let inFlight = false;
   let pendingAfterFlight = false;
+  // Monaco keys marker decorations by marker *identity*, so re-publishing an
+  // identical set still destroys and recreates every squiggle, minimap mark and
+  // overview-ruler lane. That is a visible blink of the editor's decoration
+  // layer on every save (docs/AUDIT_SUGGESTIONS.md), so publish only what
+  // actually changed.
+  let published: string | null = null;
+
+  function publish(markers: monaco.editor.IMarkerData[]) {
+    const signature = JSON.stringify(markers);
+    if (signature === published) return;
+    published = signature;
+    monaco.editor.setModelMarkers(model, ownerId, markers);
+  }
 
   async function run() {
     if (disposed) return;
@@ -122,11 +135,7 @@ export function registerLinter(
       return;
     }
 
-    monaco.editor.setModelMarkers(
-      model,
-      ownerId,
-      diagnostics.map((d) => toMarker(d, lang)),
-    );
+    publish(diagnostics.map((d) => toMarker(d, lang)));
 
     inFlight = false;
     if (pendingAfterFlight && !disposed) {
@@ -166,7 +175,8 @@ export function registerLinter(
     saveTriggers.delete(model);
     // Keep onSaveOnly markers across tab deactivation (the model outlives the
     // active-tab feature attach); they are cleared when the model is disposed.
-    if (!options.onSaveOnly && !model.isDisposed()) {
+    if (!options.onSaveOnly && !model.isDisposed() && published !== "[]") {
+      published = "[]";
       monaco.editor.setModelMarkers(model, ownerId, []);
     }
   };

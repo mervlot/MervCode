@@ -221,6 +221,8 @@ export default function Home() {
   const settingsRef = useRef(settings);
   const saveByPathRef = useRef<(path: string, content: string) => Promise<void>>(async () => {});
   const liveFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Dirty-set signature of the last published liveContent state (see handleChange).
+  const publishedDirtyRef = useRef("");
 
   useEffect(() => {
     tabsRef.current = tabs;
@@ -733,9 +735,41 @@ export default function Home() {
     if (liveFlushTimerRef.current !== null) return;
     liveFlushTimerRef.current = setTimeout(() => {
       liveFlushTimerRef.current = null;
-      setLiveContent({ ...liveContentRef.current });
+      // The state copy only feeds the dirty dots and the unsaved count, so
+      // publish it when the set of dirty tabs changes - not on every
+      // keystroke. Publishing per burst re-rendered the status bar, title bar
+      // and activity bar ten times a second while typing.
+      const live = liveContentRef.current;
+      const saved = savedContentRef.current;
+      let signature = "";
+      for (const tab of tabsRef.current) {
+        const buffer = live[tab.path];
+        const baseline = saved[tab.path];
+        if (typeof buffer === "string" && typeof baseline === "string" && buffer !== baseline) {
+          signature += `${tab.path}\u0000`;
+        }
+      }
+      if (signature === publishedDirtyRef.current) return;
+      publishedDirtyRef.current = signature;
+      setLiveContent({ ...live });
     }, 100);
   }, []);
+
+  // Keep the dirty-set signature in step with whatever state was actually
+  // published (save, workspace restore, tab close all write liveContent
+  // directly). Without this a save would leave the signature claiming the tab
+  // is still dirty, and the next keystroke would be swallowed as a no-op.
+  useEffect(() => {
+    let signature = "";
+    for (const tab of tabs) {
+      const buffer = liveContent[tab.path];
+      const baseline = savedContent[tab.path];
+      if (typeof buffer === "string" && typeof baseline === "string" && buffer !== baseline) {
+        signature += `${tab.path}\u0000`;
+      }
+    }
+    publishedDirtyRef.current = signature;
+  }, [tabs, savedContent, liveContent]);
 
   const handleSave = useCallback(
     (path: string, content: string) => saveByPathRef.current(path, content),

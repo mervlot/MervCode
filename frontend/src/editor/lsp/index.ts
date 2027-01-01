@@ -52,6 +52,16 @@ export function openLSPDocument(
   let stopSync: (() => void) | null = null;
   let stopDiagnostics: (() => void) | null = null;
   let connection: LSPConnection | null = null;
+  // Same reason as editor/lint/runner.ts: Monaco replaces marker decorations
+  // by identity, so re-publishing an unchanged diagnostic set blinks the
+  // squiggles / minimap marks. Only publish when the set actually changed.
+  let publishedDiagnostics: string | null = null;
+  const publishDiagnostics = (markers: monaco.editor.IMarkerData[]) => {
+    const signature = JSON.stringify(markers);
+    if (signature === publishedDiagnostics) return;
+    publishedDiagnostics = signature;
+    monaco.editor.setModelMarkers(model, `lsp-${languageId}`, markers);
+  };
 
   void resolveProjectRoot(server, model.uri.fsPath, rootPath ?? "")
     .then((root) => {
@@ -68,7 +78,7 @@ export function openLSPDocument(
       registerProviders(languageId);
       stopDiagnostics = conn.onDiagnostics((diagUri, markers) => {
         if (diagUri !== uri) return;
-        monaco.editor.setModelMarkers(model, `lsp-${languageId}`, markers);
+        publishDiagnostics(markers);
       });
       // Wait for initialize before sending didOpen. This prevents premature
       // document notifications (LSP protocol violation) and makes failures visible.
@@ -109,6 +119,6 @@ export function openLSPDocument(
           releaseConnectionWhenIdle(conn);
         });
     }
-    monaco.editor.setModelMarkers(model, `lsp-${languageId}`, []);
+    publishDiagnostics([]);
   };
 }

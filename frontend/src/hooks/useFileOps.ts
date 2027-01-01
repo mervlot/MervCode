@@ -166,7 +166,10 @@ export default function useFileOps({
         // command palette, autosave, context menu).
         const model = editorRefs.current?.[path]?.getModel();
         if (model && !model.isDisposed()) lintOnSave(model);
-        setSavedContent((prev) => ({ ...prev, [path]: content }));
+        // Publish only the path that changed, and only when it actually
+        // differs: copying the whole live/saved maps on every save re-rendered
+        // every tab's viewer for a value that did not move.
+        setSavedContent((prev) => (prev[path] === content ? prev : { ...prev, [path]: content }));
         // Keep the tab snapshot in sync with the buffer that was saved. If the
         // user typed while the write was in flight, the live model is newer
         // than what reached disk - store that value so the persisted snapshot
@@ -184,14 +187,9 @@ export default function useFileOps({
         });
         // Publish the ref's live buffer synchronously so the dirty dot
         // clears the moment the write lands (no 100ms stale-vs-saved flicker).
-        const liveNow = getLiveContentRef.current?.();
-        if (liveNow) {
-          setLiveContent({ ...liveNow });
-        } else {
-          setLiveContent((prev) =>
-            prev[path] === undefined ? { ...prev, [path]: content } : prev,
-          );
-        }
+        const liveNow = getLiveContentRef.current?.()?.[path];
+        const nextLive = typeof liveNow === "string" ? liveNow : content;
+        setLiveContent((prev) => (prev[path] === nextLive ? prev : { ...prev, [path]: nextLive }));
       } catch (err) {
         console.error("Failed to save file:", err);
         reportFrontend("error", "save", `Failed to save ${path}`, String(err));

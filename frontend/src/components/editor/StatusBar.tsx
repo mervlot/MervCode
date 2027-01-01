@@ -72,14 +72,21 @@ export default function StatusBar({
           {languageIcon && <TechIcon brand={languageIcon} size={12} label={languageLabel} />}
           {languageLabel}
         </span>
-      </div>
-      <div className="flex items-center gap-3">
+        {/* Lives in the left group on purpose: the right group (Ln/Col) is
+            anchored to the edge, so a badge that appeared and disappeared
+            there used to shift the cursor readout on every save. */}
         {unsavedCount > 0 && (
-          <span className="text-warning" title={`${unsavedCount} unsaved file(s)`}>
+          <span
+            className="flex items-center gap-1 rounded-full bg-warning-soft px-1.5 py-px text-[10.5px] text-warning"
+            title={`${unsavedCount} unsaved file(s)`}
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-warning" />
             {unsavedCount} unsaved
           </span>
         )}
-        <span>
+      </div>
+      <div className="flex shrink-0 items-center gap-3">
+        <span className="tabular-nums">
           Ln {line}, Col {column}
         </span>
       </div>

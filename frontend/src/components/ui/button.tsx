@@ -9,14 +9,17 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-accent text-white hover:bg-accent-strong",
-        destructive: "bg-danger text-white hover:bg-danger/90",
+        // Keyboard focus reuses the hover treatment instead of a ring: the
+        // shell has no outlines anywhere (index.css).
+        default: "bg-accent text-white hover:bg-accent-strong focus-visible:brightness-110",
+        destructive: "bg-danger text-white hover:bg-danger/90 focus-visible:brightness-110",
         "destructive-outline":
-          "border border-danger/35 bg-transparent text-danger hover:bg-danger-soft",
-        outline: "border border-subtle-strong bg-surface text-primary hover:bg-hover",
-        secondary: "bg-surface-2 text-primary hover:bg-hover",
-        ghost: "text-primary hover:bg-hover",
-        link: "text-accent-fg underline-offset-4 hover:underline",
+          "border border-danger/35 bg-transparent text-danger hover:bg-danger-soft focus-visible:bg-danger-soft",
+        outline:
+          "border border-subtle-strong bg-surface text-primary hover:bg-hover focus-visible:bg-hover",
+        secondary: "bg-surface-2 text-primary hover:bg-hover focus-visible:bg-hover",
+        ghost: "text-primary hover:bg-hover focus-visible:bg-hover",
+        link: "text-accent-fg underline-offset-4 hover:underline focus-visible:underline",
       },
       size: {
         default: "h-8 px-3 text-[12px] has-[>svg]:px-2.5",
