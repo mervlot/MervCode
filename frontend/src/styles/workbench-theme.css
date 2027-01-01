@@ -38,7 +38,7 @@
   --vscode-activityBar-foreground: var(--text-secondary);
   --vscode-activityBar-inactiveForeground: var(--text-faint);
   --vscode-activityBarBadge-background: var(--accent);
-  --vscode-activityBarBadge-foreground: #ffffff;
+  --vscode-activityBarBadge-foreground: var(--accent-ink);
 
   --vscode-sideBar-background: var(--bg-panel);
   --vscode-sideBar-border: var(--border);
@@ -86,7 +86,7 @@
   --vscode-dropdown-foreground: var(--text-primary);
 
   --vscode-button-background: var(--accent);
-  --vscode-button-foreground: #ffffff;
+  --vscode-button-foreground: var(--accent-ink);
   --vscode-button-hoverBackground: var(--accent-strong);
   --vscode-button-border: transparent;
 
@@ -113,7 +113,7 @@
   --vscode-editorGroupHeader-border: var(--border);
   --vscode-quickInput-background: var(--bg-surface);
   --vscode-quickInputList-focusBackground: var(--bg-active);
-  --vscode-peekView-border: var(--accent-border);
+  --vscode-peekView-border: var(--ice-border);
   --vscode-peekViewEditor-background: var(--bg-surface);
   --vscode-peekViewResult-background: var(--bg-surface);
 

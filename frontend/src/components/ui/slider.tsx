@@ -43,7 +43,7 @@ function Slider({
           data-slot="slider-thumb"
           // biome-ignore lint/suspicious/noArrayIndexKey: Radix slider thumbs are positional and stable in count
           key={`thumb-${index}`}
-          className="block size-3 shrink-0 rounded-full border border-accent bg-canvas transition-colors hover:bg-accent focus-visible:bg-accent disabled:pointer-events-none disabled:opacity-50"
+          className="block size-3 shrink-0 rounded-full border border-accent bg-canvas transition-colors hover:bg-accent focus-visible:bg-ice disabled:pointer-events-none disabled:opacity-50"
         />
       ))}
     </SliderPrimitive.Root>

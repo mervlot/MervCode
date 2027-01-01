@@ -15,7 +15,7 @@ function Switch({
       data-slot="switch"
       data-size={size}
       className={cn(
-        "peer group/switch inline-flex shrink-0 cursor-pointer items-center rounded-full border border-subtle-strong transition-colors outline-none focus-visible:border-accent disabled:cursor-not-allowed disabled:opacity-50 data-[size=default]:h-4 data-[size=default]:w-7 data-[size=sm]:h-3.5 data-[size=sm]:w-6 data-[state=checked]:border-accent data-[state=checked]:bg-accent data-[state=unchecked]:bg-active",
+        "peer group/switch inline-flex shrink-0 cursor-pointer items-center rounded-full border border-subtle-strong transition-colors outline-none focus-visible:border-ice-border disabled:cursor-not-allowed disabled:opacity-50 data-[size=default]:h-4 data-[size=default]:w-7 data-[size=sm]:h-3.5 data-[size=sm]:w-6 data-[state=checked]:border-accent data-[state=checked]:bg-accent data-[state=unchecked]:bg-active",
         className,
       )}
       {...props}
@@ -23,7 +23,7 @@ function Switch({
       <SwitchPrimitive.Thumb
         data-slot="switch-thumb"
         className={cn(
-          "pointer-events-none block rounded-full bg-white transition-transform group-data-[size=default]/switch:size-3 group-data-[size=default]/switch:data-[state=checked]:translate-x-[13px] group-data-[size=default]/switch:data-[state=unchecked]:translate-x-[2px] group-data-[size=sm]/switch:size-2.5 group-data-[size=sm]/switch:data-[state=checked]:translate-x-[10px] group-data-[size=sm]/switch:data-[state=unchecked]:translate-x-[2px]",
+          "pointer-events-none block rounded-full bg-canvas transition-colors group-data-[state=checked]/switch:bg-accent-ink transition-transform group-data-[size=default]/switch:size-3 group-data-[size=default]/switch:data-[state=checked]:translate-x-[13px] group-data-[size=default]/switch:data-[state=unchecked]:translate-x-[2px] group-data-[size=sm]/switch:size-2.5 group-data-[size=sm]/switch:data-[state=checked]:translate-x-[10px] group-data-[size=sm]/switch:data-[state=unchecked]:translate-x-[2px]",
         )}
       />
     </SwitchPrimitive.Root>

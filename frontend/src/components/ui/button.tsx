@@ -11,7 +11,7 @@ const buttonVariants = cva(
       variant: {
         // Keyboard focus reuses the hover treatment instead of a ring: the
         // shell has no outlines anywhere (index.css).
-        default: "bg-accent text-white hover:bg-accent-strong focus-visible:brightness-110",
+        default: "bg-accent text-accent-ink hover:bg-accent-strong focus-visible:brightness-110",
         destructive: "bg-danger text-white hover:bg-danger/90 focus-visible:brightness-110",
         "destructive-outline":
           "border border-danger/35 bg-transparent text-danger hover:bg-danger-soft focus-visible:bg-danger-soft",

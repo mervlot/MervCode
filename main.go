@@ -33,13 +33,14 @@ func main() {
 	err := wails.Run(&options.App{
 		Title: "merv-code",
 
-		// Native window backing colour. Must equal the dark canvas in
-		// frontend/src/lib/palette.json (#1b1e23 = 27,30,35): the frontend
+		// Native window backing colour. Must equal the dark app background in
+		// frontend/src/lib/palette.json (#0a0907 = 10,9,7, "Deep Black" from
+		// the Midnight Chocolate palette): the frontend
 		// re-applies it on theme changes via WindowSetBackgroundColour, and a
 		// pure black start flashed against the real canvas on every resize.
 		// Go cannot import the JSON at compile time, so this pair is pinned by
 		// this comment and covered by frontend/src/lib/theme.test.ts.
-		BackgroundColour: options.NewRGB(27, 30, 35),
+		BackgroundColour: options.NewRGB(10, 9, 7),
 
 		Width:  1100,
 		Height: 700,

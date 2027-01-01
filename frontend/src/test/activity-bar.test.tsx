@@ -9,7 +9,7 @@ import sideBarTabs from "../vars/sideBarTabs";
  * It used to draw a rounded pill behind every icon (a filled tile on hover, a
  * brighter tile on the active one) which read as a column of buttons fighting
  * the explorer next to it. State is now carried by the icon's colour alone,
- * plus a 2px accent rule on the left edge of the open view — no radius, no
+ * plus a 2px Ice Blue rule on the left edge of the open view — no radius, no
  * background change, on hover or when active.
  */
 const button = (name: string) => screen.getByRole("button", { name });
@@ -48,7 +48,7 @@ describe("ActivityBar", () => {
     expectNoFill(settings);
   });
 
-  it("marks the open view with a bright icon and an accent rule, the rest stay dim", () => {
+  it("marks the open view with a bright icon and an Ice Blue rule, the rest stay dim", () => {
     const { container } = render(
       <ActivityBar activeTab="search" onTabChange={() => {}} onOpenSettings={() => {}} />,
     );
@@ -58,7 +58,7 @@ describe("ActivityBar", () => {
     expect(has(active.className, "text-primary")).toBe(true);
     const rule = active.querySelector('[data-slot="activity-indicator"]');
     expect(rule).not.toBeNull();
-    expect(rule?.className).toContain("bg-accent");
+    expect(rule?.className).toContain("bg-ice");
     // Full height, flush with the bar's left edge, 2px wide.
     expect(rule?.className).toContain("inset-y-0");
     expect(rule?.className).toContain("left-0");

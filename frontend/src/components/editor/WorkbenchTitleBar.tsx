@@ -89,6 +89,8 @@ export default function WorkbenchTitleBar({
             title="Command Palette (Ctrl+Shift+P)"
           >
             <Search size={13} className="shrink-0" />
+            {/* The one branding detail that carries Ice Blue. */}
+            <span className="size-1.5 shrink-0 rounded-full bg-ice" aria-hidden />
             <span className="min-w-0 truncate">{title}</span>
             {workspaceName && (
               <span className="hidden shrink-0 text-faint sm:inline">— {workspaceName}</span>
