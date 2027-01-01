@@ -5,6 +5,47 @@ records what the audit established and what was added to `docs/`. It is **not** 
 product release history — the application has no embedded versioning, and no
 git tags were used to produce this document.
 
+## Update: 2026-12-30 Android gets the JVM panel; the project dialog loses its logo
+
+Two pieces of feedback: *"i think android should also have the java and kotlin
+tab"* and *"it looks shit i mean the project modal the new project modal remove
+that stupid logo man and web search for modal ui kits that look good and less
+ai"*.
+
+**Android is a JVM project, so it gets both panels.** `ProjectTypeMeta.panel`
+became `panels: string[]` and `panelsForProjectType()` replaces the
+single-panel lookup: Go -> `["go"]`, Java and Kotlin -> `["jvm"]`, Android ->
+`["jvm", "android"]`, a folder -> `[]`. `sideBarTabsFor()` appends every panel
+the type lists, in rail order, so an Android project shows *Java & Kotlin* and
+*Android* and nothing else; a Go project shows neither JVM icon.
+
+**The project dialog is now one flat, IDE-shaped window.** What the research
+said, and what changed:
+
+- *AI tells* (livery.site, tasteprofile, designwithneha): identical rounded
+  cards for every option, one radius on everything, a soft shadow under every
+  card, a sentence under each label repeating it, chatty headlines, a logo
+  dropped in to look branded. The dialog had all of them.
+- *Modal kits* (CoreUI's 2026 comparison, Park UI, Aceternity): the app already
+  sits on the shadcn/ui primitives layer, so the fix is composition, not a new
+  dependency - one dialog, one primary action, hairline separation, radii by
+  role.
+
+So: the `M.` wordmark is gone, the two subtitle sentences are gone, the 2x2
+grid of type cards became a generator list down the left (icon, name, one
+line of what it makes, selected row marked by a left rule and a hover fill),
+the form sits on the right with plain `Name` / `Location` labels, the only
+helper text left is the folder name that will actually be created, the recent
+list is hairline-divided rows instead of bordered cards, and the panel is the
+only element with a shadow (`shadow-pop`, radius 10px; rows and inputs 6px,
+chips 3px). `Recent` / `New project` is a plain underlined switch in the header.
+
+**Tests.** `src/test/project-picker.test.tsx` gained a case pinning the removal
+(no `M.`, no subtitle, a plain `Projects` heading and the two view buttons);
+`projects.test.ts` and `activity-bar.test.tsx` now assert Android renders both
+JVM panels and Go renders neither. 106 frontend tests, typecheck and build
+green.
+
 ## Update: 2026-12-30 Midnight Chocolate: a new colour system, Ice Blue kept rare
 
 A new palette, handed over as a token list: *"Locked. #C0D6DF — Ice Blue is the

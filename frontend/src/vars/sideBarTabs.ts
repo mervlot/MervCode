@@ -1,5 +1,5 @@
 import type { NavigationIconId } from "../components/icons";
-import { panelForProjectType } from "../lib/projects";
+import { panelsForProjectType } from "../lib/projects";
 
 export interface SideBarTab {
   id: string;
@@ -16,8 +16,8 @@ const BASE_TABS: SideBarTab[] = [
   { id: "projects", icon: "projects", label: "Projects" },
 ];
 
-// One icon per project type - the panel dedicated to that toolchain. A project
-// without a type shows no extra icon at all.
+// One icon per toolchain panel. A type lists the panels it needs (Android is
+// a JVM project too, so it gets both); a folder project needs none.
 const PANEL_TABS: Record<string, SideBarTab> = {
   go: { id: "go", icon: "go", label: "Go" },
   jvm: { id: "jvm", icon: "jvm", label: "Java & Kotlin" },
@@ -26,13 +26,14 @@ const PANEL_TABS: Record<string, SideBarTab> = {
 
 /**
  * The activity bar is built from the open project's type: four fixed tabs plus
- * the single panel that belongs to this project. Language icons for toolchains
- * the project does not use are not shown.
+ * the panels that project needs, and nothing else. A Go project shows Go, an
+ * Android project shows Java & Kotlin and Android, a plain folder shows neither.
  */
 export function sideBarTabsFor(projectType?: string | null): SideBarTab[] {
-  const panel = panelForProjectType(projectType);
-  const tab = panel ? PANEL_TABS[panel] : undefined;
-  return tab ? [...BASE_TABS, tab] : [...BASE_TABS];
+  const panels = panelsForProjectType(projectType)
+    .map((panel) => PANEL_TABS[panel])
+    .filter((tab): tab is SideBarTab => tab !== undefined);
+  return [...BASE_TABS, ...panels];
 }
 
 export default sideBarTabsFor();

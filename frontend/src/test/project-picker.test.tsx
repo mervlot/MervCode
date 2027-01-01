@@ -69,7 +69,7 @@ describe("the project picker", () => {
 
   it("creates a project of the chosen type in the chosen folder", async () => {
     const { onCreateProject } = picker();
-    fireEvent.click(screen.getByRole("button", { name: /New project/ }));
+    fireEvent.click(screen.getByRole("button", { name: "New project…" }));
 
     fireEvent.click(screen.getByRole("button", { name: /Android/ }));
     fireEvent.change(screen.getByPlaceholderText("my-project"), { target: { value: "My App" } });
@@ -87,7 +87,7 @@ describe("the project picker", () => {
       throw new Error("/work/My-App already exists");
     });
     picker({ onCreateProject });
-    fireEvent.click(screen.getByRole("button", { name: /New project/ }));
+    fireEvent.click(screen.getByRole("button", { name: "New project…" }));
     fireEvent.change(screen.getByPlaceholderText("my-project"), { target: { value: "taken" } });
     fireEvent.click(screen.getByRole("button", { name: /Create project/ }));
 
@@ -114,6 +114,18 @@ describe("the project picker", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Open folder/ }));
     await waitFor(() => expect(onOpenProject).toHaveBeenCalledWith("/work/plain", undefined));
+  });
+
+  it("carries no logo and no subtitle repeating the title", () => {
+    picker();
+    // The wordmark is gone, and nothing explains the dialog back to you.
+    expect(screen.queryByText("M.")).toBeNull();
+    expect(screen.queryByText(/Pick up where you left off/)).toBeNull();
+    expect(screen.queryByText(/Pick a type, give it a name/)).toBeNull();
+    // What is left is a plain title and the two views.
+    expect(screen.getByRole("heading", { name: "Projects" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Recent" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "New project" })).toBeTruthy();
   });
 
   it("can start in the create flow when the sidebar asks for it", () => {
