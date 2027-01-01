@@ -20,6 +20,16 @@ file, what changed, and how it was checked.
 
 Every job has a `timeout-minutes` (15–30) so a hung runner fails instead of running
 for six hours — the exact fix Dart-Code shipped in [Dart-Code#6330](https://github.com/Dart-Code/Dart-Code/pull/6330).
+
+Two things learned from the first runs, now in the workflow:
+
+- **Build the frontend explicitly** (`pnpm run build` as its own step) and pass
+  `-s` (`--skipfrontend`, v2's real flag — `-skipfrontend` does not exist). Letting
+  wails infer the frontend directory from the `//go:embed all:frontend/dist/*`
+  path failed on a clean runner with `pattern all:frontend/dist/*: no matching files
+  found`.
+- **Pin the Wails CLI** to the v2.12 that matches `wails.json`; the CLI is not what
+  builds the app, `go build` inside `wails build` is.
 Lint is `continue-on-error` because the pre-existing Biome backlog (54 errors, all
 outside the files this branch touches) is tracked in the audit and should go to zero
 separately; a permanently red CI teaches people to ignore CI.
@@ -140,7 +150,12 @@ biome check <touched files>                     ✓  clean
 The Go toolchain was not available in the sandbox, so one was installed locally
 (Go 1.27.5 from a wheel) with a scratch `GOPATH` and local `replace` directives for
 `golang.org/x/{sys,crypto}` — **none of that touches the repository**; `go.mod` and
-`go.sum` are unchanged. Biome reports 54 errors repo-wide, all pre-existing and none
+`go.sum` are unchanged.
+
+The same five jobs were then run on GitHub itself (run
+[53061847135](https://github.com/mervlot/MervCode/actions/runs/53061847135)):
+frontend ✓, Go ✓, and `wails build` ✓ on **Linux, Windows and macOS**. That is the
+first time this project has compiled for all three targets from a clean checkout. Biome reports 54 errors repo-wide, all pre-existing and none
 in the files this branch touches.
 
 ---
