@@ -194,6 +194,10 @@ export function CreateLSPSession(arg1, arg2) {
   return window['go']['main']['App']['CreateLSPSession'](arg1, arg2);
 }
 
+export function CreateProject(arg1, arg2, arg3) {
+  return window['go']['main']['App']['CreateProject'](arg1, arg2, arg3);
+}
+
 export function Delete(arg1) {
   return window['go']['main']['App']['Delete'](arg1);
 }
@@ -204,6 +208,10 @@ export function DeletePath(arg1) {
 
 export function DetectJDKs() {
   return window['go']['main']['App']['DetectJDKs']();
+}
+
+export function DetectProjectType(arg1) {
+  return window['go']['main']['App']['DetectProjectType'](arg1);
 }
 
 export function DiscardAndClose() {
@@ -434,6 +442,10 @@ export function ListManagedCppToolchains() {
   return window['go']['main']['App']['ListManagedCppToolchains']();
 }
 
+export function ListProjects() {
+  return window['go']['main']['App']['ListProjects']();
+}
+
 export function ListRecentProjects() {
   return window['go']['main']['App']['ListRecentProjects']();
 }
@@ -610,6 +622,10 @@ export function SetJVMConfig(arg1) {
   return window['go']['main']['App']['SetJVMConfig'](arg1);
 }
 
+export function SetProjectType(arg1, arg2) {
+  return window['go']['main']['App']['SetProjectType'](arg1, arg2);
+}
+
 export function SetRustConfig(arg1) {
   return window['go']['main']['App']['SetRustConfig'](arg1);
 }
@@ -696,20 +712,4 @@ export function UninstallManagedCppToolchain(arg1) {
 
 export function WriteFile(arg1, arg2) {
   return window['go']['main']['App']['WriteFile'](arg1, arg2);
-}
-
-export function CreateProject(arg1, arg2, arg3) {
-  return window['go']['main']['App']['CreateProject'](arg1, arg2, arg3);
-}
-
-export function DetectProjectType(arg1) {
-  return window['go']['main']['App']['DetectProjectType'](arg1);
-}
-
-export function ListProjects() {
-  return window['go']['main']['App']['ListProjects']();
-}
-
-export function SetProjectType(arg1, arg2) {
-  return window['go']['main']['App']['SetProjectType'](arg1, arg2);
 }
