@@ -430,7 +430,9 @@ export default function Home() {
         const mergedPaths = new Set(merged.map((t) => t.path));
         const restoredDirs = Array.isArray(restored.openDirs) ? restored.openDirs : [];
 
-        editorStateRef.current = restored.editorState ?? {};
+        // Merge, do not replace: a file opened while the workspace was still
+        // restoring may already have captured a position of its own.
+        editorStateRef.current = { ...editorStateRef.current, ...(restored.editorState ?? {}) };
         explorerOpenDirsRef.current = restoredDirs;
         setExplorerOpenDirs(restoredDirs);
         setTabs(merged);
@@ -708,6 +710,8 @@ export default function Home() {
         return;
       }
       if (sameRoot) return;
+      // Per-file cursor state belongs to a workspace; never carry it across.
+      editorStateRef.current = {};
       explorerOpenDirsRef.current = [];
       setExplorerOpenDirs([]);
       hydratedWorkspacePathRef.current = null;
