@@ -15,7 +15,7 @@ Roadmap and current feature parity for the main IDE systems. Update this wheneve
 | Workspace restore | Partial | Restores root/tabs/active path; not cursor/scroll/splits/terminal layout history. |
 | Theme persistence | Done | `mervcode:theme`. |
 | Command palette | Done | IDE commands and shortcuts. |
-| Side panels | Done | Explorer, Search, Source Control, Android, Java & Kotlin, Go, C/C++, Rust (each inside a keyed `ErrorBoundary`). |
+| Side panels | Done | Explorer, Search, Source Control, Android, Java & Kotlin, Go, C/C++, Rust (each inside a keyed `ErrorBoundary`). The activity-bar rail is colour-only - no pill, no radius; a 2px accent rule marks the open view. |
 | Explorer | Done | Lazy tree, CRUD, drag-move, root error/retry, refresh error banner, watcher debounce. Indent guides with a lit active chain, reserved accent gutter on the active row, git decorations (colour + letter, folders inherit). |
 | Git panel/status | Partial | Status/branch list, request guard, debounced watcher refresh; no staging/commit. |
 | Search panel | Partial | Debounced literal workspace search, stale-response guard, grouped results, max 300. |

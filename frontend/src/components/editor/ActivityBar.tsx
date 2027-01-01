@@ -24,11 +24,20 @@ const ICONS: Record<string, BrandIcon> = {
   cpp: SiCplusplus,
 };
 
+/**
+ * The activity bar is chrome, not a row of buttons: no pill, no radius, no
+ * hover fill. State is carried by the icon's colour alone (dim → bright on
+ * hover, bright when open) plus a 2px accent rule on the left edge of the
+ * active item, which is how VS Code's activity bar reads.
+ */
+const ITEM_CLASS =
+  "relative h-11 w-full rounded-none bg-transparent px-0 text-tertiary transition-colors hover:bg-transparent hover:text-primary focus-visible:bg-transparent focus-visible:text-primary";
+
 export default function ActivityBar({ activeTab, onTabChange, onOpenSettings }: ActivityBarProps) {
   return (
     <TooltipProvider delayDuration={400}>
       <div className="flex h-full w-[var(--app-activitybar-width)] shrink-0 flex-col border-r border-subtle bg-panel">
-        <div className="flex min-h-0 flex-1 flex-col items-center gap-1 py-1.5">
+        <nav aria-label="Views" className="flex min-h-0 flex-1 flex-col items-stretch py-1">
           {sideBarTabs.map((tab) => {
             const Icon = ICONS[tab.id] ?? Files;
             const active = activeTab === tab.id;
@@ -38,19 +47,19 @@ export default function ActivityBar({ activeTab, onTabChange, onOpenSettings }: 
                   <Button
                     type="button"
                     variant="ghost"
-                    size="icon-sm"
                     onClick={() => onTabChange(tab.id)}
-                    className={cn(
-                      "relative size-10 rounded-xl text-tertiary transition-colors hover:bg-hover hover:text-primary",
-                      active && "bg-active text-primary",
-                    )}
+                    className={cn(ITEM_CLASS, active && "text-primary")}
                     aria-label={tab.label}
                     aria-pressed={active}
                   >
                     {active && (
-                      <span className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-accent" />
+                      <span
+                        aria-hidden
+                        data-slot="activity-indicator"
+                        className="absolute inset-y-0 left-0 w-0.5 bg-accent"
+                      />
                     )}
-                    <Icon size={18} />
+                    <Icon size={20} className="size-5" />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent side="right" sideOffset={8}>
@@ -59,20 +68,19 @@ export default function ActivityBar({ activeTab, onTabChange, onOpenSettings }: 
               </Tooltip>
             );
           })}
-        </div>
+        </nav>
 
-        <div className="flex flex-col items-center gap-1 border-t border-subtle py-1.5">
+        <div className="flex flex-col items-stretch border-t border-subtle py-1">
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
                 type="button"
                 variant="ghost"
-                size="icon-sm"
                 onClick={onOpenSettings}
-                className="size-10 rounded-xl text-tertiary transition-colors hover:bg-hover hover:text-primary"
+                className={ITEM_CLASS}
                 aria-label="Settings"
               >
-                <Settings size={18} />
+                <Settings size={20} className="size-5" />
               </Button>
             </TooltipTrigger>
             <TooltipContent side="right" sideOffset={8}>
