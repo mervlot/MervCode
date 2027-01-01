@@ -153,7 +153,11 @@ deliberately.
 
 ## Syntax and theming
 
-- Monaco theme is `vs` (light) or `vs-dark` (dark), matching the app theme.
+- Monaco themes are `merv-dark` / `merv-light`, both built by one
+  `editorColors(palette)` function in `editor/monaco/setup.ts` from
+  `lib/tokens.ts`, so the editor surface always matches the shell. Selection,
+  hover, widgets and lists are neutral; Ice Blue appears only on find matches
+  and the peek-view border.
 - Fonts come from `index.css` `@font-face` declarations (Monaspace variants).
 - Ligatures default on (`fontLigatures: true`).
 - Custom cursors/theme tokens are CSS-driven.

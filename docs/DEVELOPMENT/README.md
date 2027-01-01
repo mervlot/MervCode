@@ -104,7 +104,7 @@ Then launch the built binary and verify:
 5. Map extensions in `frontend/src/editor/detectLang.ts`.
 6. Add settings if needed (`types.ts`, `useEditorSettings.ts`, `settingsSchema.ts`,
    `toMonacoOptions.ts`).
-7. Update docs (`docs/LanguageSupport.md`, `docs/FeatureMatrix.md`, this tree).
+7. Update docs (`docs/FEATURES/README.md`, `docs/CHANGELOG.md`, this tree).
 8. Verify tool prompt, LSP, formatter, linter, highlighting.
 
 ## Adding a setting (checklist)

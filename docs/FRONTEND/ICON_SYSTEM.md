@@ -94,12 +94,19 @@ Renders the official brand shape and applies only the documented brand colour.
 | Explorer | `IconFiles` | `IconFilesFilled` | |
 | Search | `IconSearch` | `IconSearchFilled` | |
 | Source Control | `IconGitBranch` | — | no filled artwork in Tabler |
-| Android | `IconBrandAndroid` | — | no filled artwork in Tabler |
+| Projects | `IconFolder` | — | the tab that manages the open project |
+| Go | `IconBrandGolang` | — | only on a Go project |
+| Java & Kotlin | `IconCoffee` | — | on Java, Kotlin **and** Android projects |
+| Android | `IconBrandAndroid` | — | on an Android project |
 | Settings | `IconSettings` | `IconSettingsFilled` | |
 
-Only these items exist because they map to real MervCode panels. Run/Debug,
-Extensions, Testing, Remote Development, Problems, Output and Debug Console are
-**not** added — the app has no such functionality.
+The rail is built from the open project's type (`sideBarTabsFor` in
+`vars/sideBarTabs.ts`): four fixed tabs (Explorer, Search, Source Control,
+Projects) plus the panels that type lists - Go -> Go, Java/Kotlin -> Java &
+Kotlin, Android -> Java & Kotlin + Android, a plain folder -> none. `rust` and
+`cpp` artwork exists in the map for the file-tree/language icons but is **not**
+on the rail. Run/Debug, Extensions, Testing, Remote Development, Problems,
+Output and Debug Console are **not** added — the app has no such functionality.
 
 ### Chrome and Settings (`uiIcons`)
 
@@ -138,9 +145,9 @@ is documented; black-on-dark marks (Rust, Markdown, JSON, GitHub) inherit
 ## Active / inactive behaviour
 
 - Inactive Activity Bar items: outline artwork, `text-tertiary`.
-- Active items: genuine filled artwork where available, `text-primary` plus the
-  existing blue accent bar. Concepts without a filled variant keep their
-  outline artwork and rely on colour + accent bar, per the "do not invent
+- Active items: genuine filled artwork where available, `text-primary` plus a 2px
+  Ice Blue rule (`bg-ice`) on the open view. Concepts without a filled variant
+  keep their outline artwork and rely on colour + rule, per the "do not invent
   filled variants" rule.
 - Brand logos are never swapped between outline/filled; their official
   appearance is preserved.

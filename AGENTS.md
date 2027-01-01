@@ -91,8 +91,10 @@ frontend/src/lib/persistence.ts      Workspace localStorage persistence
 ### Design language
 
 - Modern but nostalgic IDE feel.
-- Dark theme default: pure black (`#000000`) canvas/panels with blue accent (`#3b82f6`), flat surfaces and no gradients or glow effects.
-- Light theme: white canvas with ghost-white (`#fafafa`) chrome, neutral borders and blue accent (`#0078d4`).
+- Dark theme default: "Midnight Chocolate" - warm near-black surfaces (`#0a0907` app, `#100e0c` canvas, `#151310` panel, `#1b1915` surface, `#24221d` elevated), off-white type (`#e8e4dc` / `#a49f95` / `#716d65` / `#514e48`), flat, no gradients or glows.
+- Accent: Ice Blue `#c0d6df`, kept rare - the unsaved dot, the activity bar's open-view rule, the brand mark and keyboard focus. Hover, active and selection stay grey.
+- Light theme: the same ladder on warm paper (`#ede8e0` app, `#faf7f2` canvas), dark warm neutrals for state, a deeper Ice Blue for focus.
+- Never invent a colour: take it from `frontend/src/lib/tokens.ts` (mirrored in `index.css`, parity-tested by `tokens.test.ts`).
 - Custom cursors where provided.
 - Monaspace font with ligatures enabled by default.
 - Tailwind spacing scale, minimal animation.
@@ -169,7 +171,8 @@ Update all relevant layers:
    - `frontend/src/editor/settingsSchema.ts`
    - `frontend/src/editor/monaco/toMonacoOptions.ts`
 6. Docs
-   - Update `docs/LanguageSupport.md` and `docs/FeatureMatrix.md`.
+   - Update `docs/FEATURES/README.md` (status matrix) and add a `docs/CHANGELOG.md` entry.
+   - `docs/LanguageSupport.md` / `docs/FeatureMatrix.md` are legacy; `FeatureMatrix.md` now points at the canonical matrix.
 7. Validate
    - Tool missing state prompts correctly.
    - LSP starts and hover/completion/definition work.
@@ -221,13 +224,13 @@ When adding a setting:
 Keep docs current when changing architecture or workflows:
 
 - `README.md` for project overview and quick-start.
-- `docs/ProjectOverview.md` for technical architecture.
-- `docs/Tooling.md` for tools/commands/dependencies.
-- `docs/LanguageSupport.md` for toolchain/language matrix.
-- `docs/LSP-Architecture.md` for protocol internals.
-- `docs/SettingsAndTerminal.md` for settings and terminal behavior.
+- `docs/README.md` for the documentation map (start there).
+- `docs/ARCHITECTURE.md`, `docs/BACKEND/`, `docs/FRONTEND/`, `docs/LSP/` for design and internals.
+- `docs/FEATURES/README.md` for the status matrix; `docs/CHANGELOG.md` for what changed and when.
+- `docs/DEVELOPMENT/` for build/test/logging/terminal-profile workflows.
 - `docs/Troubleshooting.md` for known failure modes.
-- `docs/FeatureMatrix.md` for roadmap/status.
+- Files under "Legacy documents" in `docs/README.md` are preserved history; do not
+  treat them as current, and do not add new claims to them.
 
 ## Things to avoid
 

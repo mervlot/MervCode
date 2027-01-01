@@ -29,7 +29,7 @@ panel, status bar, dialogs, and command palette, and owns most cross-cutting sta
 ┌──────────────────────────────────────────────────────────────┐
 │ WorkbenchTitleBar (TitleBar slots: menus, cmd center, actions)│
 ├──────┬───────────────────────────────────────────────────────┤
-│ Act. │ Sidebar (ResizablePane: Explorer/Search/Git/tools)    │
+│ Act. │ Sidebar (ResizablePane: Explorer/Search/Git/Projects/…)│
 │ Bar  ├───────────────────────────────────────────────────────┤
 │      │ EditorArea (EditorTabs + toolbar + active view)       │
 │      │                                                       │
@@ -42,20 +42,61 @@ panel, status bar, dialogs, and command palette, and owns most cross-cutting sta
 
 ## Workspace lifecycle
 
-1. On mount, load the last root from `localStorage["mervcode.last-root-path"]`.
-2. If present, restore it without validating that the directory still exists; the
-   explorer reports unreadable roots. Otherwise show the empty state.
+1. On mount, load the last root from `localStorage["mervcode.last-root-path"]`
+   and the project list (`ListProjects`). If a root is stored, `rootLoading`
+   starts `true` so the project window stays hidden while the explorer reads it.
+2. If a root is present, restore it without validating that the directory still
+   exists; the explorer reports unreadable roots. Otherwise the **project window**
+   (`ProjectPicker`) is shown - never over a workspace that is still loading.
 3. On root change:
    - Persist the previous project state.
    - Clear tabs/content/explorer state.
    - Load the new project state from the backend registry.
-   - Restore tabs, active path, saved/live content, and open directories.
+   - Restore tabs, active path, saved/live content, open directories, and the
+     saved `projectType` (the sidebar tab falls back to Explorer if the restored
+     type does not offer the active tab).
+   - Unless the user has already chosen a type for this project, detect one from
+     the folder's marker files (`DetectProjectType`) and store it
+     (`SetProjectType`).
 4. Start the backend watcher for the new root (owned by `ExplorerPanel.tsx`, which
    also stops the previous watcher).
-5. On changes (debounced 250 ms), persist tabs, active path, and open directories.
+5. On changes (debounced 250 ms), persist tabs, active path, open directories,
+   per-file editor view state, and `projectType`.
+6. "Exit project" asks the explorer to close the folder (`closeProjectRequest`),
+   which stops the watcher and clears the stored last root - so the next launch
+   lands on the project window.
 
 Tabs without a loaded project are still usable for single-file editing, but
 workspace-level features (search, git, project-root LSP) depend on a root.
+
+## Projects
+
+A project is a folder plus a type (`projectType` on the workspace entry in
+`.mervcode/workspaces.json`; Go `ProjectWorkspaceState.ProjectType`). Four types
+are predefined - Go, Java, Kotlin, Android - plus "folder" for anything else.
+
+- `CreateProject(type, name, parentDir)` scaffolds the folder (`go.mod` +
+  `main.go`, `Main.java`, `Main.kt`, or a minimal Gradle Android app), registers
+  it, and refuses to write over an existing folder.
+- `DetectProjectType(root)` guesses a type from marker files; `SetProjectType`
+  changes one; `ListProjects` lists them newest first.
+- The type decides the activity bar: `sideBarTabsFor(type)` adds the panels the
+  project needs (Go; Java & Kotlin for Java/Kotlin; Java & Kotlin + Android for
+  an Android app; none for a folder).
+- The **project window** (`ProjectPicker`) is a single flat dialog: a generator
+  list, a Name/Location form with the folder name previewed, and a recent list.
+  It has no logo and no subtitle; long scaffold lists wrap instead of widening
+  the panel.
+- The **Projects tab** (`ProjectsPanel`) manages the open project: new, open
+  folder, switch, exit, change type, recent list.
+
+## Loading and view state
+
+- While a file, a workspace root or a folder listing is in flight, a quiet
+  static placeholder (`EditorSkeleton`) stands in - no spinner - and the content
+  fades in over 140 ms.
+- Cursor, selection, scroll, folded ranges and view zones are saved per file in
+  the workspace (`editorState`) and restored when the file is opened again.
 
 ## Tab management (`useTabManager`)
 

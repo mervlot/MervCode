@@ -2,98 +2,86 @@
 
 ## Test inventory
 
+### Frontend — Vitest + Testing Library (jsdom)
+
+16 files, 107 tests. Run with `pnpm --dir frontend run test` (watch mode:
+`pnpm --dir frontend run test:watch`). `vitest.config.ts` aliases `monaco-editor`
+to `src/test/monaco-stub.ts`, so tests never boot a real editor.
+
+| File | Tests | Coverage |
+| --- | --- | --- |
+| `src/lib/tokens.test.ts` | 13 | Palette ↔ `index.css` parity for every mirrored custom property; hover/active/selection never lean blue; Ice Blue is the only blue in the chrome; the focus ring is Ice Blue; ink on an accent fill clears 4.5:1; no `*-ice` class outside the nine files allowed to use it; `hex8`. |
+| `src/lib/projects.test.ts` | 8 | Type ids, panels per type (Android → jvm + android), activity-bar composition per type, folder-name sanitising (mirrors Go), relative time. |
+| `src/lib/theme.test.ts` | 5 | `#rrggbb` → rgb triple, window background `#0a0907` ↔ `10,9,7`, light `#ede8e0`, storage key, theme guard. |
+| `src/lib/persistence.test.ts` | 7 | Project-state load/save and normalisation of missing fields (`openDirs`, `toolchains`, `editorState`, `projectType`). |
+| `src/editor/viewState.test.ts` | 11 | Per-file cursor/selection/scroll/fold normalisation (drops collapsed selections, no invented column). |
+| `src/test/editor-view-state.test.tsx` | 6 | Editor mounts restore and publish view state; quiet placeholders while a file loads. |
+| `src/test/editor-save-stability.test.tsx` | 2 | A clean save re-renders nothing; the dirty dot cross-fades instead of swapping nodes. |
+| `src/test/project-picker.test.tsx` | 9 | Recent list, create flow with folder preview, an error that keeps the form, open-folder detection, no logo/subtitle, a long scaffold list wraps instead of overflowing. |
+| `src/test/projects-panel.test.tsx` | 5 | Sidebar Projects tab: every action, type chips, recents, disabled Exit with no project. |
+| `src/test/activity-bar.test.tsx` | 5 | Colour-only rail, Ice Blue rule on the open view, panels per project type. |
+| `src/editor/lint/runner.test.ts` | 1 | Published diagnostics are not re-published unchanged. |
+| `src/editor/lsp/capabilities.test.ts` | 6 | Capability gating from the server's advertised providers. |
+| `src/editor/lsp/semanticTokens.test.ts` | 6 | Legend decoding drops unknown token types instead of shifting them. |
+| `src/editor/lsp/connection.test.ts` | 4 | Connection lifecycle, reconnect guard, request/response plumbing. |
+| `src/editor/settingsSchema.test.ts` | 7 | Settings schema shape and control metadata. |
+| `src/hooks/useEditorSettings.test.ts` | 12 | Settings load/merge/update/persist. |
+
+Not covered: no browser/Playwright end-to-end run (CI has no display), no visual
+regression, and no Monaco-against-a-real-language-server integration.
+
 ### Go (main module)
 
 | File | Coverage |
 | --- | --- |
-| `workspace_test.go` | Nearest-marker resolution, relative-workspace fallback, absolute-workspace fallback. Cache behavior is not tested. |
-| `internal/logging/logging_test.go` | Secret redaction, size-based rotation with backup retention, level filtering, directory creation, protocol-tracing opt-in, safe behaviour with an unwritable log directory. |
-| `logging_frontend_test.go` | `LogFrontend` bridge writes to `logs/frontend.log`, sanitises the component name, and redacts secrets. |
-| `logging_lsp_test.go` | A language server whose binary cannot start is recorded in `logs/lsp.log`. |
-| `logging_terminal_test.go` | A shell that cannot spawn is logged to `logs/terminal.log`; `logging.Close()` flushes the entry. |
-| `lsp_bridge_test.go` | LSP stdio frame parsing (valid/missing/invalid/truncated/oversized `Content-Length`), `randomToken` uniqueness/length, log payload truncation, `CreateLSPSession` validation (unknown language, missing root, token URL minting), invalid-token rejection on the WebSocket upgrade, and duplicate-server suppression (`stopDuplicateLSPServersLocked`). |
-| `kpm_lsp_test.go` | Intended KPM/JVM bridge-file generation tests. **Currently broken:** the call to `ensureKPMJVMProjectModel` is commented out, but `TestEnsureKPMJVMProjectModelGeneratesBridgeFiles` still reads `.classpath` and `build.gradle.kts`, which are never created. The test fails (or panics in `mustRead`) before reaching its assertions. The second test passes trivially because nothing is generated. |
+| `workspace_state_test.go` | Registry read/write, corrupt-file backup, normalisation of project state including `projectType` and per-file `editorState`. |
+| `project_types_test.go` | Scaffolding for each predefined type, bad-input rejection (unknown type, empty name, `../escape`, existing folder), marker-file detection order, `SetProjectType` preserving the rest of the state, `ListProjects` newest-first with types. |
+| `workspace_test.go` | Nearest-marker resolution, relative and absolute workspace fallback. |
+| `closeguard_test.go` | Close guard: hold, acknowledge, discard, 5 s fallback. |
+| `settings_test.go` | Settings defaults/merge/validation and workspace settings. |
+| `proc_test.go` | Process-tree helpers. |
+| `gradle_security_test.go` | Gradle argument hardening. |
+| `cpp_toolchain_test.go`, `rust_toolchain_test.go`, `go_toolchain_audit_test.go` | Toolchain detection, install and audit paths. |
+| `lsp_bridge_test.go` | Framing, token minting/rejection, duplicate-server suppression. |
+| `jvm_fixtures_test.go`, `jvm_tools_test.go`, `jvm_lsp_integration_test.go`, `jdtls_test.go`, `jdtls_hover_integration_test.go`, `kpm_lsp_test.go` | JVM fixtures/tooling, JDTLS hover, KPM bridge files. |
+| `search_and_archive_test.go` | Search limits and archive handling. |
+| `android_test.go` | ADB/Android helpers. |
+| `logging_frontend_test.go`, `logging_lsp_test.go`, `logging_terminal_test.go`, `internal/logging/logging_test.go` | Log redaction, rotation, levels, directory creation. |
 
-No tests cover:
+### CI (`.github/workflows/ci.yml`)
 
-- File CRUD/search/git.
-- Watcher events.
-- LSP protocol behaviour against a real language server (only framing, URL minting, token rejection and duplicate suppression are tested).
-- Toolchain resolution/installers.
-- Terminal sessions.
-- ADB parsing.
-- Workspace state registry.
-- Frontend integration.
+Five jobs, on every pull request and on `main`:
 
-### Go (KPM module)
-
-| Package | Test file |
+| Job | What it does |
 | --- | --- |
-| `internal/cli` | `test_test.go` |
-| `internal/compiler` | `compiler_test.go`, `manager_test.go` |
-| `internal/project` | `project_test.go` |
-| `internal/resolver` | `fetch_error_test.go` |
-| `internal/run/executor` | `executor_test.go` |
-| `internal/run/parser` | `parser_test.go` |
-
-These are unit tests for error messages, parsing, project discovery, and task
-execution. There is no network-backed resolution test suite.
-
-### Frontend
-
-**No test runner, no test files.** No Vitest/Jest/Playwright configuration.
+| Frontend (typecheck · test · build) | `pnpm install --frozen-lockfile` → `typecheck` → `test` → advisory `lint` → `build`, then uploads `frontend/dist`. |
+| Go (vet · test) | Downloads that artifact, then `go vet ./...` and `go test ./...`. |
+| Build (linux / macos / windows) | `wails build -nopackage -s` (`-s` skips the frontend rebuild); Linux adds `-tags webkit2_41`. |
 
 ## Commands
 
 ```sh
-# Main Go module
-go test ./...
-
-# KPM (separate module)
-cd KPM && go test ./...
-
-# Frontend validation
 pnpm --dir frontend run typecheck
-pnpm --dir frontend run lint
+pnpm --dir frontend run test
+pnpm --dir frontend run build
+go vet ./... && go test ./...
 ```
 
-## Verified results in this audit environment
-
-| Command | Result | Details |
-| --- | --- | --- |
-| `go test ./...` | FAIL | ConPTY build constraints on Linux; Wails proxy download timeout; missing `frontend/dist`. |
-| `go build ./...` | FAIL | Same root causes. |
-| `cd KPM && go test ./...` | INCOMPLETE | Attempted to download Go 1.25.1; network-dependent. |
-| Frontend typecheck | NOT RUN | `node_modules` missing. |
-| Frontend lint | NOT RUN | `node_modules` missing. |
-
-Exact Go failure excerpt:
-
-```text
-package merv-code
-    imports github.com/UserExistsError/conpty: build constraints exclude all Go files
-main.go:12:12: pattern all:frontend/dist/*: no matching files found
-```
-
-This is evidence, not a claim that the tests themselves are wrong. The Windows build
-path could not be exercised here.
-
-## What to test before calling a release “production ready”
+## What to test before calling a release "production ready"
 
 ### Backend
 
-- Workspace resolution across nested projects, marker creation/removal, cache
-  invalidation.
+- Workspace resolution across nested projects, marker creation/removal, cache invalidation.
 - Watcher: create/modify/delete/rename, ignored dirs, debounce, cleanup.
 - File CRUD: permissions, symlinks, large files, non-UTF-8, conflicting renames.
 - Search: limits, binary skip, symlink loops, Unicode/case behavior.
 - Git: repo/non-repo/detached/submodule states.
-- LSP bridge: token single-use, framing, 32 MiB limit, crash handling, duplicate
-  server stop, stderr drain, shutdown.
+- LSP bridge: token single-use, framing, 32 MiB limit, crash handling, duplicate server stop, stderr drain, shutdown.
 - Toolchains: missing/present binaries, installer failures, progress events.
 - Terminal: spawn, input, resize, exit, concurrent sessions, shutdown.
 - ADB: no adb, no devices, unauthorized/offline, slow getprop.
 - Workspace registry: concurrent writes, corrupt JSON, path normalization.
+- Projects: scaffolding each type on a read-only parent, name sanitising, detection on a folder with several markers.
 
 ### Frontend
 
@@ -103,38 +91,37 @@ path could not be exercised here.
 - Provider mapping for hover/completion/definition/references.
 - Diagnostics and lint marker lifecycle.
 - Settings deep-merge and every control's effect.
-- Command palette and all shortcuts (including the missing `Ctrl+,`).
+- Command palette and all shortcuts.
 - Viewers (image/CSV) and error boundaries.
 - Terminal UI events and cleanup.
 - Persistence recovery from missing/corrupt state.
+- Project window: create each type, open a folder with and without markers, exit and relaunch.
+- Palette: both themes in the shell, Monaco and the terminal; Ice Blue only where allowed.
 
 ### Cross-platform
 
 - Windows build/run with WebView2.
-- Linux/macOS build once a PTY abstraction exists.
-- High-DPI scaling and frameless window controls.
+- Linux/macOS build (CI covers both; needs WebKitGTK 4.1 + `-tags webkit2_41` locally).
+- High-DPI scaling and window controls.
 
 ### Security
 
-- Path traversal via workspace-relative operations.
+- Path traversal via workspace-relative operations and project names.
 - Command injection through file paths/tool args.
 - LSP bridge token exposure.
 - Installer command execution.
 - Workspace registry content handling.
 
-## Suggested test stack
+## Suggested next steps for the suite
 
-- Go: standard `testing`, table-driven tests, `httptest` for the LSP bridge,
-  `os/exec` fakes or test binaries for tools.
-- Frontend: Vitest + React Testing Library; Playwright for Wails-level smoke tests
-  where feasible.
-- CI: matrix for Windows (required) and Linux (once buildable), with frontend
-  install/typecheck/lint and Go test.
+- Playwright smoke against the built app (or a Vite dev server) for the project window and the palette, where a display is available.
+- A Go test that scaffolds every project type into a read-only parent and asserts the refusal path.
+- Visual regression snapshots for the dialog and the activity bar, if a browser is ever added to CI.
 
 ## Minimum acceptance gate
 
 1. `pnpm --dir frontend run typecheck` passes.
-2. `pnpm --dir frontend run lint` passes for touched files.
-3. `go test ./...` passes on Windows.
-4. `wails build` produces a launchable binary.
-5. Manual smoke: open workspace, edit/save, LSP hover, format, lint, terminal, restart.
+2. `pnpm --dir frontend run test` passes.
+3. `go vet ./...` and `go test ./...` pass.
+4. `wails build` produces a launchable binary (CI does this on three platforms).
+5. Manual smoke: open/create a project, edit/save, LSP hover, format, lint, terminal, restart.

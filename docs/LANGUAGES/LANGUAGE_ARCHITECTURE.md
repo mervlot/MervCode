@@ -101,7 +101,7 @@ LSP bridge:
 4. **Detection** — add the extension to `frontend/src/editor/detectLang.ts`.
 5. **Grammar** — if Monaco has no built-in language, register the tokenizer in
    `frontend/src/editor/monaco/setup.ts`.
-6. **Docs** — update `docs/LanguageSupport.md` and `docs/FeatureMatrix.md`.
+6. **Docs** — update `docs/LanguageSupport.md`, `docs/FEATURES/README.md` and `docs/CHANGELOG.md`.
 
 The LSP bridge, WebSocket transport, document sync, providers, diagnostics,
 semantic tokens, inlay hints, folding, rename and code-action wiring are all

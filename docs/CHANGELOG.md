@@ -5,6 +5,47 @@ records what the audit established and what was added to `docs/`. It is **not** 
 product release history — the application has no embedded versioning, and no
 git tags were used to produce this document.
 
+## Update: 2026-12-30 docs: brought current, de-duplicated, links fixed
+
+A docs pass after the projects / palette / dialog rounds. What was stale, and what
+changed:
+
+**Living docs now describe the current tree.**
+- `FRONTEND/APP_SHELL.md`: the project window (and why it waits for a loading
+  workspace), project-type adoption/detection, "Exit project", plus new *Projects*
+  and *Loading and view state* sections.
+- `FRONTEND/ICON_SYSTEM.md`: the activity-bar table is the type-driven set
+  (Projects, Go, Java & Kotlin, Android; `rust`/`cpp` artwork is not on the rail)
+  and the open-view rule is Ice Blue, not "the existing blue accent bar".
+- `FRONTEND/COMPONENTS.md`: `ProjectPicker`, `ProjectsPanel`, `EditorSkeleton`,
+  `lib/tokens.ts`, `lib/projects.ts`; the primitives note names the `ice` and
+  `accent-ink` families.
+- `FRONTEND/EDITOR_AND_MONACO.md`, `TERMINAL_UI.md`, `SETTINGS_AND_STATE.md`:
+  themes come from `lib/tokens.ts` (Midnight Chocolate / warm paper), not from
+  per-file hexes; the old "pure black + `#3b82f6`" description is gone.
+- `FRONTEND/README.md`, `PROJECT_OVERVIEW.md`: directory map and status rows
+  (side panels, CI) updated.
+- `FEATURES/README.md`: new rows for project types, the project window, the
+  Projects tab, type-driven activity bar, placeholders and the colour system;
+  CI and the test suite are no longer "ABSENT/BROKEN" / "no frontend tests";
+  the broken-`kpm_lsp_test` failure is gone (the suite passes).
+- `DEVELOPMENT/TESTING.md`: rewritten - per-file frontend inventory (16 files,
+  107 tests), Go inventory, the five CI jobs, and what is still uncovered.
+- `ROADMAP/README.md` P2.2 marked done for unit/component tests and CI.
+- `guide.md`, `AGENTS.md`, `README.md`: the window-background note uses the
+  current palette, the design-language rules state Midnight Chocolate + the
+  Ice Blue rarity rule, and the doc pointers name the canonical set.
+
+**De-duplicated.** `FeatureMatrix.md` was a second, drifting copy of
+`FEATURES/README.md`; it is now a pointer, and `docs/README.md` lists it that
+way. Two audit-era documents (`AUDIT_REPORT.md`, `IMPLEMENTATION_REPORT.md`) and
+`AUDIT_SUGGESTIONS.md` carry a banner saying they are historical snapshots.
+
+**Links.** Eight dead links to a `docs/KPM/` directory that does not exist were
+fixed or removed (the KPM pages live in `PACKAGE_MANAGER/`; the storage and
+test-results pages were never written and are now marked as such). A link check
+over every Markdown file in the repo reports zero broken targets.
+
 ## Update: 2026-12-30 the new-project dialog stops overflowing on long paths
 
 A screenshot of the New project dialog with Android selected showed the
@@ -160,7 +201,7 @@ and which single toolchain panel the activity bar shows.
   last-root cleared, so a restart lands on the picker), a row of type chips to
   change the project's type, and the recent list.
 
-**Tests.** `src/lib/projects.test.ts` (13 tests) pins the type ids, the panel
+**Tests.** `src/lib/projects.test.ts` (8 tests) pins the type ids, the panel
 mapping, the activity-bar composition per type, folder-name sanitising and the
 relative timestamps; `src/test/project-picker.test.tsx` (6 tests) drives the
 picker - recent list, create flow with the folder preview, an error that keeps
@@ -411,7 +452,7 @@ tests; see the branch report for the full item-by-item list.
   (25 capabilities), Gradle 9.9.4 `java-app`/`kotlin-app`/`multi-module`
   builds, and KPM end-to-end compile/test/run. See
   [`LANGUAGES/JAVA_KOTLIN_AUDIT.md`](LANGUAGES/JAVA_KOTLIN_AUDIT.md) and
-  [`KPM/KPM_TEST_RESULTS.md`](KPM/KPM_TEST_RESULTS.md).
+  `KPM/KPM_TEST_RESULTS.md` (planned, never written).
 - New tests: `jvm_tools_test.go`, `jvm_fixtures_test.go`, and the env-gated
   `jvm_lsp_integration_test.go` (`MERVCODE_JVM_LSP_INTEGRATION=1`).
 

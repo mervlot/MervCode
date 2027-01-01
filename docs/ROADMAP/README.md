@@ -227,10 +227,15 @@ produces correct Monaco UI; unsupported servers degrade silently.
 
 ### P2.2 Add a real test suite
 
+> **Status (2026-12-30): done for unit/component tests and CI.** 107 frontend
+> tests in 16 files (Vitest + RTL) and Go unit tests across the packages listed in
+> `DEVELOPMENT/TESTING.md`; CI runs typecheck, tests, build and three platform
+> builds. Still open from this item: a browser smoke e2e.
+
 **Description.** Add backend integration tests (watcher, bridge, toolchains, ADB,
 registry), frontend unit/component tests (Vitest + RTL), and a smoke e2e.
 
-**Why.** Only two root Go tests and no frontend tests exist.
+**Why (at the time).** Only two root Go tests and no frontend tests existed.
 
 **Files/modules.** New `*_test.go`, frontend test config, CI.
 

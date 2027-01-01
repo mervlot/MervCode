@@ -20,9 +20,15 @@ and does not depend on a disabled registration.
 | Workspace text search | IMPLEMENTED | Literal, max 300 results/4 MB. |
 | Git status | IMPLEMENTED | Branch + porcelain changes. |
 | Git staging/commit/diff | PLANNED | No code. |
-| Recent projects | IMPLEMENTED | Backend registry sorted by update time. |
-| Workspace restore | IMPLEMENTED | Tabs/open dirs/active path. |
+| Recent projects | IMPLEMENTED | Backend registry sorted by update time; each entry carries a project type. |
+| Workspace restore | IMPLEMENTED | Tabs, open dirs, active path, per-file cursor/selection/scroll (`editorState`) and `projectType`. |
 | Multi-root workspace UI | PLANNED | Per-file root resolution exists; no UI. |
+| Project types (Go/Java/Kotlin/Android/folder) | IMPLEMENTED | `project_types.go`: `CreateProject` scaffolds the folder, `DetectProjectType` guesses from marker files, `SetProjectType`, `ListProjects`. |
+| Project window (no project open) | IMPLEMENTED | `ProjectPicker`: recent list, generator list + Name/Location form with the folder name previewed, Open folder with detection. Held back while a saved workspace is still loading. |
+| Projects sidebar tab | IMPLEMENTED | Current project, new/open/switch/exit, type chips, recent list. Exit closes the folder like Close Folder. |
+| Activity bar per project type | IMPLEMENTED | Four fixed tabs plus the panels the type needs (Go; Java & Kotlin; Java & Kotlin + Android); a plain folder shows none. |
+| Quiet loading placeholders | IMPLEMENTED | Static rows while a file, workspace root or folder listing is read; content fades in over 140 ms. |
+| Colour system | IMPLEMENTED | "Midnight Chocolate" semantic tokens in `lib/tokens.ts`, mirrored in `index.css` and pinned by `tokens.test.ts`; hover/active/selection are grey, Ice Blue only on the unsaved dot, the open-view rule, the brand mark and focus. |
 
 ### Editing
 
@@ -41,7 +47,7 @@ and does not depend on a disabled registration.
 | CSV/TSV viewer | IMPLEMENTED | Read-only table + search. |
 | Split editor / diff | PLANNED | No code. |
 | Settings UI | IMPLEMENTED | Schema-driven, searchable. |
-| Theme toggle/persist | IMPLEMENTED | Dark/light. |
+| Theme toggle/persist | IMPLEMENTED | Dark/light (`mervcode:theme`); both themes come from `lib/tokens.ts`, and Monaco, xterm and the native window background follow them. |
 
 ### Language tooling
 
@@ -58,7 +64,7 @@ and does not depend on a disabled registration.
 | Rename symbol | PLANNED | Not registered. |
 | Code actions / quick fixes | PLANNED | Not registered. |
 | Document/workspace symbols | PLANNED | Not registered. |
-| Semantic tokens | PLANNED | Not registered. |
+| Semantic tokens | IMPLEMENTED (client-side) | LSP legend decoded in `editor/lsp/semanticTokens.ts`; not registered as a Monaco provider. |
 | Inlay hints | PLANNED | Monaco option exists; no LSP provider. |
 | Call hierarchy / type hierarchy | PLANNED | No code. |
 | Java LSP (JDTLS) | IMPLEMENTED | Bundled JDTLS; JDK resolved via JVM manager. |
@@ -106,8 +112,8 @@ and does not depend on a disabled registration.
 | --- | --- | --- |
 | Windows build/run | UNVERIFIED | Requires Windows + Wails/WebView2. |
 | Linux/macOS build | PARTIAL | Needs WebKitGTK 4.1 dev packages + `-tags webkit2_41`. |
-| CI | ABSENT/BROKEN | `.github/` has stub files, no workflows. |
-| Automated tests | PARTIAL | Some Go tests; no frontend tests. |
+| CI | IMPLEMENTED | `.github/workflows/ci.yml`: frontend typecheck/test/build, Go vet/test, and `wails build` on Linux, macOS and Windows. |
+| Automated tests | IMPLEMENTED | 107 frontend tests in 16 files (Vitest + Testing Library) plus Go unit tests; see `DEVELOPMENT/TESTING.md`. |
 | Packaging/installer | UNVERIFIED | `wails build` only; no installer config. |
 | Auto-update | PLANNED | No code. |
 | Crash reporting/telemetry | PLANNED | No code. |
@@ -133,10 +139,7 @@ and does not depend on a disabled registration.
    Wails builds additionally need WebKitGTK 4.1 dev packages and the `-tags
    webkit2_41` tag. `main.go` still requires `frontend/dist` before compiling the
    root Go package.
-3. **Broken committed test.** `kpm_lsp_test.go` asserts generated files that the
-   commented-out `ensureKPMJVMProjectModel` never creates, so `go test` fails on
-   that package once the build preconditions are met.
-4. **Spreadsheet routing mismatch.** `.xlsx`/`.xls` are classified `spreadsheet` but
+3. **Spreadsheet routing mismatch.** `.xlsx`/`.xls` are classified `spreadsheet` but
    `FileViewer` only mounts the table viewer for `.csv`/`.tsv`, so those files are
    handed to Monaco.
 

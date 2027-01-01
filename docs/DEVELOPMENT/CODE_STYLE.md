@@ -77,7 +77,7 @@ Update:
 - `README.md` for overview/quick start.
 - `docs/ProjectOverview.md` for architecture.
 - `docs/Tooling.md` for tools/commands.
-- `docs/LanguageSupport.md`, `docs/FeatureMatrix.md` for language status.
+- `docs/FEATURES/README.md` for feature status, `docs/CHANGELOG.md` for what changed.
 - `docs/LSP-Architecture.md` for protocol internals.
 - `docs/SettingsAndTerminal.md` for settings/terminal.
 - `docs/Troubleshooting.md` for failure modes.

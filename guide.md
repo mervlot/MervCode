@@ -198,10 +198,12 @@ the tab is no longer open.
 
 Today: `main.go:44` `NewRGB(0,0,0)`, `frontend/index.html:8-16` `#000`/`#fff`,
 `contexts/ThemeContext.tsx:34-36` `0,0,0` / `255,255,255` — while the app's real dark canvas
-is `#1b1e23`. Result: a pure-black flash on every resize and theme change.
+is `#0a0907` (Midnight Chocolate, `frontend/src/lib/tokens.ts`). Result: a pure-black
+flash on every resize and theme change.
 
-**Change.** `frontend/src/lib/palette.json` = `{ "dark": "27,30,35", "light": "255,255,255" }`.
-- `lib/theme.ts` imports it and exports `windowBackground(theme)` + `THEME_STORAGE_KEY`.
+**Change.** `frontend/src/lib/palette.json` = `{ "dark": "#0a0907", "light": "#ede8e0" }`
+(the app background of each palette; the full token set lives in `lib/tokens.ts`).
+- `lib/theme.ts` imports it and exports `WINDOW_BACKGROUND` / `windowBackgroundRgb(theme)` + `THEME_STORAGE_KEY`.
 - `ThemeContext.tsx` uses `windowBackground(theme)`.
 - a 15-line Vite plugin in `vite.config.ts` injects the same two literals into the inline
   pre-paint `<script>` in `index.html`, so there is no hand-copied constant.
