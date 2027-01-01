@@ -5,6 +5,60 @@ records what the audit established and what was added to `docs/`. It is **not** 
 product release history — the application has no embedded versioning, and no
 git tags were used to produce this document.
 
+## Update: 2026-12-30 editor view state and quiet placeholders
+
+Two things from a bug report: *"save the editor stats to the workspace like
+cursor position ... the app just restarts to line one on file open"*, and *"the
+stuff takes time to load ... add a small loader, not a loader, just a small
+blank or something, then after it loads let it show up"*.
+
+**Cursor, selection and scroll now survive closing a tab and restarting the
+app.** `editor/viewState.ts` captures the primary cursor, its selection and the
+viewport offset off the live editor and puts them back. The state is stored per
+absolute path in the workspace registry (`.mervcode/workspaces.json`,
+`editorState`) next to the open tabs and expanded folders, with matching
+`WorkspaceEditorState` / `WorkspaceSelection` types on the Go side and in the
+generated bindings.
+
+- `Editor` restores the cursor as soon as it mounts and the scroll offset on
+  the first frame the tab is laid out (a hidden tab cannot scroll), reports
+  moves debounced at 250ms, flushes once more when the tab closes, and
+  re-applies the cursor after a reload from disk - `model.setValue` used to
+  drop it back to line 1.
+- `Home` keeps the map in a ref (it changes on every keystroke and must not
+  re-render), adopts it on workspace restore, and writes it through a single
+  `persistWorkspaceState()` helper shared by every save path (debounced, folder
+  toggle, tab close, page hide, workspace switch), so a save triggered by one
+  of them can no longer drop the others' fields.
+- Both sides validate what comes back from disk: an entry without a usable
+  cursor, a collapsed or out-of-range selection, a negative scroll offset or an
+  empty path is dropped rather than trusted (`normalizeViewState(...)` on the
+  frontend, `normalizeEditorState` in Go).
+
+**Slow loads hold a quiet placeholder instead of an empty pane.** No spinner
+and no text - a few faint line hints - then the content fades in over 140ms
+(`.merv-fade-in`, disabled under `prefers-reduced-motion`).
+
+- Opening a file puts the tab in the strip and selects it *before* the
+  `InspectAndReadFile` round-trip. The tab carries `loading` and the editor
+  column shows `EditorSkeleton` until the content lands; a failed read rolls the
+  placeholder tab back out and restores the previously active file. Placeholder
+  tabs are never persisted.
+- Restoring a workspace shows the same placeholder instead of flashing the
+  "no file open" empty state.
+- A folder in the explorer expands the moment it is clicked - chevron turns,
+  three faint rows with the indent guides - while `ReadDir` is in flight, and
+  the whole explorer shows the same rows while the workspace root is read,
+  replacing the old spinner.
+
+**Tests.** `src/editor/viewState.test.ts` (11 tests) pins capture/apply/dedupe
+and the JSON validation; `src/test/editor-view-state.test.tsx` (6 tests) drives
+the real `Editor` with Monaco stubbed - restore on mount, viewport restored
+only once laid out, one report per burst, flush on close, cursor kept across a
+disk reload. Go: `TestProjectWorkspaceStateRoundTripsEditorState` and
+`TestNormalizeProjectWorkspaceStateDropsUnusableEditorState`. 71 frontend tests,
+`go vet` and `go test` all green.
+
 ## Update: 2026-12-30 activity bar: colour-only states
 
 Follow-up to the sidebar pass, from a bug report about "that left bar where the

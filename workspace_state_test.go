@@ -199,3 +199,89 @@ func TestSaveProjectWorkspaceStateSerializesConcurrentWrites(t *testing.T) {
 		}
 	}
 }
+
+func TestProjectWorkspaceStateRoundTripsEditorState(t *testing.T) {
+	root := t.TempDir()
+	chdirForTest(t, root)
+
+	projectDir := filepath.Join(root, "project")
+	if err := os.MkdirAll(projectDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	editor := filepath.Join(projectDir, "main.go")
+
+	app := NewApp()
+	if err := app.SaveProjectWorkspaceState(ProjectWorkspaceState{
+		RootPath: projectDir,
+		Name:     "project",
+		EditorState: map[string]WorkspaceEditorState{
+			editor: {
+				Line:   42,
+				Column: 7,
+				Selection: &WorkspaceSelection{
+					StartLineNumber: 40,
+					StartColumn:     2,
+					EndLineNumber:   44,
+					EndColumn:       9,
+				},
+				ScrollTop:  312.5,
+				ScrollLeft: 12,
+			},
+		},
+	}); err != nil {
+		t.Fatalf("SaveProjectWorkspaceState: %v", err)
+	}
+
+	state, err := app.LoadProjectWorkspaceState(projectDir)
+	if err != nil {
+		t.Fatalf("LoadProjectWorkspaceState: %v", err)
+	}
+	got, ok := state.EditorState[editor]
+	if !ok {
+		t.Fatalf("EditorState is missing %q: %#v", editor, state.EditorState)
+	}
+	if got.Line != 42 || got.Column != 7 || got.ScrollTop != 312.5 || got.ScrollLeft != 12 {
+		t.Fatalf("editor state = %+v, want line 42 col 7 scroll 312.5/12", got)
+	}
+	want := WorkspaceSelection{StartLineNumber: 40, StartColumn: 2, EndLineNumber: 44, EndColumn: 9}
+	if got.Selection == nil || *got.Selection != want {
+		t.Fatalf("selection = %+v, want %+v", got.Selection, want)
+	}
+}
+
+func TestNormalizeProjectWorkspaceStateDropsUnusableEditorState(t *testing.T) {
+	root := t.TempDir()
+	project := newProjectWorkspaceState(root)
+	project.EditorState = map[string]WorkspaceEditorState{
+		filepath.Join(root, "ok.go"):        {Line: 3, Column: 4},
+		filepath.Join(root, "no-cursor.go"): {Line: 0, Column: 0},
+		filepath.Join(root, "collapsed.go"): {Line: 5, Column: 1, Selection: &WorkspaceSelection{
+			StartLineNumber: 5, StartColumn: 1, EndLineNumber: 5, EndColumn: 1,
+		}},
+		filepath.Join(root, "bad-range.go"): {Line: 5, Column: 1, Selection: &WorkspaceSelection{
+			StartLineNumber: 0, StartColumn: 0, EndLineNumber: 2, EndColumn: 2,
+		}},
+		filepath.Join(root, "scrolled.go"): {Line: 9, Column: 2, ScrollTop: -4, ScrollLeft: -1},
+		"":                                 {Line: 1, Column: 1},
+	}
+	normalizeProjectWorkspaceState(project, root)
+
+	if _, ok := project.EditorState[filepath.Join(root, "no-cursor.go")]; ok {
+		t.Error("an entry without a cursor survived normalization")
+	}
+	if _, ok := project.EditorState[""]; ok {
+		t.Error("an entry with an empty path survived normalization")
+	}
+	if got := project.EditorState[filepath.Join(root, "collapsed.go")]; got.Selection != nil {
+		t.Errorf("a collapsed selection survived: %+v", got.Selection)
+	}
+	if got := project.EditorState[filepath.Join(root, "bad-range.go")]; got.Selection != nil {
+		t.Errorf("an out-of-range selection survived: %+v", got.Selection)
+	}
+	if got := project.EditorState[filepath.Join(root, "scrolled.go")]; got.ScrollTop != 0 || got.ScrollLeft != 0 {
+		t.Errorf("a negative scroll offset survived: %+v", got)
+	}
+	if got := project.EditorState[filepath.Join(root, "ok.go")]; got.Line != 3 || got.Column != 4 {
+		t.Errorf("a valid entry became %+v, want line 3 col 4", got)
+	}
+}

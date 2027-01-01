@@ -43,7 +43,9 @@ function jumpToLine(
       editor.revealLineInCenter(line);
       editor.setPosition({ lineNumber: line, column: 1 });
       editor.focus();
-    } else if (attempts < 20) {
+    } else if (attempts < 60) {
+      // 3s: a tab opened from a search result may still be waiting on its
+      // disk read, and the editor only exists once the content has landed.
       attempts += 1;
       setTimeout(tryReveal, 50);
     }
@@ -121,14 +123,28 @@ export default function useFileOps({
         return;
       }
 
+      // Put the tab in the strip and select it *before* the disk read starts.
+      // InspectAndReadFile is a backend round-trip and can take a while on a
+      // big file or a network drive; a click that visibly does nothing reads
+      // as a broken app. The tab carries `loading` until the content lands and
+      // the editor column holds a placeholder in the meantime.
+      const previousActive = activePathRef.current;
+      setTabs((prev) =>
+        prev.some((t) => t.path === file.path) ? prev : [...prev, { ...file, loading: true }],
+      );
+      setActivePath(file.path);
+
       try {
         const response = await InspectAndReadFile(file.path);
         // The tab may have been opened concurrently (double click, search
         // result + explorer click) while the read was in flight.
-        setTabs((prev) => {
-          if (prev.some((t) => t.path === file.path)) return prev;
-          return [...prev, { ...file, category: response.category, content: response.content }];
-        });
+        setTabs((prev) =>
+          prev.map((t) => {
+            if (t.path !== file.path) return t;
+            const { loading: _loading, ...rest } = t;
+            return { ...rest, ...file, category: response.category, content: response.content };
+          }),
+        );
         if (isTextCategory(response.category)) {
           setSavedContent((prev) => ({ ...prev, [file.path]: response.content }));
           setLiveContent((prev) => ({ ...prev, [file.path]: response.content }));
@@ -138,6 +154,9 @@ export default function useFileOps({
         revealAtLine(file.path, revealLine);
       } catch (err) {
         console.error("Failed to open file:", err);
+        // Roll the placeholder back out and put the previous file back.
+        setTabs((prev) => prev.filter((t) => !(t.path === file.path && t.loading)));
+        if (token === openTokenRef.current) setActivePath(previousActive);
       }
     },
     [editorRefs, revealAtLine, setActivePath, setLiveContent, setSavedContent, setTabs],

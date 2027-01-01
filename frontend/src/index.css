@@ -418,3 +418,26 @@
 .xterm-screen {
   height: 100% !important;
 }
+
+/* ---------------------------------------------------------------------------
+   Content that arrives after a placeholder - a file read, a restored workspace -
+   fades in over ~140ms instead of popping into the column.
+   --------------------------------------------------------------------------- */
+@keyframes merv-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.merv-fade-in {
+  animation: merv-fade-in 140ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .merv-fade-in {
+    animation: none;
+  }
+}

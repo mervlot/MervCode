@@ -12,11 +12,12 @@ Roadmap and current feature parity for the main IDE systems. Update this wheneve
 | Syntax highlighting | Done | Monaco language detection/registry. |
 | Settings page | Done | Full-window schema-driven page, search, workbench + terminal controls, confirmed reset. |
 | Persistent settings | Done | Go-owned `settings.json` (`GetSettings`/`SaveSettings`, atomic write), localStorage kept as an offline mirror; deep-merged defaults. |
-| Workspace restore | Partial | Restores root/tabs/active path; not cursor/scroll/splits/terminal layout history. |
+| Workspace restore | Partial | Restores root, tabs, active path and per-file cursor/selection/scroll (`editorState` in `workspaces.json`, validated on both sides); not split-editor or terminal layout history. |
+| Slow-load placeholders | Done | Faint static rows (no spinner, no text) while a file read, a workspace restore, a folder listing or the workspace root is in flight; the content fades in over 140ms. |
 | Theme persistence | Done | `mervcode:theme`. |
 | Command palette | Done | IDE commands and shortcuts. |
 | Side panels | Done | Explorer, Search, Source Control, Android, Java & Kotlin, Go, C/C++, Rust (each inside a keyed `ErrorBoundary`). The activity-bar rail is colour-only - no pill, no radius; a 2px accent rule marks the open view. |
-| Explorer | Done | Lazy tree, CRUD, drag-move, root error/retry, refresh error banner, watcher debounce. Indent guides with a lit active chain, reserved accent gutter on the active row, git decorations (colour + letter, folders inherit). |
+| Explorer | Done | Lazy tree, CRUD, drag-move, root error/retry, refresh error banner, watcher debounce. Indent guides with a lit active chain, reserved accent gutter on the active row, git decorations (colour + letter, folders inherit). Folders expand immediately and hold faint rows while their listing is read. |
 | Git panel/status | Partial | Status/branch list, request guard, debounced watcher refresh; no staging/commit. |
 | Search panel | Partial | Debounced literal workspace search, stale-response guard, grouped results, max 300. |
 | Android panel | Done | Tool config/redetect, devices, scrcpy, apps, files, build/install/launch. |

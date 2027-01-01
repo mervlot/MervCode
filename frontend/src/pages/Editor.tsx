@@ -6,6 +6,13 @@ import { lintOnSave } from "../editor/lint";
 import { applyLanguageFeatures } from "../editor/monaco/apply";
 import { setupMonaco } from "../editor/monaco/setup";
 import { toModelOptions, toMonacoOptions } from "../editor/monaco/toMonacoOptions";
+import {
+  applyCursorState,
+  applyScrollState,
+  captureViewState,
+  type EditorViewState,
+  sameViewState,
+} from "../editor/viewState";
 import { debugLog } from "../lib/debug";
 import type { EditorSettings } from "../types";
 
@@ -31,7 +38,18 @@ interface EditorProps {
   getInitialContent?: () => string | undefined;
   rootPath?: string | undefined;
   active?: boolean | undefined;
+  /** Cursor/selection/scroll saved for this path in a previous session. Read
+   *  once at mount; a file opened later in the same session keeps whatever
+   *  the live editor already has. */
+  initialViewState?: EditorViewState | undefined;
+  /** Called (debounced) whenever the cursor or viewport moves, and once more
+   *  when this editor unmounts so closing a tab does not lose the position. */
+  onViewStateChange?: ((state: EditorViewState) => void) | undefined;
 }
+
+// Cursor and scroll events arrive per keystroke / per wheel tick; the
+// workspace registry is a JSON file, so a burst is coalesced into one write.
+const VIEW_STATE_SAVE_DEBOUNCE_MS = 250;
 
 export default function Editor({
   doc = "",
@@ -45,6 +63,8 @@ export default function Editor({
   getInitialContent,
   rootPath,
   active,
+  initialViewState,
+  onViewStateChange,
 }: EditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
@@ -57,6 +77,15 @@ export default function Editor({
   getInitialContentRef.current = getInitialContent;
   const initialContentRef = useRef<string | undefined>(undefined);
   const lastDocRef = useRef<string | undefined>(undefined);
+  // Captured once: the saved position belongs to the moment this editor was
+  // created, not to whatever the latest render happens to pass down.
+  const initialViewStateRef = useRef<EditorViewState | undefined>(initialViewState);
+  const lastViewStateRef = useRef<EditorViewState | undefined>(initialViewState);
+  // Scroll can only be applied once the container has been laid out, so a
+  // restored viewport waits for the first frame this tab is visible.
+  const pendingScrollRef = useRef<EditorViewState | undefined>(undefined);
+  const viewStateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onViewStateChangeRef = useRef(onViewStateChange);
   // Tracks which feature wiring is active for this editor. LSP/lint providers
   // are intentionally attached only while a tab is active; hidden tabs keep
   // their Monaco model but do not spawn/hold language-server documents. This
@@ -79,6 +108,10 @@ export default function Editor({
   useEffect(() => {
     settingsRef.current = settings;
   }, [settings]);
+
+  useEffect(() => {
+    onViewStateChangeRef.current = onViewStateChange;
+  }, [onViewStateChange]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: one editor instance per path; langKey/doc/theme/rootPath apply through their own effects below
   useEffect(() => {
@@ -117,6 +150,30 @@ export default function Editor({
 
       editorRef.current = editor;
       mlog(`editor instance created for ${path}`);
+
+      const restoredView = initialViewStateRef.current;
+      if (restoredView) {
+        applyCursorState(editor, restoredView);
+        pendingScrollRef.current = restoredView;
+        mlog(`restored view state for ${path}: ${restoredView.line}:${restoredView.column}`);
+      }
+
+      // Cursor/scroll -> workspace state. Coalesced, and skipped when nothing
+      // actually moved (a save, a tab switch or a re-render must not rewrite
+      // the registry).
+      const reportViewState = () => {
+        const next = captureViewState(editor);
+        if (sameViewState(next, lastViewStateRef.current)) return;
+        lastViewStateRef.current = next;
+        onViewStateChangeRef.current?.(next);
+      };
+      const scheduleViewState = () => {
+        if (viewStateTimerRef.current !== null) return;
+        viewStateTimerRef.current = setTimeout(() => {
+          viewStateTimerRef.current = null;
+          reportViewState();
+        }, VIEW_STATE_SAVE_DEBOUNCE_MS);
+      };
 
       // Save paths are the only moment file-on-disk linters (Checkstyle)
       // can see the user's latest edits, so nudge them once the write has
@@ -164,7 +221,10 @@ export default function Editor({
           line: e.position.lineNumber,
           column: e.position.column,
         });
+        scheduleViewState();
       });
+
+      const scrollSub = editor.onDidScrollChange(scheduleViewState);
 
       const changeSub = model.onDidChangeContent(() => {
         // Keep this handler allocation-free: it runs on every keystroke, so
@@ -214,7 +274,14 @@ export default function Editor({
         if (autoSaveTimerRef.current) {
           clearTimeout(autoSaveTimerRef.current);
         }
+        // Closing a tab is the last chance to record where the cursor was.
+        if (viewStateTimerRef.current !== null) {
+          clearTimeout(viewStateTimerRef.current);
+          viewStateTimerRef.current = null;
+          reportViewState();
+        }
         changeSub.dispose();
+        scrollSub.dispose();
         blurSub.dispose();
         window.removeEventListener("blur", windowBlurHandler);
         editor.dispose();
@@ -281,6 +348,11 @@ export default function Editor({
         `syncing model content for ${path} (model=${model.getValue().length}B, doc prop=${doc.length}B)`,
       );
       model.setValue(doc);
+      // A full-buffer replace drops the cursor back to the top of the file;
+      // put it back where the user was reading.
+      const editor = editorRef.current;
+      const last = lastViewStateRef.current;
+      if (editor && last) applyCursorState(editor, last);
     }
   }, [doc, path]);
 
@@ -310,6 +382,11 @@ export default function Editor({
     // has actually taken effect before measuring it.
     const raf = requestAnimationFrame(() => {
       editor.layout();
+      const pending = pendingScrollRef.current;
+      if (pending) {
+        pendingScrollRef.current = undefined;
+        applyScrollState(editor, pending);
+      }
       editor.focus();
     });
     return () => cancelAnimationFrame(raf);

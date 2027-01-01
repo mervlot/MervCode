@@ -25,6 +25,7 @@ import WorkbenchTitleBar from "../components/editor/WorkbenchTitleBar";
 import { useTheme } from "../contexts/ThemeContext";
 import { detectLang } from "../editor/detectLang.js";
 import { disposeAllConnections } from "../editor/lsp/connectionRegistry";
+import type { EditorViewState } from "../editor/viewState";
 import { useEditorSettings } from "../hooks/useEditorSettings";
 import useFileOps from "../hooks/useFileOps";
 import useTabManager from "../hooks/useTabManager";
@@ -179,6 +180,10 @@ function mergeRestoredTabs(
   return merged;
 }
 
+// Cursor/scroll moves are already debounced inside each editor; this slower
+// net coalesces a burst across tabs into a single registry write.
+const VIEW_STATE_PERSIST_DEBOUNCE_MS = 800;
+
 export default function Home() {
   const [tabs, setTabs] = useState<FileTab[]>([]);
   const [activePath, setActivePath] = useState<string | null>(null);
@@ -200,6 +205,10 @@ export default function Home() {
   const [savedContent, setSavedContent] = useState<Record<string, string>>({});
   const [liveContent, setLiveContent] = useState<Record<string, string>>({});
   const editorRefs = useRef<Record<string, monaco.editor.IStandaloneCodeEditor>>({});
+  // Cursor/selection/scroll per file path, mirrored into workspaces.json. A
+  // ref, not state: it changes on every keystroke and must not re-render.
+  const editorStateRef = useRef<Record<string, EditorViewState>>({});
+  const viewStatePersistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [cursor, setCursor] = useState({ line: 1, column: 1 });
   const liveContentRef = useRef(liveContent);
   const savedContentRef = useRef(savedContent);
@@ -318,16 +327,52 @@ export default function Home() {
   const buildTabsSnapshot = useCallback((): FileTab[] => {
     const live = liveContentRef.current;
     const saved = savedContentRef.current;
-    return tabsRef.current.map((tab) => {
+    const snapshot: FileTab[] = [];
+    for (const tab of tabsRef.current) {
+      // A placeholder tab has no buffer yet; persisting it would restore an
+      // empty editor for a file that was never read.
+      if (tab.loading) continue;
       const buffer = live[tab.path];
       const dirty = typeof buffer === "string" && buffer !== saved[tab.path];
-      if (dirty) return { ...tab, content: buffer };
-      if (tab.content === undefined) return tab;
+      if (dirty) {
+        snapshot.push({ ...tab, content: buffer });
+        continue;
+      }
+      if (tab.content === undefined) {
+        snapshot.push(tab);
+        continue;
+      }
       // Drop the snapshot content entirely (clean tabs are re-read from disk).
       const { content: _content, ...rest } = tab;
-      return rest;
-    });
+      snapshot.push(rest);
+    }
+    return snapshot;
   }, []);
+
+  // One snapshot builder for every save path (debounced, folder toggle, tab
+  // close, page hide, workspace switch): tabs, expanded folders, the active
+  // file and the per-file editor view state travel together, so a save
+  // triggered by one of them can never drop the others.
+  const persistWorkspaceState = useCallback(
+    (options: { updateLastRoot?: boolean; openDirs?: string[] } = {}) => {
+      const root = workspaceRootRef.current;
+      if (!root || hydratedWorkspacePathRef.current !== root.path) return Promise.resolve();
+      return saveProjectState(
+        {
+          rootPath: root.path,
+          name: root.name || projectNameFromPath(root.path),
+          tabs: buildTabsSnapshot(),
+          openDirs: options.openDirs ?? explorerOpenDirsRef.current,
+          ...(activePathRef.current ? { activePath: activePathRef.current } : {}),
+          editorState: { ...editorStateRef.current },
+        },
+        options.updateLastRoot === false ? { updateLastRoot: false } : {},
+      ).catch((error) => {
+        console.warn("Failed to persist workspace state", error);
+      });
+    },
+    [buildTabsSnapshot],
+  );
 
   useEffect(() => {
     const handler = (event: Event) => {
@@ -385,6 +430,7 @@ export default function Home() {
         const mergedPaths = new Set(merged.map((t) => t.path));
         const restoredDirs = Array.isArray(restored.openDirs) ? restored.openDirs : [];
 
+        editorStateRef.current = restored.editorState ?? {};
         explorerOpenDirsRef.current = restoredDirs;
         setExplorerOpenDirs(restoredDirs);
         setTabs(merged);
@@ -438,21 +484,11 @@ export default function Home() {
     (nextOpenDirs: string[]) => {
       explorerOpenDirsRef.current = nextOpenDirs;
       setExplorerOpenDirs(nextOpenDirs);
-      const root = workspaceRootRef.current;
-      if (!root || hydratedWorkspacePathRef.current !== root.path) return;
       // Persist folder expansion immediately (still serialized in persistence)
       // so closing or switching workspaces right after a toggle cannot lose it.
-      void saveProjectState({
-        rootPath: root.path,
-        name: root.name || projectNameFromPath(root.path),
-        tabs: buildTabsSnapshot(),
-        openDirs: nextOpenDirs,
-        ...(activePathRef.current ? { activePath: activePathRef.current } : {}),
-      }).catch((error) => {
-        console.warn("Failed to persist workspace state", error);
-      });
+      void persistWorkspaceState({ openDirs: nextOpenDirs });
     },
-    [buildTabsSnapshot],
+    [persistWorkspaceState],
   );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the callback reads refs; these deps are the trigger for the debounced persist
@@ -460,22 +496,37 @@ export default function Home() {
     if (workspacePersistTimerRef.current) clearTimeout(workspacePersistTimerRef.current);
     workspacePersistTimerRef.current = setTimeout(() => {
       workspacePersistTimerRef.current = null;
-      const root = workspaceRootRef.current;
-      if (!root || hydratedWorkspacePathRef.current !== root.path) return;
-      void saveProjectState({
-        rootPath: root.path,
-        name: root.name || projectNameFromPath(root.path),
-        tabs: buildTabsSnapshot(),
-        openDirs: explorerOpenDirsRef.current,
-        ...(activePathRef.current ? { activePath: activePathRef.current } : {}),
-      }).catch((error) => {
-        console.warn("Failed to persist workspace state", error);
-      });
+      void persistWorkspaceState();
     }, 300);
     return () => {
       if (workspacePersistTimerRef.current) clearTimeout(workspacePersistTimerRef.current);
     };
-  }, [tabs, activePath, workspaceRoot, hydratedWorkspacePath, buildTabsSnapshot]);
+  }, [tabs, activePath, workspaceRoot, hydratedWorkspacePath, persistWorkspaceState]);
+
+  // Cursor/scroll moved in a tab's editor: remember it for that path and let
+  // the debounced save above (or this slower net) write it out.
+  const handleViewStateChange = useCallback(
+    (path: string, state: EditorViewState) => {
+      editorStateRef.current[path] = state;
+      if (viewStatePersistTimerRef.current !== null) return;
+      viewStatePersistTimerRef.current = setTimeout(() => {
+        viewStatePersistTimerRef.current = null;
+        void persistWorkspaceState();
+      }, VIEW_STATE_PERSIST_DEBOUNCE_MS);
+    },
+    [persistWorkspaceState],
+  );
+
+  const getInitialViewState = useCallback((path: string) => editorStateRef.current[path], []);
+
+  useEffect(
+    () => () => {
+      if (viewStatePersistTimerRef.current !== null) {
+        clearTimeout(viewStatePersistTimerRef.current);
+      }
+    },
+    [],
+  );
 
   // Keep open, unmodified tabs in sync with files changed outside the editor
   // (git checkout, another editor, a script). Dirty tabs are never clobbered.
@@ -574,22 +625,13 @@ export default function Home() {
 
   useEffect(() => {
     const flush = () => {
-      const root = workspaceRootRef.current;
-      if (root && hydratedWorkspacePathRef.current === root.path) {
-        void saveProjectState({
-          rootPath: root.path,
-          name: root.name || projectNameFromPath(root.path),
-          tabs: buildTabsSnapshot(),
-          openDirs: explorerOpenDirsRef.current,
-          ...(activePathRef.current ? { activePath: activePathRef.current } : {}),
-        }).catch(() => {});
-      }
+      void persistWorkspaceState();
       disposeAllConnections();
       void StopLSPBridge().catch(() => {});
     };
     window.addEventListener("pagehide", flush);
     return () => window.removeEventListener("pagehide", flush);
-  }, [buildTabsSnapshot]);
+  }, [persistWorkspaceState]);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -651,16 +693,7 @@ export default function Home() {
       if (previousRoot && !sameRoot && hydratedWorkspacePathRef.current === previousRoot.path) {
         // Flush the outgoing project with its latest folder state; keep
         // last-root handling with the explorer's open/close logic.
-        void saveProjectState(
-          {
-            rootPath: previousRoot.path,
-            name: previousRoot.name || projectNameFromPath(previousRoot.path),
-            tabs: buildTabsSnapshot(),
-            openDirs: explorerOpenDirsRef.current,
-            ...(activePathRef.current ? { activePath: activePathRef.current } : {}),
-          },
-          { updateLastRoot: false },
-        ).catch(() => {});
+        void persistWorkspaceState({ updateLastRoot: false });
       }
       workspaceRootRef.current = root;
       setWorkspaceRoot(root);
@@ -681,7 +714,7 @@ export default function Home() {
       setHydratedWorkspacePath(null);
       workspaceHydrationRootRef.current = null;
     },
-    [buildTabsSnapshot],
+    [persistWorkspaceState],
   );
 
   const openFolder = useCallback(() => {
@@ -991,6 +1024,9 @@ export default function Home() {
             dirtyKey={dirtyKey}
             onOpenFolder={openFolder}
             rootPath={workspaceRoot?.path}
+            getInitialViewState={getInitialViewState}
+            onViewStateChange={handleViewStateChange}
+            restoring={workspaceRoot !== null && hydratedWorkspacePath !== workspaceRoot.path}
           />
         </WorkbenchShell>
       </div>
