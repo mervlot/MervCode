@@ -5,6 +5,41 @@ records what the audit established and what was added to `docs/`. It is **not** 
 product release history — the application has no embedded versioning, and no
 git tags were used to produce this document.
 
+## Update: 2026-12-30 recent projects open from the window, and Exit project shows it at once
+
+*"recemnt isnt working in the modal and the exit project shpould show the project
+modal as soon as it is clicked so that you can enter recent or create a new one"*.
+
+`Home` used to return `<ProjectPicker />` *instead of* the workbench whenever the
+window was up. That unmounted `ExplorerPanel`, and the explorer is what consumes
+the window's requests: `openRootRequest` (recent list, *New project*, *Open
+folder*) and `closeProjectRequest` (*Exit project*). So a recent did nothing and
+*Exit project* only raised the window after the folder had closed.
+
+- The window is now an overlay (`fixed inset-0 z-[60]`) drawn over the workbench,
+  which stays mounted underneath.
+- `shouldShowPicker({ pickerOpen, hasWorkspace, rootLoading })` in
+  `lib/projects.ts` owns the visibility rule: raised explicitly, or no project
+  and nothing being restored.
+- `openProject` sets `rootLoading` (no flash between the click and the workspace
+  appearing), switches to the Explorer tab - the explorer is the component that
+  reads the folder, and it only exists on that tab - and un-collapses the
+  sidebar.
+- `exitProject` raises the window immediately and tears the project down from
+  `Home` itself: clear the stored last root, `StopWatcher()`, drop the
+  workspace root. It no longer depends on a mounted explorer.
+- The title bar keeps its polished pill and carries the one branding mark that
+  uses Ice Blue: a small dot between the file name and the workspace name.
+  (`main` had dropped it in "Polish title bar search pill" while
+  `tokens.test.ts` still pinned it, so the palette test was red; the mark is
+  back, the pinned budget is unchanged.)
+
+**Tests.** New `src/test/home-projects.test.tsx` (3 tests): a recent opens from
+the window over a live workbench; a recent opens even when the explorer tab is
+not showing; *Exit project* shows the window at once and stops the watcher.
+`projects.test.ts` gained 3 `shouldShowPicker` cases (11 total).
+17 files / 115 frontend tests, typecheck and build green.
+
 ## Update: 2026-12-30 the project window closes on Escape and on an outside click
 
 *"let excape or clicking outside the box close the modal"*.

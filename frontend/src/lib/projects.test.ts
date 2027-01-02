@@ -8,6 +8,7 @@ import {
   projectTypeMeta,
   relativeTime,
   sanitizeProjectName,
+  shouldShowPicker,
 } from "./projects";
 
 /**
@@ -85,6 +86,36 @@ describe("the activity bar follows the project type", () => {
         expect(tabs).not.toContain(unused);
       }
     }
+  });
+});
+
+describe("when the project window is up", () => {
+  it("is up when it was raised, or when there is no project and nothing is loading", () => {
+    expect(shouldShowPicker({ pickerOpen: true, hasWorkspace: true, rootLoading: false })).toBe(
+      true,
+    );
+    expect(shouldShowPicker({ pickerOpen: true, hasWorkspace: false, rootLoading: false })).toBe(
+      true,
+    );
+    expect(shouldShowPicker({ pickerOpen: false, hasWorkspace: false, rootLoading: false })).toBe(
+      true,
+    );
+  });
+
+  it("waits while a saved workspace is still being restored", () => {
+    expect(shouldShowPicker({ pickerOpen: false, hasWorkspace: false, rootLoading: true })).toBe(
+      false,
+    );
+  });
+
+  it("stays down while a project is open and nobody raised it", () => {
+    expect(shouldShowPicker({ pickerOpen: false, hasWorkspace: true, rootLoading: false })).toBe(
+      false,
+    );
+    // Exit project raises it, and it stays up while the folder finishes closing.
+    expect(shouldShowPicker({ pickerOpen: true, hasWorkspace: true, rootLoading: true })).toBe(
+      true,
+    );
   });
 });
 

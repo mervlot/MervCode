@@ -62,9 +62,11 @@ panel, status bar, dialogs, and command palette, and owns most cross-cutting sta
    also stops the previous watcher).
 5. On changes (debounced 250 ms), persist tabs, active path, open directories,
    per-file editor view state, and `projectType`.
-6. "Exit project" asks the explorer to close the folder (`closeProjectRequest`),
-   which stops the watcher and clears the stored last root - so the next launch
-   lands on the project window.
+6. "Exit project" raises the project window at once and tears the project down
+   from `Home` itself - clear the stored last root, stop the watcher
+   (`StopWatcher`), drop the workspace root - so it does not wait for the
+   explorer, which may not be mounted (the Projects tab is the button's home).
+   The next launch lands on the project window.
 
 Tabs without a loaded project are still usable for single-file editing, but
 workspace-level features (search, git, project-root LSP) depend on a root.
@@ -85,6 +87,11 @@ are predefined - Go, Java, Kotlin, Android - plus "folder" for anything else.
   an Android app; none for a folder).
 - The **project window** (`ProjectPicker`) is a single flat dialog: a generator
   list, a Name/Location form with the folder name previewed, and a recent list.
+  It is drawn as a `fixed inset-0 z-[60]` overlay *over* the workbench rather
+  than instead of it, so the explorer stays mounted and can act on the window's
+  requests (open a recent, open a folder, close on exit). `shouldShowPicker`
+  decides when it is up: raised from the sidebar, or no project and nothing
+  being restored; `openProject` holds it back until the folder has loaded.
   It has no logo and no subtitle; long scaffold lists wrap instead of widening
   the panel. Raised over an open project it closes on Escape, on a click outside
   the panel, or from its close button; with no project open it is the app, so

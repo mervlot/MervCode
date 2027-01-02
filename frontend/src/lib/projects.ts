@@ -103,6 +103,22 @@ export function panelsForProjectType(id: string | null | undefined): string[] {
 }
 
 /**
+ * When the project window is up.
+ *
+ * It is raised explicitly (sidebar's New project / Switch project, or Exit
+ * project) or it is the app itself - no project open and nothing being
+ * restored. While a saved workspace is still being read the window waits, so
+ * it never flashes over a workspace that is about to appear.
+ */
+export function shouldShowPicker(state: {
+  pickerOpen: boolean;
+  hasWorkspace: boolean;
+  rootLoading: boolean;
+}): boolean {
+  return state.pickerOpen || (!state.hasWorkspace && !state.rootLoading);
+}
+
+/**
  * Mirrors Go's `sanitizeFolderName`: what the new project's folder will
  * actually be called, so the picker can show it before anything is created.
  */
