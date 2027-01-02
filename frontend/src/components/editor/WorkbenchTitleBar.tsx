@@ -91,7 +91,12 @@ export default function WorkbenchTitleBar({
             <Search size={13} className="pointer-events-none absolute left-2.5 shrink-0" />
             <span className="min-w-0 truncate text-center">{title}</span>
             {workspaceName && (
-              <span className="hidden shrink-0 text-faint sm:inline">— {workspaceName}</span>
+              // The one branding detail in the shell that carries Ice Blue: the
+              // mark that separates the file from the folder it lives in.
+              <span className="hidden shrink-0 items-center gap-1.5 sm:inline-flex">
+                <span className="size-1 rounded-full bg-ice" aria-hidden />
+                <span className="text-faint">{workspaceName}</span>
+              </span>
             )}
           </Button>
         </div>

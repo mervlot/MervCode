@@ -4,14 +4,14 @@
 
 ### Frontend — Vitest + Testing Library (jsdom)
 
-16 files, 109 tests. Run with `pnpm --dir frontend run test` (watch mode:
+17 files, 115 tests. Run with `pnpm --dir frontend run test` (watch mode:
 `pnpm --dir frontend run test:watch`). `vitest.config.ts` aliases `monaco-editor`
 to `src/test/monaco-stub.ts`, so tests never boot a real editor.
 
 | File | Tests | Coverage |
 | --- | --- | --- |
 | `src/lib/tokens.test.ts` | 13 | Palette ↔ `index.css` parity for every mirrored custom property; hover/active/selection never lean blue; Ice Blue is the only blue in the chrome; the focus ring is Ice Blue; ink on an accent fill clears 4.5:1; no `*-ice` class outside the nine files allowed to use it; `hex8`. |
-| `src/lib/projects.test.ts` | 8 | Type ids, panels per type (Android → jvm + android), activity-bar composition per type, folder-name sanitising (mirrors Go), relative time. |
+| `src/lib/projects.test.ts` | 11 | Type ids, panels per type (Android → jvm + android), activity-bar composition per type, folder-name sanitising (mirrors Go), relative time, `shouldShowPicker` (raised explicitly / no project / held while a saved workspace is still being read). |
 | `src/lib/theme.test.ts` | 5 | `#rrggbb` → rgb triple, window background `#0a0907` ↔ `10,9,7`, light `#ede8e0`, storage key, theme guard. |
 | `src/lib/persistence.test.ts` | 7 | Project-state load/save and normalisation of missing fields (`openDirs`, `toolchains`, `editorState`, `projectType`). |
 | `src/editor/viewState.test.ts` | 11 | Per-file cursor/selection/scroll/fold normalisation (drops collapsed selections, no invented column). |
@@ -19,6 +19,7 @@ to `src/test/monaco-stub.ts`, so tests never boot a real editor.
 | `src/test/editor-save-stability.test.tsx` | 2 | A clean save re-renders nothing; the dirty dot cross-fades instead of swapping nodes. |
 | `src/test/project-picker.test.tsx` | 11 | Recent list, create flow with folder preview, an error that keeps the form, open-folder detection, no logo/subtitle, a long scaffold list wraps instead of overflowing, Escape/outside-click/close-button dismissal (and no dismissal when no project is behind it). |
 | `src/test/projects-panel.test.tsx` | 5 | Sidebar Projects tab: every action, type chips, recents, disabled Exit with no project. |
+| `src/test/home-projects.test.tsx` | 3 | The window over a live workbench: a recent project opens from it, a recent opens even when the explorer tab is not showing (the request is not lost), and *Exit project* shows the window at once while the watcher is stopped behind it. |
 | `src/test/activity-bar.test.tsx` | 5 | Colour-only rail, Ice Blue rule on the open view, panels per project type. |
 | `src/editor/lint/runner.test.ts` | 1 | Published diagnostics are not re-published unchanged. |
 | `src/editor/lsp/capabilities.test.ts` | 6 | Capability gating from the server's advertised providers. |

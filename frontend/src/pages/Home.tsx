@@ -14,6 +14,7 @@ import {
   SetProjectType,
   SetUnsavedCount,
   StopLSPBridge,
+  StopWatcher,
 } from "../../wailsjs/go/main/App";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
 import ActivityBar from "../components/editor/ActivityBar";
@@ -40,9 +41,15 @@ import {
   loadLastRootPath,
   loadProjectState,
   projectNameFromPath,
+  saveLastRootPath,
   saveProjectState,
 } from "../lib/persistence.js";
-import { normalizeProjectTypeId, type ProjectSummary, type ProjectTypeId } from "../lib/projects";
+import {
+  normalizeProjectTypeId,
+  type ProjectSummary,
+  type ProjectTypeId,
+  shouldShowPicker,
+} from "../lib/projects";
 import type { FileTab, WorkspaceRoot } from "../types";
 import { sideBarTabsFor } from "../vars/sideBarTabs";
 import { buildShellCommands } from "../workbench/commands";
@@ -795,8 +802,15 @@ export default function Home() {
 
   const openProject = useCallback((rootPath: string, type?: string) => {
     setPicker({ open: false, mode: "list" });
+    // Hold the window back until the explorer has read the folder, so it does
+    // not flash for a frame between the click and the workspace appearing.
+    setRootLoading(true);
     typeChosenRef.current = type !== undefined;
     if (type !== undefined) setProjectType(normalizeProjectTypeId(type));
+    // The explorer only exists while its tab is showing, and it is what reads
+    // the folder - so switch to it before asking.
+    setActiveTab("explorer");
+    setSidebarCollapsed(false);
     setOpenRootRequest((prev) => ({ path: rootPath, nonce: (prev?.nonce ?? 0) + 1 }));
   }, []);
 
@@ -817,10 +831,17 @@ export default function Home() {
   }, [openProject]);
 
   const exitProject = useCallback(() => {
-    setPicker({ open: false, mode: "list" });
+    // Show the window immediately, and do the teardown here rather than waiting
+    // for the explorer: the Projects tab is the one you click this from, and
+    // the explorer is not mounted while another sidebar tab is showing.
+    setPicker({ open: true, mode: "list" });
+    saveLastRootPath(null);
+    void StopWatcher().catch(() => undefined);
+    handleWorkspaceRootChange(null);
+    // An explorer that *is* mounted clears its own tree from this.
     setCloseProjectRequest((n) => n + 1);
     refreshProjects();
-  }, [refreshProjects]);
+  }, [handleWorkspaceRootChange, refreshProjects]);
 
   const handleCloseProjectHandled = useCallback(() => setCloseProjectRequest(0), []);
 
@@ -1042,24 +1063,19 @@ export default function Home() {
     ],
   );
 
-  // No project open - first launch, or after "Exit project" - the window
-  // becomes the project picker. While a saved workspace is still being read
-  // the picker waits, so it never flashes over a restoring workspace.
-  const showPicker = workspaceRoot === null ? !rootLoading : picker.open;
-  if (showPicker) {
-    return (
-      <ProjectPicker
-        projects={projects}
-        initialMode={picker.mode}
-        // Raised from the sidebar over an open project: Escape, an outside
-        // click or the close button go back to the workbench. With no project
-        // open the window *is* the app, so there is nothing to dismiss to.
-        onDismiss={workspaceRoot ? () => setPicker({ open: false, mode: "list" }) : undefined}
-        onOpenProject={openProject}
-        onCreateProject={createProject}
-      />
-    );
-  }
+  // No project open - first launch, or after "Exit project" - or raised from
+  // the sidebar: the project window is up. While a saved workspace is still
+  // being read it waits, so it never flashes over a restoring workspace.
+  //
+  // It is drawn *over* the workbench, not instead of it: the explorer has to
+  // stay mounted to consume an open-folder request (that is what makes the
+  // recent list and "create" work from the window) and to close the folder on
+  // "Exit project".
+  const showPicker = shouldShowPicker({
+    pickerOpen: picker.open,
+    hasWorkspace: workspaceRoot !== null,
+    rootLoading,
+  });
 
   return (
     <>
@@ -1198,6 +1214,20 @@ export default function Home() {
         </WorkbenchShell>
       </div>
 
+      {showPicker && (
+        <div className="fixed inset-0 z-[60]">
+          <ProjectPicker
+            projects={projects}
+            initialMode={picker.mode}
+            // Raised over an open project: Escape, an outside click or the
+            // close button go back to the workbench. With no project open the
+            // window *is* the app, so there is nothing to dismiss to.
+            onDismiss={workspaceRoot ? () => setPicker({ open: false, mode: "list" }) : undefined}
+            onOpenProject={openProject}
+            onCreateProject={createProject}
+          />
+        </div>
+      )}
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
