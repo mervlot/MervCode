@@ -1246,6 +1246,8 @@ export namespace main {
 	    jdks: JDKInfo[];
 	    selectedJdk?: JDKInfo;
 	    jdkError?: string;
+	    jdtlsRunJdk?: JDKInfo;
+	    jdtlsRequiredJava?: number;
 	    jdtlsAvailable: boolean;
 	    jdtlsError?: string;
 	    kotlinAvailable: boolean;
@@ -1262,6 +1264,8 @@ export namespace main {
 	        this.jdks = this.convertValues(source["jdks"], JDKInfo);
 	        this.selectedJdk = this.convertValues(source["selectedJdk"], JDKInfo);
 	        this.jdkError = source["jdkError"];
+	        this.jdtlsRunJdk = this.convertValues(source["jdtlsRunJdk"], JDKInfo);
+	        this.jdtlsRequiredJava = source["jdtlsRequiredJava"];
 	        this.jdtlsAvailable = source["jdtlsAvailable"];
 	        this.jdtlsError = source["jdtlsError"];
 	        this.kotlinAvailable = source["kotlinAvailable"];

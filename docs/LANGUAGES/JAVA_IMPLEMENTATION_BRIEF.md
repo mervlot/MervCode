@@ -65,6 +65,52 @@ Frontend (TS/React):
 - Selection: project `org.gradle.java.home` > config JDKPath > JAVA_HOME > PATH > discovered best.
 - `mergeEnv()` replaces existing `JAVA_HOME`/`PATH` entries (avoids duplicate env key issues).
 
+## Launching JDTLS
+
+`ResolveJDTLS` (`jdtls.go`) mirrors the official `jdtls` launcher
+(`org.eclipse.jdt.ls.product/scripts/jdtls.py`):
+
+- `-Declipse.application=org.eclipse.jdt.ls.core.id1`, `-Dosgi.bundles.defaultStartLevel=4`,
+  `-Declipse.product=org.eclipse.jdt.ls.core.product`, `-Dlog.level=WARNING`
+- `-Dosgi.checkConfiguration=true`, `-Dosgi.sharedConfiguration.area=<bundled config_<platform>>`,
+  `-Dosgi.sharedConfiguration.area.readOnly=true`, `-Dosgi.configuration.cascaded=true`
+- `-Xms1G -Xmx1G`, `--add-modules=ALL-SYSTEM`, `--add-opens java.base/java.util=ALL-UNNAMED`,
+  `--add-opens java.base/java.lang=ALL-UNNAMED` - all before `-jar`
+- `-Djdk.xml.maxGeneralEntitySizeLimit=0 -Djdk.xml.totalEntitySizeLimit=0` when the
+  server runs on JDK 24+ (otherwise large Maven POMs fail with "DOCTYPE is disallowed")
+- `-jar <plugins>/org.eclipse.equinox.launcher_*.jar`, `-data <per-project workspace>`
+
+The bundled `config_<platform>` is passed as a **read-only shared configuration
+area**, never as `-configuration`: with `-configuration` JDTLS writes its own
+state into that directory, which fails on a read-only install (an installed app
+bundle) and can leave a half-written `config.ini` for the next launch.
+
+**The server JDK is not the project JDK.** JDTLS 1.44+ needs Java 21 to run, and
+recent bundles declare `JavaSE-25` in their manifests (the failure is
+`Application org.eclipse.jdt.ls.core.id1 could not be found in the registry`,
+exit 13, during OSGi resolution). `jdtlsMinJava` reads the highest
+`Bundle-RequiredExecutionEnvironment` / `osgi.ee` requirement out of
+`plugins/*.jar` (cached per runtime dir), and `resolveJDTLSRunJDK` picks the
+first installed JDK that satisfies it, in `jdkCandidates` order (configured,
+`JAVA_HOME`, `PATH`, then discovered). A project can still compile against 17;
+the server just needs its own JDK. When nothing qualifies the error names the
+requirement and the JDKs that were found, instead of "java is not installed".
+
+## Eclipse project model for folders without a build file
+
+JDTLS understands Maven, Gradle and Eclipse metadata. A folder with none of
+them becomes an *invisible project*: no source folders, no output folder, no
+classpath beyond the default project - which reads as "the language server is
+half broken". MervCode's Java/Kotlin demos ship without a build file on purpose
+(no network round trip before the first completion), so `lsp_bridge.go` calls
+`ensureJVMEclipseProjectModel` (`jvm_project_model.go`) before starting the
+server: for a registered MervCode Java/Kotlin project with no `pom.xml` /
+`build.gradle*` / `.project`, it writes `.project` (java nature + `javabuilder`)
+and `.classpath` (`src/main/java`, `src/main/kotlin`, ... or `.` for the
+default-package demos, the JRE container, and `build/classes/java/main` as
+output). Generated files carry a header, are never rewritten when unchanged, and
+a hand-written `.project` or an authoritative build file is never touched.
+
 ## JDTLS Java settings (current)
 
 `jdtlsJavaSettings(projectRoot)` builds one map, returned to the frontend both

@@ -408,6 +408,11 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
                 <span className={env?.jdtlsAvailable ? "text-success" : "text-danger"}>
                   {env?.jdtlsAvailable ? "available" : "missing"}
                 </span>
+                {/* The server runs on its own JDK - it may differ from the
+                    project JDK above, and it has a floor of its own. */}
+                {env?.jdtlsRequiredJava ? (
+                  <span className="text-faint"> · needs JDK {env.jdtlsRequiredJava}+</span>
+                ) : null}
               </div>
               <div>
                 Kotlin LSP:{" "}
@@ -416,8 +421,19 @@ export default function JvmPanel({ onBack, rootPath }: JvmPanelProps) {
                 </span>
               </div>
             </div>
+            {env?.jdtlsRunJdk && (
+              <div className="space-y-1">
+                <div className="text-[11.5px] text-tertiary">
+                  Language server JDK:{" "}
+                  <span className="text-primary">
+                    {env.jdtlsRunJdk.vendor || "JDK"} {env.jdtlsRunJdk.version}
+                  </span>
+                </div>
+                <PathValue label="Server JDK home" value={env.jdtlsRunJdk.home} />
+              </div>
+            )}
             {env?.jdtlsError && (
-              <div className="text-[11.5px] text-danger">JDTLS: {env.jdtlsError}</div>
+              <div className="text-[11.5px] break-words text-danger">JDTLS: {env.jdtlsError}</div>
             )}
             {env?.kotlinError && (
               <div className="text-[11.5px] text-danger">Kotlin: {env.kotlinError}</div>

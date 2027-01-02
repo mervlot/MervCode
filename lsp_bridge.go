@@ -307,6 +307,12 @@ func (a *App) handleLSPWebSocket(w http.ResponseWriter, r *http.Request) {
 		if err := ensureKPMJVMProjectModel(sess.root); err != nil {
 			log.Printf("[LSP bridge] KPM project model generation for %s at %s failed (continuing): %v", sess.lang, sess.root, err)
 		}
+		// A plain MervCode Java/Kotlin project has no build file, which would
+		// leave JDTLS with an invisible project and no real classpath. Give it
+		// Eclipse metadata instead (jvm_project_model.go).
+		if err := ensureJVMEclipseProjectModel(sess.root); err != nil {
+			log.Printf("[LSP bridge] Eclipse project model generation for %s at %s failed (continuing): %v", sess.lang, sess.root, err)
+		}
 	}
 
 	var resolvedCmd string
