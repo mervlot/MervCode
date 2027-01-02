@@ -197,9 +197,18 @@ func (a *App) CheckLanguageTools(lang string) (*ToolStatus, error) {
 		status.LanguageInstalled = true
 	}
 
-	// Check LSP tool
+	// Check LSP tool. Java gets a reason instead of the bare command name:
+	// "java" as a missing tool reads as "Java is not installed", which is
+	// wrong when a JDK is present and simply too old for the server.
 	if tc.LSP != nil && !lspToolAvailable(tc.LSP) {
-		status.MissingTools = append(status.MissingTools, tc.LSP.Command)
+		name, hint := tc.LSP.Command, ""
+		if toolchainLang == "java" {
+			name, hint = jdtlsMissingTool()
+		}
+		status.MissingTools = append(status.MissingTools, name)
+		if hint != "" {
+			status.InstallHint = hint
+		}
 	}
 
 	// Check formatter tool
@@ -248,6 +257,21 @@ func (a *App) CheckLanguageTools(lang string) (*ToolStatus, error) {
 
 	log.Printf("[backend] CheckLanguageTools(%q toolchain=%q) -> runtimeInstalled=%t toolsInstalled=%t missing=%v autoInstallable=%t", lang, toolchainLang, status.LanguageInstalled, status.ToolsInstalled, status.MissingTools, status.AutoInstallable)
 	return status, nil
+}
+
+// jdtlsMissingTool explains why JDTLS cannot run, in the words the toolchain
+// prompt shows. Saying "java" is missing when a JDK is installed - just too old
+// for the server - is what sends someone off to install something they already
+// have.
+func jdtlsMissingTool() (string, string) {
+	runtimeDir := resolveJDTLSRuntimeDirOrEmpty()
+	if runtimeDir == "" {
+		return "JDTLS (bundled runtime)", "The bundled JDTLS runtime is missing. Restore runtime/java/jdtls or reinstall MervCode's runtime bundle."
+	}
+	if _, err := resolveJDTLSRunJDK(runtimeDir); err != nil {
+		return fmt.Sprintf("JDTLS (needs JDK %d+)", jdtlsRequiredJava(runtimeDir)), err.Error()
+	}
+	return "JDTLS", "The bundled JDTLS launcher or configuration is incomplete. Reinstall MervCode's runtime bundle."
 }
 
 func javaRuntimeHint(tc *LanguageToolchain) string {

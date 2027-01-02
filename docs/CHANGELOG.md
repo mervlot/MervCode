@@ -5,6 +5,56 @@ records what the audit established and what was added to `docs/`. It is **not** 
 product release history — the application has no embedded versioning, and no
 git tags were used to produce this document.
 
+## Update: 2026-12-30 the Java language server: launched the way the official script launches it
+
+*"fix the java lsp it just showing yellow lines... web search how to use the
+jdtsl or whate ever it called and integrate it well and fix all possible bugs"*.
+
+Three separate defects were making Java unreliable, all fixed against how the
+official `jdtls` launcher (`eclipse.jdt.ls/org.eclipse.jdt.ls.product/scripts/jdtls.py`)
+actually starts the server:
+
+1. **The server wrote into the application bundle.** `ResolveJDTLS` passed the
+   bundled `config_<platform>` as `-configuration`, which makes JDTLS write its
+   own state there - it fails on a read-only install and can leave a half-written
+   `config.ini` behind. The bundled config is now a *read-only shared
+   configuration area* (`-Dosgi.sharedConfiguration.area`,
+   `-Dosgi.sharedConfiguration.area.readOnly=true`,
+   `-Dosgi.configuration.cascaded=true`, `-Dosgi.checkConfiguration=true`), with
+   each project keeping its own configuration under its `-data` directory. The
+   JDK 24+ XML entity limits and `-Xms1G` are added too.
+2. **The server ran on the project's JDK.** JDTLS needs 21+ (25 for the newest
+   bundles); launching it on 17 dies during OSGi resolution with
+   "Application org.eclipse.jdt.ls.core.id1 could not be found in the registry"
+   (exit 13). `jdtlsMinJava` now reads the real requirement out of the bundled
+   manifests (`Bundle-RequiredExecutionEnvironment` / `osgi.ee`), cached per
+   runtime dir, and `resolveJDTLSRunJDK` picks the first installed JDK that
+   satisfies it (configured → JAVA_HOME → PATH → discovered). The project JDK is
+   unchanged and may still be 17.
+3. **A plain Java project had no project model.** No `pom.xml`/`build.gradle`
+   means an *invisible project*: no source folders, no output folder, no classpath
+   beyond the default project. `ensureJVMEclipseProjectModel` (`jvm_project_model.go`)
+   writes `.project`/`.classpath` for MervCode-registered Java/Kotlin projects that
+   have no build file and no `.project`, using `src/main/java`-style folders when
+   present and `.` for the default-package demos. Generated files are marked,
+   never rewritten when unchanged, and never touch a hand-written `.project` or a
+   Maven/Gradle project.
+
+**And the status reporting stopped lying.** "java" in the missing-tools list read
+as "Java is not installed" when a JDK was present but too old for the server.
+`CheckLanguageTools("java")` now names `JDTLS (needs JDK 21+)` and carries the
+reason; `JavaEnv` reports `jdtlsRunJdk` and `jdtlsRequiredJava`, and the Java &
+Kotlin panel shows which JDK runs the server, the requirement, and the real
+error.
+
+**Tests.** `jdtls_test.go`: manifest scan (execution environment, wrapped
+attribute, `osgi.ee` filter, manifest-less jar), `pickJDTLSRunJDK` (first
+candidate that satisfies the requirement; error names what was found), launch
+args (read-only shared config, no `-configuration`, JVM options before `-jar`,
+JDK 24 limits first and only on 24+). `jvm_project_model_test.go`: metadata
+written for a plain project, conventional source folders, well-formed XML,
+idempotent, skipped for Maven/Gradle/hand-written/foreign folders.
+`go vet` clean, all Go tests pass; frontend typecheck, 116 tests and build green.
 ## Update: 2026-12-30 demo projects, and Java stops crying wolf
 
 *"lets make the create new add demo projects leik hello world type shia nd umm

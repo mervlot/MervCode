@@ -227,9 +227,12 @@ func resolveJDKForProject(projectRoot string) (JDKInfo, error) {
 	return resolveJDK(cfg, local)
 }
 
-// resolveJDK picks the JDK to run language tooling. `extra` candidates are
-// tried first, in order, without being persisted.
-func resolveJDK(cfg JVMConfig, extra []string) (JDKInfo, error) {
+// jdkCandidates lists every JDK MervCode knows about, most-preferred first:
+// a project-local one, the configured path, JAVA_HOME, `java` on PATH, then
+// whatever was discovered on disk. Duplicates (same home) are dropped. The
+// order *is* the preference - callers pick the first candidate that satisfies
+// what they need (see resolveJDK and resolveJDTLSRunJDK).
+func jdkCandidates(cfg JVMConfig, extra []string) []JDKInfo {
 	var candidates []JDKInfo
 	seen := map[string]bool{}
 	add := func(j *JDKInfo) {
@@ -263,6 +266,13 @@ func resolveJDK(cfg JVMConfig, extra []string) (JDKInfo, error) {
 		}
 		add(&j)
 	}
+	return candidates
+}
+
+// resolveJDK picks the JDK to run language tooling. `extra` candidates are
+// tried first, in order, without being persisted.
+func resolveJDK(cfg JVMConfig, extra []string) (JDKInfo, error) {
+	candidates := jdkCandidates(cfg, extra)
 
 	if len(candidates) == 0 {
 		return JDKInfo{}, fmt.Errorf("no JDK found. Install a JDK 17+ (https://adoptium.net/) and either put `java` on PATH, set JAVA_HOME, or choose a JDK in Settings → Languages → Java")
@@ -282,6 +292,16 @@ func resolveJDK(cfg JVMConfig, extra []string) (JDKInfo, error) {
 		jvmLog.Warnf("selected JDK %s (%s) is older than 17; JDTLS may fail to start", candidates[0].Home, candidates[0].Version)
 	}
 	return candidates[0], nil
+}
+
+// describeJDKs renders a candidate list for an error message: "JDK 17 at
+// /usr/lib/jvm/17, JDK 11 at ...".
+func describeJDKs(candidates []JDKInfo) string {
+	parts := make([]string, 0, len(candidates))
+	for _, j := range candidates {
+		parts = append(parts, fmt.Sprintf("JDK %d at %s", j.Major, j.Home))
+	}
+	return strings.Join(parts, ", ")
 }
 
 // jdkRunRank scores a JDK for running the language server (lower is better).
