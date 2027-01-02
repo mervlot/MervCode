@@ -23,7 +23,7 @@ and does not depend on a disabled registration.
 | Recent projects | IMPLEMENTED | Backend registry sorted by update time; each entry carries a project type. |
 | Workspace restore | IMPLEMENTED | Tabs, open dirs, active path, per-file cursor/selection/scroll (`editorState`) and `projectType`. |
 | Multi-root workspace UI | PLANNED | Per-file root resolution exists; no UI. |
-| Project types (Go/Java/Kotlin/Android/folder) | IMPLEMENTED | `project_types.go`: `CreateProject` scaffolds the folder, `DetectProjectType` guesses from marker files, `SetProjectType`, `ListProjects`. |
+| Project types (Go/Java/Kotlin/Android/folder) | IMPLEMENTED | `project_types.go`: `CreateProject` scaffolds a small runnable demo per type (greeting + test/activity + `README.md`), `DetectProjectType` guesses from marker files, `SetProjectType`, `ListProjects`. |
 | Project window (no project open) | IMPLEMENTED | `ProjectPicker`: recent list, generator list + Name/Location form with the folder name previewed, Open folder with detection. Held back while a saved workspace is still loading; dismissible with Escape, an outside click or × when a project is open behind it. |
 | Projects sidebar tab | IMPLEMENTED | Current project, new/open/switch/exit, type chips, recent list. Exit closes the folder like Close Folder. |
 | Activity bar per project type | IMPLEMENTED | Four fixed tabs plus the panels the type needs (Go; Java & Kotlin; Java & Kotlin + Android); a plain folder shows none. |

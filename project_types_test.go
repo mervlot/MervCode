@@ -24,20 +24,33 @@ func TestCreateProjectScaffoldsEachPredefinedType(t *testing.T) {
 		{
 			projectType: ProjectTypeGo,
 			name:        "hello world",
-			wantFiles:   []string{"go.mod", "main.go"},
-			wantInFile:  map[string]string{"go.mod": "module hello-world", "main.go": "Hello from hello world!"},
+			wantFiles:   []string{"go.mod", "main.go", "main_test.go", "README.md"},
+			wantInFile: map[string]string{
+				"go.mod":       "module hello-world",
+				"main.go":      `"Hello from %s!"`,
+				"main_test.go": "func TestGreeting(t *testing.T)",
+				"README.md":    "go run . Ada",
+			},
 		},
 		{
 			projectType: ProjectTypeJava,
 			name:        "demo-app",
-			wantFiles:   []string{"Main.java"},
-			wantInFile:  map[string]string{"Main.java": "public class DemoApp"},
+			wantFiles:   []string{"Main.java", "Greeting.java", "README.md"},
+			wantInFile: map[string]string{
+				"Main.java":     "public final class DemoApp",
+				"Greeting.java": `"Hello from " + name + "!"`,
+				"README.md":     "javac DemoApp.java Greeting.java",
+			},
 		},
 		{
 			projectType: ProjectTypeKotlin,
 			name:        "demo",
-			wantFiles:   []string{"Main.kt"},
-			wantInFile:  map[string]string{"Main.kt": "fun main()"},
+			wantFiles:   []string{"Main.kt", "Greeting.kt", "README.md"},
+			wantInFile: map[string]string{
+				"Main.kt":     "fun main(args: Array<String>)",
+				"Greeting.kt": `"Hello from $name!"`,
+				"README.md":   "kotlinc Main.kt Greeting.kt",
+			},
 		},
 		{
 			projectType: ProjectTypeAndroid,
@@ -45,6 +58,8 @@ func TestCreateProjectScaffoldsEachPredefinedType(t *testing.T) {
 			wantFiles: []string{
 				"settings.gradle.kts",
 				"build.gradle.kts",
+				"gradle.properties",
+				"README.md",
 				filepath.Join("app", "build.gradle.kts"),
 				filepath.Join("app", "src", "main", "AndroidManifest.xml"),
 				filepath.Join("app", "src", "main", "java", "com", "example", "myapp", "MainActivity.kt"),
@@ -52,6 +67,7 @@ func TestCreateProjectScaffoldsEachPredefinedType(t *testing.T) {
 			wantInFile: map[string]string{
 				filepath.Join("app", "src", "main", "java", "com", "example", "myapp", "MainActivity.kt"): "package com.example.myapp",
 				"settings.gradle.kts": "rootProject.name = \"My App\"",
+				"README.md":           "./gradlew :app:installDebug",
 			},
 		},
 	}
@@ -278,5 +294,191 @@ func TestListProjectsIsNewestFirstWithTypes(t *testing.T) {
 	}
 	if projects[2].Type != ProjectTypeGo {
 		t.Errorf("oldest project type = %q, want %q", projects[2].Type, ProjectTypeGo)
+	}
+}
+
+// A new project has to look like something you can run, not like an empty
+// stub: every predefined type ships a demo that greets, and a README that says
+// how to run it.
+func TestTemplatesAreRunnableDemos(t *testing.T) {
+	cases := []struct {
+		projectType string
+		wantGreet   string
+		wantRun     string
+	}{
+		{ProjectTypeGo, `"Hello from %s!"`, "go run ."},
+		{ProjectTypeJava, `"Hello from " + name + "!"`, "javac "},
+		{ProjectTypeKotlin, `"Hello from $name!"`, "kotlinc "},
+		{ProjectTypeAndroid, "Taps:", "./gradlew"},
+	}
+
+	for _, testCase := range cases {
+		files, err := projectTemplate(testCase.projectType, "demo")
+		if err != nil {
+			t.Fatalf("projectTemplate(%q): %v", testCase.projectType, err)
+		}
+
+		var source, readmeText string
+		for _, file := range files {
+			switch file.Path {
+			case "README.md":
+				readmeText = file.Content
+			default:
+				source += file.Content
+			}
+		}
+		if !strings.Contains(source, testCase.wantGreet) {
+			t.Errorf("%s: no demo greeting %q in the template", testCase.projectType, testCase.wantGreet)
+		}
+		if !strings.Contains(readmeText, testCase.wantRun) {
+			t.Errorf("%s: README does not say how to run it (%q missing)", testCase.projectType, testCase.wantRun)
+		}
+		if !strings.Contains(readmeText, "# demo") {
+			t.Errorf("%s: README has no title", testCase.projectType)
+		}
+	}
+}
+
+// The Java demo is what a user sees first, so it has to already be in the
+// shape google-java-format produces (two-space indent) and carry the Javadoc a
+// style linter asks for - otherwise opening a fresh project is a wall of yellow.
+func TestJavaDemoIsAlreadyFormatted(t *testing.T) {
+	files, err := projectTemplate(ProjectTypeJava, "demo-app")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var main string
+	for _, file := range files {
+		if file.Path == "Main.java" {
+			main = file.Content
+		}
+	}
+	if main == "" {
+		t.Fatal("Java template has no Main.java")
+	}
+
+	// google-java-format indents code in two-space steps and never uses tabs.
+	// (Javadoc continuation lines start with " *", which is the comment's own
+	// shape rather than indentation, so they are skipped.)
+	for _, line := range strings.Split(main, "\n") {
+		if strings.Contains(line, "\t") {
+			t.Errorf("Java demo contains a tab: %q", line)
+		}
+		trimmed := strings.TrimLeft(line, " ")
+		if strings.HasPrefix(trimmed, "*") || trimmed == "" {
+			continue
+		}
+		if spaces := len(line) - len(trimmed); spaces%2 != 0 {
+			t.Errorf("Java demo is indented by %d spaces, not a multiple of two: %q", spaces, line)
+		}
+	}
+	if !strings.Contains(main, "\n  private DemoApp() {}") {
+		t.Error("Java demo members are not indented by two spaces")
+	}
+	if !strings.Contains(main, "/**") {
+		t.Error("Java demo has no Javadoc")
+	}
+	if !strings.Contains(main, "public final class DemoApp") {
+		t.Errorf("Java demo class name wrong:\n%s", main)
+	}
+}
+
+// The bundled linter must not be the reason a Java file is yellow: the config
+// keeps correctness checks and leaves style to google-java-format.
+func TestCheckstyleConfigReportsOnlyMeaningfulFindings(t *testing.T) {
+	for _, module := range []string{
+		"UnusedImports",
+		"RedundantImport",
+		"EmptyStatement",
+		"EqualsHashCode",
+		"MissingSwitchDefault",
+		"FallThrough",
+		"StringLiteralEquality",
+	} {
+		if !strings.Contains(mervcodeCheckstyleConfig, `"`+module+`"`) {
+			t.Errorf("checkstyle config lost the %s check", module)
+		}
+	}
+
+	// Look for module names only: the file's own comments explain why style
+	// checks are absent, and they name them.
+	modules := map[string]bool{}
+	for _, line := range strings.Split(mervcodeCheckstyleConfig, "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, "<module name=\"") {
+			continue
+		}
+		name := strings.TrimSuffix(strings.TrimPrefix(line, "<module name=\""), "\"")
+		modules[strings.SplitN(name, " ", 2)[0]] = true
+	}
+
+	for _, style := range []string{
+		"Javadoc",
+		"MissingJavadoc",
+		"Indentation",
+		"Whitespace",
+		"LineLength",
+		"FileTabCharacter",
+		"NeedBraces",
+		"EmptyLineSeparator",
+		"CustomImportOrder",
+		"AbbreviationAsWordInName",
+	} {
+		for name := range modules {
+			if strings.Contains(name, style) {
+				t.Errorf("checkstyle config still carries the style check %q", name)
+			}
+		}
+	}
+	if len(modules) == 0 {
+		t.Fatal("no modules found in the checkstyle config")
+	}
+}
+
+func TestCheckstyleArgsUseTheMervCodeConfig(t *testing.T) {
+	args := checkstyleArgs("/jars/checkstyle-all.jar", "/cfg/mervcode_checks.xml", "/work/Main.java")
+	want := []string{"-jar", "/jars/checkstyle-all.jar", "-c", "/cfg/mervcode_checks.xml", "-f", "xml", "/work/Main.java"}
+	if len(args) != len(want) {
+		t.Fatalf("checkstyleArgs = %v, want %v", args, want)
+	}
+	for i := range want {
+		if args[i] != want[i] {
+			t.Fatalf("checkstyleArgs[%d] = %q, want %q", i, args[i], want[i])
+		}
+	}
+}
+
+func TestCheckstyleConfigFileIsWrittenAndReused(t *testing.T) {
+	isolateJVMRuntime(t)
+
+	path, err := checkstyleConfigFile()
+	if err != nil {
+		t.Fatalf("checkstyleConfigFile: %v", err)
+	}
+	if filepath.Base(path) != "mervcode_checks.xml" {
+		t.Fatalf("config path = %q", path)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read written config: %v", err)
+	}
+	if string(data) != mervcodeCheckstyleConfig {
+		t.Error("written checkstyle config does not match the built-in one")
+	}
+
+	// A stale file is rewritten, so an upgrade picks up the new rule set.
+	if err := os.WriteFile(path, []byte("stale"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := checkstyleConfigFile(); err != nil {
+		t.Fatalf("checkstyleConfigFile (stale): %v", err)
+	}
+	data, err = os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != mervcodeCheckstyleConfig {
+		t.Error("stale checkstyle config was not rewritten")
 	}
 }

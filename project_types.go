@@ -47,6 +47,13 @@ func normalizeProjectType(value string) string {
 
 // projectTemplate returns the files a new project of this type starts with.
 // Paths are relative to the project root.
+//
+// Every template is a small, working demo - a greeting you can run, a test or
+// an activity you can tap - rather than an empty stub. Two rules keep them
+// honest: they compile and run with nothing but the language's own toolchain,
+// and they are already in the shape the formatters produce (two-space Java,
+// ktfmt-style Kotlin, gofmt Go), so opening a fresh project does not light up
+// with findings the author cannot act on.
 func projectTemplate(projectType, name string) ([]templateFile, error) {
 	switch normalizeProjectType(projectType) {
 	case ProjectTypeGo:
@@ -55,39 +62,21 @@ func projectTemplate(projectType, name string) ([]templateFile, error) {
 				Path:    "go.mod",
 				Content: fmt.Sprintf("module %s\n\ngo 1.23\n", sanitizeFolderName(name)),
 			},
-			{
-				Path: "main.go",
-				Content: fmt.Sprintf(`package main
-
-import "fmt"
-
-func main() {
-	fmt.Println("Hello from %s!")
-}
-`, name),
-			},
+			{Path: "main.go", Content: goDemoMain()},
+			{Path: "main_test.go", Content: goDemoMainTest()},
+			{Path: "README.md", Content: goDemoReadme(name)},
 		}, nil
 	case ProjectTypeJava:
 		return []templateFile{
-			{
-				Path: "Main.java",
-				Content: fmt.Sprintf(`public class %s {
-    public static void main(String[] args) {
-        System.out.println("Hello from %s!");
-    }
-}
-`, javaClassName(name), name),
-			},
+			{Path: "Main.java", Content: javaDemoMain(javaClassName(name), name)},
+			{Path: "Greeting.java", Content: javaDemoGreeting()},
+			{Path: "README.md", Content: javaDemoReadme(javaClassName(name), name)},
 		}, nil
 	case ProjectTypeKotlin:
 		return []templateFile{
-			{
-				Path: "Main.kt",
-				Content: fmt.Sprintf(`fun main() {
-    println("Hello from %s!")
-}
-`, name),
-			},
+			{Path: "Main.kt", Content: kotlinDemoMain()},
+			{Path: "Greeting.kt", Content: kotlinDemoGreeting()},
+			{Path: "README.md", Content: kotlinDemoReadme(name)},
 		}, nil
 	case ProjectTypeAndroid:
 		return androidTemplate(name), nil
@@ -99,6 +88,197 @@ func main() {
 type templateFile struct {
 	Path    string
 	Content string
+}
+
+// readme joins the lines of a generated README. Double-quoted strings rather
+// than a raw string so the file can carry markdown code fences.
+func readme(lines ...string) string {
+	return strings.Join(lines, "\n") + "\n"
+}
+
+func goDemoMain() string {
+	return `// Command demo greets everyone named on the command line.
+//
+// Run it with "go run . Ada"; with no name it greets the world.
+package main
+
+import (
+	"fmt"
+	"os"
+	"strings"
+)
+
+func main() {
+	fmt.Println(strings.Join(greetings(os.Args[1:]), "\n"))
+}
+
+// greetings returns one line per name, greeting the world when none is given.
+func greetings(names []string) []string {
+	if len(names) == 0 {
+		names = []string{"world"}
+	}
+	lines := make([]string, 0, len(names))
+	for _, name := range names {
+		lines = append(lines, greeting(name))
+	}
+	return lines
+}
+
+// greeting is the one place the message is built, so main and the tests agree.
+func greeting(name string) string {
+	return fmt.Sprintf("Hello from %s!", name)
+}
+`
+}
+
+func goDemoMainTest() string {
+	return `package main
+
+import "testing"
+
+func TestGreeting(t *testing.T) {
+	if got, want := greeting("world"), "Hello from world!"; got != want {
+		t.Errorf("greeting(%q) = %q, want %q", "world", got, want)
+	}
+}
+
+func TestGreetingsDefaultsToTheWorld(t *testing.T) {
+	got := greetings(nil)
+	if len(got) != 1 || got[0] != "Hello from world!" {
+		t.Errorf("greetings(nil) = %v, want a single line for the world", got)
+	}
+}
+
+func TestGreetingsKeepsTheOrderGiven(t *testing.T) {
+	got := greetings([]string{"ada", "grace"})
+	want := []string{"Hello from ada!", "Hello from grace!"}
+	if len(got) != len(want) {
+		t.Fatalf("greetings() = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("greetings()[%d] = %q, want %q", i, got[i], want[i])
+		}
+	}
+}
+`
+}
+
+func goDemoReadme(name string) string {
+	return readme(
+		"# "+name,
+		"",
+		"A tiny Go demo project - no dependencies, just the standard library.",
+		"",
+		"```",
+		"go run . Ada      # Hello from Ada!",
+		"go run .          # Hello from world!",
+		"go test ./...     # the greeting tests",
+		"```",
+		"",
+		"`main.go` builds the message in `greeting`, `main_test.go` pins it.",
+	)
+}
+
+func javaDemoMain(className, name string) string {
+	return fmt.Sprintf(`/**
+ * Entry point of the demo project: greets whoever you name on the command line.
+ *
+ * <p>Compile and run it with any JDK 17 or newer:
+ *
+ * <pre>
+ * javac %[1]s.java Greeting.java
+ * java %[1]s Ada
+ * </pre>
+ */
+public final class %[1]s {
+  private %[1]s() {}
+
+  /**
+   * Greets the first name given on the command line, or the world.
+   *
+   * @param args names to greet; only the first one is used
+   */
+  public static void main(String[] args) {
+    String name = args.length > 0 ? args[0] : "world";
+    System.out.println(Greeting.forName(name));
+  }
+}
+`, className)
+}
+
+func javaDemoGreeting() string {
+	return `/**
+ * Builds the greeting the demo prints.
+ */
+public final class Greeting {
+  private Greeting() {}
+
+  /**
+   * Returns the greeting for the given name.
+   *
+   * @param name the name to greet
+   * @return the greeting, never null
+   */
+  public static String forName(String name) {
+    return "Hello from " + name + "!";
+  }
+}
+`
+}
+
+func javaDemoReadme(className, name string) string {
+	return readme(
+		"# "+name,
+		"",
+		"A tiny Java demo project - no build file, just the JDK.",
+		"",
+		"```",
+		"javac "+className+".java Greeting.java",
+		"java "+className+" Ada     # Hello from Ada!",
+		"java "+className+"         # Hello from world!",
+		"```",
+		"",
+		"`Greeting.forName` builds the message; `"+className+".main` prints it.",
+	)
+}
+
+func kotlinDemoMain() string {
+	return `/**
+ * Entry point of the demo project: greets whoever you name on the command line.
+ */
+fun main(args: Array<String>) {
+    val name = args.firstOrNull() ?: "world"
+    println(Greeting.forName(name))
+}
+`
+}
+
+func kotlinDemoGreeting() string {
+	return `/** Builds the greeting the demo prints. */
+object Greeting {
+    /**
+     * Returns the greeting for the given name.
+     */
+    fun forName(name: String): String = "Hello from $name!"
+}
+`
+}
+
+func kotlinDemoReadme(name string) string {
+	return readme(
+		"# "+name,
+		"",
+		"A tiny Kotlin demo project - no build file, just the JVM toolchain.",
+		"",
+		"```",
+		"kotlinc Main.kt Greeting.kt -include-runtime -d demo.jar",
+		"java -jar demo.jar Ada     # Hello from Ada!",
+		"java -jar demo.jar         # Hello from world!",
+		"```",
+		"",
+		"`Greeting.forName` builds the message; `main` prints it.",
+	)
 }
 
 func androidTemplate(name string) []templateFile {
@@ -187,19 +367,60 @@ dependencies {
 </manifest>
 `, name)
 
-	activity := fmt.Sprintf(`package %s
+	// A small but real demo: a title, a counter and a button that taps it. No
+	// layout XML and no extra dependencies - the views are built in code, so
+	// the project builds with nothing but the Gradle files above.
+	activity := fmt.Sprintf(`package %[1]s
 
 import android.os.Bundle
+import android.widget.Button
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 
 class MainActivity : AppCompatActivity() {
+    private var taps = 0
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(TextView(this).apply { text = "Hello from %s!" })
+
+        val title = TextView(this).apply {
+            text = "Hello from %[2]s!"
+            textSize = 22f
+        }
+        val count = TextView(this).apply { text = "Taps: 0" }
+        val button = Button(this).apply { text = "Tap me" }
+
+        button.setOnClickListener {
+            taps += 1
+            count.text = "Taps: $taps"
+        }
+
+        setContentView(
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(48, 96, 48, 48)
+                addView(title)
+                addView(count)
+                addView(button)
+            }
+        )
     }
 }
 `, pkg, name)
+
+	readmeFile := readme(
+		"# "+name,
+		"",
+		"A small Android demo app: one activity that counts taps.",
+		"",
+		"```",
+		"./gradlew :app:installDebug",
+		"```",
+		"",
+		"`MainActivity.kt` builds the screen in code, so there is no layout XML",
+		"to keep in step with the activity.",
+	)
 
 	return []templateFile{
 		{Path: "settings.gradle.kts", Content: settings},
@@ -208,6 +429,7 @@ class MainActivity : AppCompatActivity() {
 		{Path: filepath.Join("app", "build.gradle.kts"), Content: appBuild},
 		{Path: filepath.Join("app", "src", "main", "AndroidManifest.xml"), Content: manifest},
 		{Path: filepath.Join(activityDir, "MainActivity.kt"), Content: activity},
+		{Path: "README.md", Content: readmeFile},
 	}
 }
 

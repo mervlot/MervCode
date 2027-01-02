@@ -77,9 +77,15 @@ A project is a folder plus a type (`projectType` on the workspace entry in
 `.mervcode/workspaces.json`; Go `ProjectWorkspaceState.ProjectType`). Four types
 are predefined - Go, Java, Kotlin, Android - plus "folder" for anything else.
 
-- `CreateProject(type, name, parentDir)` scaffolds the folder (`go.mod` +
-  `main.go`, `Main.java`, `Main.kt`, or a minimal Gradle Android app), registers
-  it, and refuses to write over an existing folder.
+- `CreateProject(type, name, parentDir)` scaffolds the folder and registers it,
+  refusing to write over an existing folder. Every type starts as a small
+  runnable demo rather than an empty stub, plus a `README.md` that says how to
+  run it: Go gets `go.mod`, `main.go` (a greeting you can run and a table test
+  in `main_test.go`); Java gets `Main.java` + `Greeting.java` in Google style
+  with Javadoc; Kotlin gets `Main.kt` + `Greeting.kt`; Android gets the Gradle
+  app plus a `MainActivity` that counts taps. The lists live in
+  `project_types.go` and are mirrored in `PROJECT_TYPES` (`lib/projects.ts`)
+  for the picker's "Creates ..." line.
 - `DetectProjectType(root)` guesses a type from marker files; `SetProjectType`
   changes one; `ListProjects` lists them newest first.
 - The type decides the activity bar: `sideBarTabsFor(type)` adds the panels the

@@ -43,6 +43,26 @@ func TestJDTLSInitializationOptionsNestsJavaSettings(t *testing.T) {
 	}
 }
 
+// A plain Java folder has no build file, so JDTLS would otherwise mark the
+// file "Classpath is incomplete. Only syntax errors will be reported" - a
+// yellow warning about the project model, not about the code. It is muted.
+func TestJDTLSMutesTheIncompleteClasspathWarning(t *testing.T) {
+	isolateJVMRuntime(t)
+
+	settings := jdtlsJavaSettings(t.TempDir())
+	errors, ok := settings["errors"].(map[string]any)
+	if !ok {
+		t.Fatalf("java settings missing errors map: %#v", settings)
+	}
+	classpath, ok := errors["incompleteClasspath"].(map[string]any)
+	if !ok {
+		t.Fatalf("errors missing incompleteClasspath: %#v", errors)
+	}
+	if got := classpath["severity"]; got != "ignore" {
+		t.Fatalf("incompleteClasspath severity = %v, want ignore", got)
+	}
+}
+
 func TestJDTLSJavaRuntimeMatchesProjectJDK(t *testing.T) {
 	isolateJVMRuntime(t)
 	root := t.TempDir()

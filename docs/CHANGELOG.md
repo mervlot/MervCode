@@ -5,6 +5,50 @@ records what the audit established and what was added to `docs/`. It is **not** 
 product release history — the application has no embedded versioning, and no
 git tags were used to produce this document.
 
+## Update: 2026-12-30 demo projects, and Java stops crying wolf
+
+*"lets make the create new add demo projects leik hello world type shia nd umm
+bro fix the java lsp it just showing yellow lines on things that doesnt haev
+meaning"*.
+
+**New projects are demos now.** `projectTemplate` in `project_types.go` ships a
+small program you can actually run instead of a stub, plus a `README.md` that
+says how to run it:
+
+| Type | Files |
+| --- | --- |
+| Go | `go.mod`, `main.go` (greeting + `greetings`), `main_test.go`, `README.md` |
+| Java | `Main.java`, `Greeting.java` (Google style, Javadoc), `README.md` |
+| Kotlin | `Main.kt`, `Greeting.kt`, `README.md` |
+| Android | Gradle app + `MainActivity.kt` that counts taps, `gradle.properties`, `README.md` |
+
+`PROJECT_TYPES` in `frontend/src/lib/projects.ts` mirrors the file lists (the
+picker's "Creates ..." line).
+
+**Java LSP noise.** Two sources of yellow that meant nothing:
+
+1. *JDTLS*: a folder with no build file has no classpath, so JDTLS published
+   "Classpath is incomplete. Only syntax errors will be reported" as a warning
+   on every open - a statement about the project model, not the code.
+   `jdtlsJavaSettings` now sends `java.errors.incompleteClasspath.severity =
+   "ignore"` (JDTLS' default is `warning`).
+2. *Checkstyle*: it ran Google's `google_checks.xml`, a **style** guide, as a
+   live linter, so a brand new `Main.java` lit up for missing Javadoc and
+   indentation. `checkstyle.go` now writes and passes its own rule set
+   (`mervcodeCheckstyleConfig` -> `<user cache>/MervCode/checkstyle/mervcode_checks.xml`)
+   that keeps only checks that find something actually wrong - unused imports,
+   empty statements, `==` on strings, missing `break`/`default`, `equals`
+   without `hashCode`, covariant `equals`, empty catch blocks. Style is
+   `google-java-format`'s job. The Java demo is generated in Google style
+   (two-space indent, Javadoc) so it stays quiet either way.
+
+**Tests.** Go: `project_types_test.go` (demo files and READMEs per type, Java
+demo already formatted, checkstyle config keeps correctness checks and drops
+style ones, `checkstyleArgs` uses the MervCode config, the config file is
+written and rewritten when stale), `jdtls_test.go` (incomplete-classpath
+warning muted). `go vet` clean, all Go tests pass; frontend typecheck, 116
+tests and build green.
+
 ## Update: 2026-12-30 the project window blurs the background and sits in the middle
 
 *"blur the bacground and center the modal"*.

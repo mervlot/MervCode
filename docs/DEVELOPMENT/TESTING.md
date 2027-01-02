@@ -36,7 +36,7 @@ regression, and no Monaco-against-a-real-language-server integration.
 | File | Coverage |
 | --- | --- |
 | `workspace_state_test.go` | Registry read/write, corrupt-file backup, normalisation of project state including `projectType` and per-file `editorState`. |
-| `project_types_test.go` | Scaffolding for each predefined type, bad-input rejection (unknown type, empty name, `../escape`, existing folder), marker-file detection order, `SetProjectType` preserving the rest of the state, `ListProjects` newest-first with types. |
+| `project_types_test.go` | Scaffolding for each predefined type (files written, contents, saved type), bad-input rejection (unknown type, empty name, `../escape`, existing folder), marker-file detection order, `SetProjectType` preserving the rest of the state, `ListProjects` newest-first with types; each template ships a runnable demo and a README that says how to run it; the Java demo is already in google-java-format shape; the checkstyle config keeps only correctness checks and is written/reused in the user cache dir. |
 | `workspace_test.go` | Nearest-marker resolution, relative and absolute workspace fallback. |
 | `closeguard_test.go` | Close guard: hold, acknowledge, discard, 5 s fallback. |
 | `settings_test.go` | Settings defaults/merge/validation and workspace settings. |
@@ -44,7 +44,7 @@ regression, and no Monaco-against-a-real-language-server integration.
 | `gradle_security_test.go` | Gradle argument hardening. |
 | `cpp_toolchain_test.go`, `rust_toolchain_test.go`, `go_toolchain_audit_test.go` | Toolchain detection, install and audit paths. |
 | `lsp_bridge_test.go` | Framing, token minting/rejection, duplicate-server suppression. |
-| `jvm_fixtures_test.go`, `jvm_tools_test.go`, `jvm_lsp_integration_test.go`, `jdtls_test.go`, `jdtls_hover_integration_test.go`, `kpm_lsp_test.go` | JVM fixtures/tooling, JDTLS hover, KPM bridge files. |
+| `jvm_fixtures_test.go`, `jvm_tools_test.go`, `jvm_lsp_integration_test.go`, `jdtls_test.go`, `jdtls_hover_integration_test.go`, `kpm_lsp_test.go` | JVM fixtures/tooling, JDTLS hover, KPM bridge files; `jdtls_test.go` also pins the settings shape (nested vs flat `java` map), the runtime matching the project JDK, and the muted incomplete-classpath warning. |
 | `search_and_archive_test.go` | Search limits and archive handling. |
 | `android_test.go` | ADB/Android helpers. |
 | `logging_frontend_test.go`, `logging_lsp_test.go`, `logging_terminal_test.go`, `internal/logging/logging_test.go` | Log redaction, rotation, levels, directory creation. |

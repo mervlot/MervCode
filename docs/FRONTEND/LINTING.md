@@ -76,7 +76,12 @@ Monaco markers are keyed by owner id. Using `lint-<lang>` ensures:
 - No quick fixes, no per-diagnostic suppression, no lint configuration UI.
 - No cancellation of the backend process; only result-discarding.
 - No workspace-wide linting.
-- Java/Kotlin linting errors are swallowed because the backend rejects the language.
+- Java lints with Checkstyle on the saved file (`checkstyle.go`), using
+  MervCode's own rule set rather than Google's style guide: only checks that
+  find something actually wrong are enabled (unused imports, a missing `break`,
+  `equals` without `hashCode`, ...). Style belongs to `google-java-format`, and
+  style-only findings are the yellow noise there is nothing to act on. Kotlin
+  has no linter configured.
 
 ## Validation checklist
 
