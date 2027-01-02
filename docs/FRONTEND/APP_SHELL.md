@@ -92,6 +92,9 @@ are predefined - Go, Java, Kotlin, Android - plus "folder" for anything else.
   requests (open a recent, open a folder, close on exit). `shouldShowPicker`
   decides when it is up: raised from the sidebar, or no project and nothing
   being restored; `openProject` holds it back until the folder has loaded.
+  The workbench behind it is dimmed (`bg-app-surface/80`) and blurred
+  (`backdrop-blur-sm`), and the panel is centred with `m-auto` - which centres
+  a short panel and never clips the top of one taller than the window.
   It has no logo and no subtitle; long scaffold lists wrap instead of widening
   the panel. Raised over an open project it closes on Escape, on a click outside
   the panel, or from its close button; with no project open it is the app, so

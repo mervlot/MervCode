@@ -5,6 +5,27 @@ records what the audit established and what was added to `docs/`. It is **not** 
 product release history — the application has no embedded versioning, and no
 git tags were used to produce this document.
 
+## Update: 2026-12-30 the project window blurs the background and sits in the middle
+
+*"blur the bacground and center the modal"*.
+
+The backdrop had no scrim at all: it used `bg-app`, which is not a theme colour
+(`--color-app` does not exist - the app surface is `--color-app-surface`), so the
+class generated no CSS and the workbench showed through the panel unblurred, with
+the panel pinned to the top (`items-start`, `py-10`).
+
+- The scrim is now `bg-app-surface/80` (translucent app surface, so the workbench
+  is dimmed and still readable as a background) plus `backdrop-blur-sm`.
+  Tailwind emits `-webkit-backdrop-filter` as well, so the Wails webview on
+  Linux (WebKitGTK 2.41) blurs too.
+- The panel is centred with `m-auto` instead of `items-center`: `m-auto` centres
+  a short panel and, when the panel is taller than the window, lets the scrim
+  scroll instead of clipping its top edge.
+
+**Tests.** `src/test/project-picker.test.tsx` gained one case (12 total) pinning
+the scrim (`bg-app-surface/80`, `backdrop-blur-sm`) and the centred panel
+(`m-auto`). 17 files / 116 frontend tests, typecheck and build green.
+
 ## Update: 2026-12-30 recent projects open from the window, and Exit project shows it at once
 
 *"recemnt isnt working in the modal and the exit project shpould show the project

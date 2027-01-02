@@ -106,7 +106,9 @@ export default function ProjectPicker({
 
   return (
     <div
-      className="merv-fade-in flex h-full w-full items-start justify-center overflow-auto bg-app px-6 py-10"
+      // A scrim over the workbench - translucent app colour, blurred - with the
+      // panel centred in it (`m-auto` centres without clipping a tall panel).
+      className="merv-fade-in flex h-full w-full overflow-auto bg-app-surface/80 px-6 py-10 backdrop-blur-sm"
       onMouseDown={(event) => {
         // A click on the backdrop (not a drag that started inside the panel).
         if (event.target === event.currentTarget) onDismiss?.();
@@ -116,7 +118,7 @@ export default function ProjectPicker({
         role="dialog"
         aria-modal="true"
         aria-label={mode === "create" ? "New project" : "Projects"}
-        className="w-full max-w-[46rem] rounded-[10px] border border-subtle bg-panel shadow-pop"
+        className="m-auto w-full max-w-[46rem] rounded-[10px] border border-subtle bg-panel shadow-pop"
       >
         <header className="flex items-center justify-between gap-4 border-b border-subtle px-4 py-2.5">
           <h1 className="text-[13px] font-semibold text-primary">
