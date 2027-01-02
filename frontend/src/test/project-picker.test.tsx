@@ -160,6 +160,20 @@ describe("the project picker", () => {
     expect(onDismiss).toHaveBeenCalledTimes(3);
   });
 
+  it("dims and blurs the workbench behind it, and centres the panel", () => {
+    const { container } = picker();
+    const scrim = container.firstElementChild as HTMLElement;
+
+    // A translucent scrim over the workbench - not an opaque one - and
+    // blurred, so the workbench reads as a background rather than a second UI.
+    expect(scrim.className).toContain("bg-app-surface/80");
+    expect(scrim.className).toContain("backdrop-blur-sm");
+
+    // Centred with auto margins: `items-center` would clip the top of a panel
+    // taller than the window, `m-auto` just lets it scroll.
+    expect(screen.getByRole("dialog").className).toContain("m-auto");
+  });
+
   it("stays open on Escape when no project is open behind it", () => {
     // No onDismiss: the window *is* the app, so there is nothing to go back to.
     picker();
