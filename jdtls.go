@@ -237,6 +237,15 @@ func jdtlsJavaSettings(projectRoot string) map[string]any {
 				"org.junit.Assert.*",
 			},
 		},
+		"errors": map[string]any{
+			// A folder with no pom.xml / build.gradle has no classpath by
+			// definition, and JDTLS then marks the file "Classpath is
+			// incomplete. Only syntax errors will be reported" as a
+			// warning. That is a property of the project model, not of
+			// the code - there is nothing to fix - so it is not shown as
+			// a problem. A real build file still gets the full classpath.
+			"incompleteClasspath": map[string]any{"severity": "ignore"},
+		},
 		"signatureHelp": map[string]any{"enabled": true},
 		"format":        map[string]any{"enabled": true},
 		"saveActions":   map[string]any{"organizeImports": false},

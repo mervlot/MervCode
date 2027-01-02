@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/xml"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 )
@@ -18,14 +19,89 @@ import (
 // single file directly rather than needing whole-package/compiled
 // context, so it's given filePath itself rather than a directory.
 //
-// Uses Google's bundled check configuration (/google_checks.xml, a
-// classpath resource inside the checkstyle jar itself - see
-// https://checkstyle.org/google_style.html) rather than requiring
-// MervCode to ship and maintain its own config XML, keeping behavior
-// consistent with google-java-format's Google-style formatting.
+// The rules come from MervCode's own configuration (mervcodeCheckstyleConfig,
+// written to the user cache dir and passed with -c), not from Google's
+// google_checks.xml. Google's file is a *style* guide: Javadoc, indentation,
+// whitespace, naming, line length. Run as a live linter it paints a brand new
+// hello-world file yellow for reasons the author cannot act on, which is worse
+// than no linter at all. google-java-format already owns the shape of the
+// code, so this config keeps only the checks that find something actually
+// wrong - an unused import, a missing break, an equals without hashCode.
 // ============================================================================
 
+// checkstyleConfig is the config checkstyle falls back to when the MervCode
+// one cannot be written to disk: Google's bundled classpath resource.
 const checkstyleConfig = "/google_checks.xml"
+
+// mervcodeCheckstyleConfig is the XML MervCode lints Java with. Kept as a
+// string constant so it is versioned with the code and can be asserted on in
+// tests without a JVM.
+const mervcodeCheckstyleConfig = `<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC
+  "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
+  "https://checkstyle.org/dtds/configuration_1_3.dtd">
+<!--
+  MervCode's Java lint configuration.
+
+  google-java-format owns the shape of the code, so this file only reports
+  what is actually wrong. Style findings - Javadoc, indentation, whitespace,
+  naming, line length - are deliberately absent: on their own they are yellow
+  lines that do not tell you anything you can act on.
+-->
+<module name="Checker">
+  <property name="charset" value="UTF-8" />
+  <property name="severity" value="warning" />
+
+  <module name="TreeWalker">
+    <!-- An import nothing uses, or one a wildcard import already covers. -->
+    <module name="UnusedImports" />
+    <module name="RedundantImport" />
+
+    <!-- Code that does not do what it looks like it does. -->
+    <module name="EmptyStatement" />
+    <module name="InnerAssignment" />
+    <module name="StringLiteralEquality" />
+    <module name="SimplifyBooleanExpression" />
+    <module name="SimplifyBooleanReturn" />
+    <module name="DefaultComesLast" />
+    <module name="FallThrough" />
+    <module name="MissingSwitchDefault" />
+
+    <!-- Contracts a class breaks without noticing. -->
+    <module name="EqualsHashCode" />
+    <module name="CovariantEquals" />
+    <module name="NoFinalizer" />
+    <module name="EmptyCatchBlock">
+      <property name="exceptionVariableName" value="expected|ignore" />
+    </module>
+  </module>
+</module>
+`
+
+// checkstyleConfigFile writes mervcodeCheckstyleConfig to the user cache
+// directory and returns its path. The file is rewritten when it is missing or
+// its contents differ, so an upgraded MervCode picks up new rules without the
+// user clearing a cache by hand.
+func checkstyleConfigFile() (string, error) {
+	cacheDir, err := os.UserCacheDir()
+	if err != nil {
+		return "", fmt.Errorf("resolve user cache directory: %w", err)
+	}
+
+	dir := filepath.Join(cacheDir, "MervCode", "checkstyle")
+	path := filepath.Join(dir, "mervcode_checks.xml")
+
+	if existing, err := os.ReadFile(path); err == nil && string(existing) == mervcodeCheckstyleConfig {
+		return path, nil
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", fmt.Errorf("create checkstyle config directory: %w", err)
+	}
+	if err := os.WriteFile(path, []byte(mervcodeCheckstyleConfig), 0o644); err != nil {
+		return "", fmt.Errorf("write checkstyle config: %w", err)
+	}
+	return path, nil
+}
 
 // resolveCheckstyleJar locates the bundled checkstyle "-all" jar under
 // runtime/java/checkstyle.
@@ -70,7 +146,19 @@ func ResolveCheckstyle(filePath string) (string, []string, error) {
 		return "", nil, err
 	}
 
-	return javaPath, []string{"-jar", jar, "-c", checkstyleConfig, "-f", "xml", filePath}, nil
+	// MervCode's own rule set; Google's bundled config if it cannot be written.
+	configPath, err := checkstyleConfigFile()
+	if err != nil {
+		configPath = checkstyleConfig
+	}
+
+	return javaPath, checkstyleArgs(jar, configPath, filePath), nil
+}
+
+// checkstyleArgs is the argument list ResolveCheckstyle builds, split out so
+// tests can assert on it without a JVM on PATH.
+func checkstyleArgs(jar, configPath, filePath string) []string {
+	return []string{"-jar", jar, "-c", configPath, "-f", "xml", filePath}
 }
 
 type checkstyleXMLReport struct {

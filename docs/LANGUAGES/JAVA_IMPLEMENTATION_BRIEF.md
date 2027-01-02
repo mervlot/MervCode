@@ -76,6 +76,11 @@ and for `workspace/configuration` answers):
 - `import.maven.enabled=true`
 - `configuration.updateBuildConfiguration="interactive"` (do not silently rewrite build files)
 - `autobuild.enabled=true`
+- `errors.incompleteClasspath.severity="ignore"`: a folder with no `pom.xml` /
+  `build.gradle` has no classpath by definition, and JDTLS otherwise marks the
+  file "Classpath is incomplete. Only syntax errors will be reported" - a
+  warning about the project model, not about the code. The default is `warning`
+  (a yellow line with nothing to act on), so it is muted.
 - completion/signatureHelp/references/contentProvider settings
 - selected JDK runtime injected as `configuration.runtimes=[{name:"JavaSE-<major>", path:<home>, default:true}]`
 - `import.gradle.java.home=<selected jdk>` when known
@@ -89,7 +94,15 @@ intended JDK.
 ## Formatting / linting / build
 
 - Format: Monaco format request -> language module -> `FormatDocument("java", path, content)` -> `google-java-format` jar via selected Java. Full-doc formatting is owned by formatter, not LSP full-doc provider.
-- Lint: Checkstyle on saved/current file content path as configured by linter runner (`LintDocument`), markers mapped to Monaco.
+- Lint: Checkstyle on the saved file (`LintDocument` -> `checkstyle.go`), markers
+  mapped to Monaco. It runs MervCode's own rule set
+  (`mervcodeCheckstyleConfig`, written to
+  `<user cache>/MervCode/checkstyle/mervcode_checks.xml` and passed with `-c`),
+  not Google's `google_checks.xml`: correctness checks only (unused imports,
+  missing `break`/`default`, `equals`/`hashCode`, empty statements, `==` on
+  strings, ...). Javadoc, indentation, whitespace, naming and line length are
+  left to `google-java-format`, so a fresh file is not yellow for reasons the
+  author cannot act on.
 - Build/test: `JvmPanel` calls `GradleInfo/GradleRun/GradleTaskList/GradleInstall/GradleCancel` in `gradle.go`; prefers project wrapper; streams output.
 
 ## KPM Java projects (no Gradle/Maven)
@@ -105,6 +118,7 @@ If project has `kpm.json`/`kpm.lock` and no authoritative Gradle/Maven build:
 ## Known issues / debug points
 
 - **Wrong compliance / yellow `var` warnings**: usually JDTLS project config missing/defaulted; check init options include runtime, and project was imported with correct JDK.
+- **"Classpath is incomplete" warning**: muted by `errors.incompleteClasspath.severity="ignore"`; it only means the folder has no build file, so there is nothing to fix. Adding a `pom.xml`/`build.gradle` gives JDTLS a real project model.
 - **No hover/completion**: server still importing, wrong root, classpath missing, or request timeout/cancel. Check `logs/lsp.log`, LSP Inspector, and JDTLS `-data` workspace.
 - **Stale JDTLS state**: delete `~/.cache/MervCode/jdtls-workspaces/<project-hash>`.
 - **KPM projects**: ensure `.classpath` contains jars and source roots; JDTLS may import as Eclipse project; Buildship may also see generated build.gradle.kts.
